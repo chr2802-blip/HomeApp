@@ -221,7 +221,8 @@ export default async function DashboardPage() {
         kind: "feed",
         baby: !!baby?.trackBreast,
         id: runningFeed?.id ?? null,
-        since: runningFeed?.startedAt.toISOString() ?? null,
+        fed: feedDetails ? feedDetails.left + feedDetails.right : 0,
+        runningSince: feedDetails?.runningSince ?? null,
         side: feedDetails?.running ?? null,
       };
   }

@@ -801,7 +801,8 @@ Almost nobody scrolls a dashboard, so every block is spending the only screen th
   days ahead's dinners, then the lists.
 - **The three tiles are each person's own** (`User.dashboardTiles`, `readTiles` in
   `src/lib/dashboard-tiles.ts`): start sleep, start breastfeed (V/H), create recipe, or
-  one of the home's lists (`list:<id>`). **Nothing is chosen for anybody**: a place never
+  one of the home's lists (`list:<id>`). Every tile is the same `Frame`: glyph on the
+  home's tint and a label on top, the number, then the action pinned to the bottom. **Nothing is chosen for anybody**: a place never
   filled, or holding a list this home does not have, is empty, and an empty place is the
   one that says how to fill it ("press and hold"). Holding any tile opens the chooser;
   `/profile` has the same choice. The sleep and feed tiles are the baby page's own
@@ -1256,7 +1257,8 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
   has not yet heard of the other's start must not pause what it meant to start. The
   dashboard's feed tile finishes a feed itself (`finishBreastFeed`): V/H starts one, and
   while it runs the two buttons are pause and stop (icons); paused, they are the sides
-  again and the line under the clock ends it. The baby actions
+  again, and the feed is ended on `/baby` (the clock links there). **The tile's clock is time fed** — both
+  sides' banked seconds plus the side running now — so a pause stops it. The baby actions
   revalidate `/dashboard` as well as `/baby`, whose tiles follow like the page does.
 - **A timer stopped is carried on, not restarted, for `RESUME_WITHIN_MS` (30 min)** —
   `resumableFeed` / `resumableSleep`, offered beside "new", never instead of it. A breast

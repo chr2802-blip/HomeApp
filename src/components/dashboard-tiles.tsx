@@ -27,7 +27,16 @@ import {
 /** What the page knows about one tile, worked out on the server. */
 export type TileView =
   | { kind: "sleep"; baby: boolean; since: string | null }
-  | { kind: "feed"; baby: boolean; id: string | null; since: string | null; side: "LEFT" | "RIGHT" | null }
+  | {
+      kind: "feed";
+      baby: boolean;
+      id: string | null;
+      /** Seconds already banked on both sides — the clock a paused feed stands at. */
+      fed: number;
+      /** When the side running now began, or null while paused or not begun. */
+      runningSince: string | null;
+      side: "LEFT" | "RIGHT" | null;
+    }
   | { kind: "recipe" }
   | { kind: "list"; id: string; title: string; face: string | null; open: number; total: number };
 
@@ -46,26 +55,46 @@ function useNow(running: boolean): number {
   return now;
 }
 
-/** The tile's frame: the same card for every kind, so the row lines up. */
-function Frame({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "live" }) {
+/**
+ * The tile's frame, the same for every kind so the row reads as one: the glyph on the
+ * home's tint and a label across the top, the number under it, and whatever can be done
+ * pinned to the bottom edge — so three tiles of different kinds still line up.
+ */
+function Frame({
+  glyph,
+  label,
+  live = false,
+  children,
+}: {
+  glyph: ReactNode;
+  label: string;
+  live?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <Card
       padded={false}
-      className={`h-full px-3 py-2 transition hover:border-slate-400 ${tone === "live" ? "border-[var(--accent)]" : ""}`}
+      className={`flex h-full min-h-[104px] flex-col gap-1 px-2.5 pt-2.5 pb-2 transition hover:border-slate-400 ${
+        live ? "border-[var(--accent)] ring-1 ring-[var(--accent)]" : ""
+      }`}
     >
-      {children}
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span aria-hidden="true" className="accent-tint-bg grid h-7 w-7 shrink-0 place-items-center rounded-lg text-sm">
+          {glyph}
+        </span>
+        <span className="min-w-0 truncate text-xs font-semibold text-slate-700">{label}</span>
+      </div>
+      <div className="mt-auto flex min-w-0 flex-col">{children}</div>
     </Card>
   );
 }
 
-function Lines({ value, label, detail, warn = false }: { value: ReactNode; label: string; detail: string; warn?: boolean }) {
-  return (
-    <>
-      <p className="truncate text-xl leading-tight font-semibold tabular-nums">{value}</p>
-      <p className="truncate text-xs text-slate-700">{label}</p>
-      <p className={`truncate text-[11px] ${warn ? "text-red-600" : "text-slate-400"}`}>{detail}</p>
-    </>
-  );
+function Value({ children }: { children: ReactNode }) {
+  return <p className="truncate text-xl leading-tight font-semibold tabular-nums">{children}</p>;
+}
+
+function Detail({ children }: { children: ReactNode }) {
+  return <p className="truncate text-[11px] text-slate-500">{children}</p>;
 }
 
 function LinkTile({ href, children }: { href: string; children: ReactNode }) {
@@ -82,8 +111,8 @@ function SleepTile({ view, say }: { view: Extract<TileView, { kind: "sleep" }>; 
   if (!view.baby) {
     return (
       <LinkTile href="/baby">
-        <Frame>
-          <Lines value="💤" label={say(TILES.sleepIdle)} detail={say(TILES.noBaby)} />
+        <Frame glyph="💤" label={say(TILES.sleepLabel)}>
+          <Detail>{say(TILES.noBaby)}</Detail>
         </Frame>
       </LinkTile>
     );
@@ -97,27 +126,33 @@ function SleepTile({ view, say }: { view: Extract<TileView, { kind: "sleep" }>; 
     });
   return (
     <button type="button" onClick={press} className="press-card relative block h-full w-full rounded-2xl text-left" data-tile-sleep={since ? "running" : "idle"}>
-      <Frame tone={since ? "live" : "plain"}>
-        {since ? (
-          <Lines value={clockWords(now - Date.parse(since))} label={say(TILES.sleeping)} detail={say(TILES.sleepingHint)} />
-        ) : (
-          <Lines value="💤" label={say(TILES.sleepIdle)} detail={say(TILES.sleepIdleHint)} />
-        )}
-      </Frame>
+      {since ? (
+        <Frame glyph="💤" label={say(TILES.sleeping)} live>
+          <Value>{clockWords(now - Date.parse(since))}</Value>
+          <Detail>{say(TILES.sleepingHint)}</Detail>
+        </Frame>
+      ) : (
+        <Frame glyph="💤" label={say(TILES.sleepLabel)}>
+          <p className="truncate text-base leading-tight font-semibold text-[var(--accent-text)]">{say(TILES.start)}</p>
+          <Detail>{say(TILES.sleepIdleHint)}</Detail>
+        </Frame>
+      )}
     </button>
   );
 }
 
 function FeedTile({ view, say }: { view: Extract<TileView, { kind: "feed" }>; say: Say }) {
-  const [state, show] = useOptimistic({ since: view.since, side: view.side, id: view.id });
-  // The total since the feed began, pauses included: what a parent watching the clock
-  // wants to know is how long the baby has been at it, and the page says the sides.
-  const now = useNow(state.since !== null);
+  const [state, show] = useOptimistic({ id: view.id, fed: view.fed, runningSince: view.runningSince, side: view.side });
+  // The clock is time actually fed: the banked seconds, plus the side running now. A
+  // pause stops it, because a parent reading it wants to know how long the baby has fed.
+  const now = useNow(state.runningSince !== null);
+  const clock = state.fed * 1000 + (state.runningSince ? Math.max(0, now - Date.parse(state.runningSince)) : 0);
+  const begun = state.id !== null || state.side !== null;
   if (!view.baby) {
     return (
       <LinkTile href="/baby">
-        <Frame>
-          <Lines value="🍼" label={say(TILES.feedIdle)} detail={say(TILES.noBaby)} />
+        <Frame glyph="🍼" label={say(TILES.feedIdle)}>
+          <Detail>{say(TILES.noBaby)}</Detail>
         </Frame>
       </LinkTile>
     );
@@ -125,7 +160,14 @@ function FeedTile({ view, say }: { view: Extract<TileView, { kind: "feed" }>; sa
   const press = (side: "LEFT" | "RIGHT") =>
     startTransition(async () => {
       const pausing = state.side === side;
-      show({ since: state.since ?? new Date().toISOString(), side: pausing ? null : side, id: state.id });
+      const at = Date.now();
+      const banked = state.runningSince ? state.fed + Math.floor((at - Date.parse(state.runningSince)) / 1000) : state.fed;
+      show({
+        id: state.id,
+        fed: banked,
+        runningSince: pausing ? null : new Date(at).toISOString(),
+        side: pausing ? null : side,
+      });
       const form = new FormData();
       form.set("side", side);
       form.set("to", pausing ? "pause" : "run");
@@ -136,40 +178,27 @@ function FeedTile({ view, say }: { view: Extract<TileView, { kind: "feed" }>; sa
   const finish = () =>
     startTransition(async () => {
       if (!state.id) return;
-      show({ since: null, side: null, id: null });
+      show({ id: null, fed: 0, runningSince: null, side: null });
       const form = new FormData();
       form.set("id", state.id);
       await finishBreastFeed(form);
     });
   const pill = "press-button h-8 min-w-0 flex-1 truncate rounded-full border px-1 text-xs font-semibold";
   const plain = "border-slate-200 bg-white text-slate-700";
+  const label = state.side
+    ? say(TILES.feedingOn, { side: say(state.side === "LEFT" ? TILES.leftShort : TILES.rightShort) })
+    : begun
+      ? say(TILES.paused)
+      : say(TILES.feedIdle);
   // Running, the two buttons are what can be done to a feed under way: pause it or end it.
-  // Paused (or not begun), they are the sides, because carrying on means choosing one.
+  // Paused (or not begun), they are the sides, because carrying on means choosing one; a
+  // paused feed is ended from /baby, which the clock leads to.
   return (
-    <Frame tone={state.since ? "live" : "plain"}>
-      <Link href="/baby" className="press-text block">
-        <p className="truncate text-xl leading-tight font-semibold tabular-nums">
-          {state.since ? clockWords(now - Date.parse(state.since)) : "🍼"}
-        </p>
-        {(!state.since || state.side) && (
-          <p className="truncate text-xs text-slate-700">
-            {state.side
-              ? say(TILES.feedingOn, { side: say(state.side === "LEFT" ? TILES.leftShort : TILES.rightShort) })
-              : say(TILES.feedIdle)}
-          </p>
-        )}
-      </Link>
-      {/* Paused, the line under the clock is how to end it: the buttons are the sides. */}
-      {state.since && !state.side && (
-        <button
-          type="button"
-          onClick={finish}
-          disabled={!state.id}
-          data-tile-feed-finish
-          className="press-text tap-inline block max-w-full truncate text-xs font-semibold text-[var(--accent-text)]"
-        >
-          {say(TILES.pausedFinish)}
-        </button>
+    <Frame glyph="🍼" label={label} live={state.side !== null}>
+      {begun && (
+        <Link href="/baby" className="press-text block" data-tile-feed-clock>
+          <Value>{clockWords(clock)}</Value>
+        </Link>
       )}
       <div className="mt-1 flex gap-1">
         {state.side ? (
@@ -223,20 +252,27 @@ function Tile({ view, say }: { view: TileView; say: Say }) {
     case "recipe":
       return (
         <LinkTile href={`/recipes?${CREATE_PARAM}`}>
-          <Frame>
-            <Lines value="🍲" label={say(TILES.newRecipe)} detail={say(TILES.newRecipeHint)} />
+          <Frame glyph="🍲" label={say(TILES.newRecipe)}>
+            <p className="truncate text-base leading-tight font-semibold text-[var(--accent-text)]">{say(TILES.create)}</p>
+            <Detail>{say(TILES.newRecipeHint)}</Detail>
           </Frame>
         </LinkTile>
       );
     case "list":
       return (
         <LinkTile href={`/lists/${view.id}`}>
-          <Frame>
-            <Lines
-              value={view.open}
-              label={`${view.face ? `${view.face} ` : ""}${view.title}`}
-              detail={view.total > 0 && view.open === 0 ? say(TILES.listDone) : say(TILES.listOpen, { count: view.open })}
-            />
+          <Frame glyph={view.face ?? "📝"} label={view.title}>
+            {view.total > 0 && view.open === 0 ? (
+              <>
+                <Value>✓</Value>
+                <Detail>{say(TILES.listDone)}</Detail>
+              </>
+            ) : (
+              <>
+                <Value>{view.open}</Value>
+                <Detail>{say(TILES.listLeft)}</Detail>
+              </>
+            )}
           </Frame>
         </LinkTile>
       );
@@ -266,7 +302,7 @@ function EmptyTile({ say, onOpen }: { say: Say; onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       data-tile-empty
-      className="press-card relative flex h-full min-h-[76px] w-full flex-col justify-center rounded-2xl border border-dashed border-slate-300 px-3 py-2 text-left text-slate-500"
+      className="press-card relative flex h-full min-h-[104px] w-full flex-col justify-center rounded-2xl border border-dashed border-slate-300 px-3 py-2 text-left text-slate-500"
     >
       <span className="block text-xs font-semibold text-slate-600">{say(TILES.emptyTitle)}</span>
       <span className="block text-[11px] leading-snug">{say(TILES.emptyHint)}</span>
@@ -415,7 +451,7 @@ export function DashboardTiles({
                 <Tile view={view} say={say} />
               ) : (
                 // Chosen a moment ago; the page brings its numbers on the refresh.
-                <Frame><Lines value={choiceName(choice, lists, say).glyph} label={choiceName(choice, lists, say).name} detail="" /></Frame>
+                <Frame glyph={choiceName(choice, lists, say).glyph} label={choiceName(choice, lists, say).name} />
               )}
             </HeldTile>
           );
