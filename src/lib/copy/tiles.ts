@@ -9,6 +9,9 @@ export const TILES = {
 
   // On the tiles themselves.
   sleepIdle: { EN: "Start sleep", DA: "Start søvn" },
+  sleepLabel: { EN: "Sleep", DA: "Søvn" },
+  start: { EN: "Start", DA: "Start" },
+  create: { EN: "Create", DA: "Opret" },
   sleepIdleHint: { EN: "tap when asleep", DA: "tryk når der soves" },
   sleeping: { EN: "asleep", DA: "sover" },
   sleepingHint: { EN: "tap when awake", DA: "tryk ved vågen" },
@@ -16,7 +19,7 @@ export const TILES = {
   feedingOn: { EN: "feeding · {side}", DA: "ammer · {side}" },
   pause: { EN: "Pause", DA: "Pause" },
   finish: { EN: "End", DA: "Afslut" },
-  pausedFinish: { EN: "paused · end", DA: "pause · afslut" },
+  paused: { EN: "Paused", DA: "På pause" },
   leftShort: { EN: "L", DA: "V" },
   rightShort: { EN: "R", DA: "H" },
   noBaby: { EN: "set up the baby log", DA: "opret babyloggen" },
@@ -26,6 +29,7 @@ export const TILES = {
     EN: { one: "{count} left", other: "{count} left" },
     DA: { one: "{count} tilbage", other: "{count} tilbage" },
   },
+  listLeft: { EN: "left", DA: "tilbage" },
   listDone: { EN: "all done", DA: "alt klaret" },
 
   emptyTitle: { EN: "Empty", DA: "Tomt felt" },

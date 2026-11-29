@@ -52,7 +52,7 @@ test.describe("the dashboard's tiles", () => {
     await expect(page.locator("[data-tile-empty]")).toHaveCount(3);
   });
 
-  test("start a feed on a side, then offer pause and end, and the sides again once paused", async ({ page }) => {
+  test("start a feed on a side, then offer pause and end, and the sides again once paused, the clock stopped", async ({ page }) => {
     await page.goto("/baby");
     await page.getByLabel("The baby's name").fill("Ella");
     await page.getByRole("button", { name: "Start the log" }).click();
@@ -69,7 +69,12 @@ test.describe("the dashboard's tiles", () => {
 
     await page.getByRole("button", { name: "Pause" }).click();
     await expect(page.getByRole("button", { name: "Right" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "paused · end" })).toBeVisible();
+    await expect(page.locator("[data-tile-feed-finish]")).toHaveCount(0);
+    // Paused, the clock stands still: it counts time fed, not time since the feed began.
+    const clock = page.locator("[data-tile-feed-clock]");
+    const stopped = await clock.textContent();
+    await page.waitForTimeout(2200);
+    await expect(clock).toHaveText(stopped!);
 
     await page.getByRole("button", { name: "Right" }).click();
     await page.getByRole("button", { name: "End" }).click();
