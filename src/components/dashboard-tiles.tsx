@@ -2,13 +2,14 @@
 
 import { startTransition, useEffect, useOptimistic, useState, type ReactNode } from "react";
 import Link from "next/link";
+import type { HomeLanguage } from "@prisma/client";
 import { useLanguage } from "./language-provider";
 import { Card } from "./ui";
 import { Modal, ModalBody } from "./modal";
 import { useLongPress } from "./use-long-press";
 import { sayIn, type Phrase, type Say } from "@/lib/copy/say";
 import { TILES } from "@/lib/copy/tiles";
-import { clockWords } from "@/lib/baby-words";
+import { clockWords, durationWords } from "@/lib/baby-words";
 import { setDashboardTiles } from "@/app/actions/nav";
 import { finishBreastFeed, pressBreastSide, toggleSleep } from "@/app/actions/baby";
 import { useFollow } from "./use-follow";
@@ -26,7 +27,13 @@ import {
 
 /** What the page knows about one tile, worked out on the server. */
 export type TileView =
-  | { kind: "sleep"; baby: boolean; since: string | null }
+  | {
+      kind: "sleep";
+      baby: boolean;
+      since: string | null;
+      /** When the last sleep ended, while none runs — what "awake for" counts from. */
+      awakeSince: string | null;
+    }
   | {
       kind: "feed";
       baby: boolean;
@@ -36,6 +43,10 @@ export type TileView =
       /** When the side running now began, or null while paused or not begun. */
       runningSince: string | null;
       side: "LEFT" | "RIGHT" | null;
+      /** When the last breast feed ended, while none is begun — what "ago" counts from. */
+      lastAt: string | null;
+      /** The side the last breast feed was on, running or not. */
+      lastSide: "LEFT" | "RIGHT" | null;
     }
   | { kind: "recipe" }
   | { kind: "list"; id: string; title: string; face: string | null; open: number; total: number };
@@ -43,15 +54,19 @@ export type TileView =
 /** A list the chooser can offer. */
 export type TileList = { id: string; title: string; face: string | null };
 
-/** The clock a running timer reads — once a second, only while one runs. */
-function useNow(running: boolean): number {
+/**
+ * The clock a tile reads — once a second while a timer runs, every half minute while it
+ * counts the time since the last one (which is written in whole minutes), never otherwise.
+ */
+function useNow(running: boolean, counting = false): number {
   const [now, setNow] = useState(() => Date.now());
+  const every = running ? 1000 : counting ? 30_000 : 0;
   useEffect(() => {
     setNow(Date.now());
-    if (!running) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    if (!every) return;
+    const timer = setInterval(() => setNow(Date.now()), every);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [every]);
   return now;
 }
 
@@ -105,9 +120,9 @@ function LinkTile({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-function SleepTile({ view, say }: { view: Extract<TileView, { kind: "sleep" }>; say: Say }) {
-  const [since, show] = useOptimistic(view.since);
-  const now = useNow(since !== null);
+function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "sleep" }>; say: Say; language: HomeLanguage }) {
+  const [{ since, awakeSince }, show] = useOptimistic({ since: view.since, awakeSince: view.awakeSince });
+  const now = useNow(since !== null, awakeSince !== null);
   if (!view.baby) {
     return (
       <LinkTile href="/baby">
@@ -119,7 +134,8 @@ function SleepTile({ view, say }: { view: Extract<TileView, { kind: "sleep" }>; 
   }
   const press = () =>
     startTransition(async () => {
-      show(since ? null : new Date().toISOString());
+      const at = new Date().toISOString();
+      show(since ? { since: null, awakeSince: at } : { since: at, awakeSince: null });
       const form = new FormData();
       form.set("to", since ? "awake" : "asleep");
       await toggleSleep(form);
@@ -131,6 +147,12 @@ function SleepTile({ view, say }: { view: Extract<TileView, { kind: "sleep" }>; 
           <Value>{clockWords(now - Date.parse(since))}</Value>
           <Detail>{say(TILES.sleepingHint)}</Detail>
         </Frame>
+      ) : awakeSince ? (
+        // Awake, the tile says for how long: the question a tired parent is asking.
+        <Frame glyph="💤" label={say(TILES.sleepLabel)}>
+          <Value>{durationWords(now - Date.parse(awakeSince), language)}</Value>
+          <Detail>{say(TILES.awake)}</Detail>
+        </Frame>
       ) : (
         <Frame glyph="💤" label={say(TILES.sleepLabel)}>
           <p className="truncate text-base leading-tight font-semibold text-[var(--accent-text)]">{say(TILES.start)}</p>
@@ -141,13 +163,20 @@ function SleepTile({ view, say }: { view: Extract<TileView, { kind: "sleep" }>; 
   );
 }
 
-function FeedTile({ view, say }: { view: Extract<TileView, { kind: "feed" }>; say: Say }) {
-  const [state, show] = useOptimistic({ id: view.id, fed: view.fed, runningSince: view.runningSince, side: view.side });
+function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "feed" }>; say: Say; language: HomeLanguage }) {
+  const [state, show] = useOptimistic({
+    id: view.id,
+    fed: view.fed,
+    runningSince: view.runningSince,
+    side: view.side,
+    lastAt: view.lastAt,
+    lastSide: view.lastSide,
+  });
   // The clock is time actually fed: the banked seconds, plus the side running now. A
   // pause stops it, because a parent reading it wants to know how long the baby has fed.
-  const now = useNow(state.runningSince !== null);
-  const clock = state.fed * 1000 + (state.runningSince ? Math.max(0, now - Date.parse(state.runningSince)) : 0);
   const begun = state.id !== null || state.side !== null;
+  const now = useNow(state.runningSince !== null, !begun && state.lastAt !== null);
+  const clock = state.fed * 1000 + (state.runningSince ? Math.max(0, now - Date.parse(state.runningSince)) : 0);
   if (!view.baby) {
     return (
       <LinkTile href="/baby">
@@ -163,10 +192,12 @@ function FeedTile({ view, say }: { view: Extract<TileView, { kind: "feed" }>; sa
       const at = Date.now();
       const banked = state.runningSince ? state.fed + Math.floor((at - Date.parse(state.runningSince)) / 1000) : state.fed;
       show({
-        id: state.id,
+        ...state,
         fed: banked,
         runningSince: pausing ? null : new Date(at).toISOString(),
         side: pausing ? null : side,
+        lastSide: side,
+        lastAt: null,
       });
       const form = new FormData();
       form.set("side", side);
@@ -178,7 +209,7 @@ function FeedTile({ view, say }: { view: Extract<TileView, { kind: "feed" }>; sa
   const finish = () =>
     startTransition(async () => {
       if (!state.id) return;
-      show({ id: null, fed: 0, runningSince: null, side: null });
+      show({ id: null, fed: 0, runningSince: null, side: null, lastAt: new Date().toISOString(), lastSide: state.lastSide });
       const form = new FormData();
       form.set("id", state.id);
       await finishBreastFeed(form);
@@ -195,10 +226,23 @@ function FeedTile({ view, say }: { view: Extract<TileView, { kind: "feed" }>; sa
   // paused feed is ended from /baby, which the clock leads to.
   return (
     <Frame glyph="🍼" label={label} live={state.side !== null}>
-      {begun && (
+      {begun ? (
         <Link href="/baby" className="press-text block" data-tile-feed-clock>
           <Value>{clockWords(clock)}</Value>
         </Link>
+      ) : (
+        // Not begun, the tile says how long since the last feed and which side it was on —
+        // the two things asked before choosing a side.
+        state.lastAt && (
+          <div data-tile-feed-since>
+            <Value>{durationWords(now - Date.parse(state.lastAt), language)}</Value>
+            <Detail>
+              {state.lastSide
+                ? say(TILES.feedAgoSide, { side: say(state.lastSide === "LEFT" ? TILES.leftShort : TILES.rightShort) })
+                : say(TILES.feedAgo)}
+            </Detail>
+          </div>
+        )
       )}
       <div className="mt-1 flex gap-1">
         {state.side ? (
@@ -247,7 +291,7 @@ function FeedTile({ view, say }: { view: Extract<TileView, { kind: "feed" }>; sa
   );
 }
 
-function Tile({ view, say }: { view: TileView; say: Say }) {
+function Tile({ view, say, language }: { view: TileView; say: Say; language: HomeLanguage }) {
   switch (view.kind) {
     case "recipe":
       return (
@@ -277,9 +321,9 @@ function Tile({ view, say }: { view: TileView; say: Say }) {
         </LinkTile>
       );
     case "sleep":
-      return <SleepTile view={view} say={say} />;
+      return <SleepTile view={view} say={say} language={language} />;
     case "feed":
-      return <FeedTile view={view} say={say} />;
+      return <FeedTile view={view} say={say} language={language} />;
   }
 }
 
@@ -433,7 +477,8 @@ export function DashboardTiles({
   views: Record<string, TileView>;
   lists: TileList[];
 }) {
-  const say = sayIn(useLanguage());
+  const language = useLanguage();
+  const say = sayIn(language);
   const [tiles, change] = useTiles(stored);
   const [slot, setSlot] = useState<number | null>(null);
   // A timer on a tile follows the other parent's phone, as `/baby` does.
@@ -448,7 +493,7 @@ export function DashboardTiles({
               {!choice ? (
                 <EmptyTile say={say} onOpen={() => setSlot(index)} />
               ) : view ? (
-                <Tile view={view} say={say} />
+                <Tile view={view} say={say} language={language} />
               ) : (
                 // Chosen a moment ago; the page brings its numbers on the refresh.
                 <Frame glyph={choiceName(choice, lists, say).glyph} label={choiceName(choice, lists, say).name} />

@@ -1258,7 +1258,10 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
   dashboard's feed tile finishes a feed itself (`finishBreastFeed`): V/H starts one, and
   while it runs the two buttons are pause and stop (icons); paused, they are the sides
   again, and the feed is ended on `/baby` (the clock links there). **The tile's clock is time fed** — both
-  sides' banked seconds plus the side running now — so a pause stops it. The baby actions
+  sides' banked seconds plus the side running now — so a pause stops it. **Idle, both tiles
+  say how long since** — sleep "awake for" from `sleepState`, feed "ago · last V/H" from
+  `lastFeed`/`lastBreastSide` over breast feeds only — looking back three days
+  (`BABY_LOOKBACK_MS` on the dashboard) and otherwise just offering to start. The baby actions
   revalidate `/dashboard` as well as `/baby`, whose tiles follow like the page does.
 - **A timer stopped is carried on, not restarted, for `RESUME_WITHIN_MS` (30 min)** —
   `resumableFeed` / `resumableSleep`, offered beside "new", never instead of it. A breast
