@@ -29,7 +29,17 @@ import { CreateMenu } from "@/components/create-button";
 import { HomeBanner } from "@/components/home-banner";
 import { DashboardTiles, type TileList, type TileView } from "@/components/dashboard-tiles";
 import { readTiles, tileListId } from "@/lib/dashboard-tiles";
-import { readBabyDetails, type BreastDetails } from "@/lib/baby";
+import {
+  feedMethodOf,
+  lastBreastSide,
+  lastFeed,
+  readBabyDetails,
+  sleepState,
+  type BreastDetails,
+} from "@/lib/baby";
+
+/** How far back the tiles look for the last sleep or feed; past this they just offer to start. */
+const BABY_LOOKBACK_MS = 3 * 24 * 3600_000;
 
 /**
  * How many lists the dashboard draws before it stops and offers the rest.
@@ -168,16 +178,20 @@ export default async function DashboardPage() {
     }),
     // Every list, for the tiles: a list can be one, and the chooser offers them all.
     db.list.findMany({ orderBy: { title: "asc" }, select: { id: true, title: true, emoji: true, _count: { select: { items: true } } } }),
-    // The baby and anything of its running, for the sleep and feed tiles.
+    // The baby, anything of its running, and the last few days of timers — for the sleep
+    // and feed tiles, which say how long since the last one when nothing runs.
     db.baby.findFirst({
       orderBy: { createdAt: "asc" },
       select: {
         trackSleep: true,
         trackBreast: true,
         events: {
-          where: { endedAt: null, kind: { in: ["SLEEP", "FEED"] } },
+          where: {
+            kind: { in: ["SLEEP", "FEED"] },
+            OR: [{ endedAt: null }, { startedAt: { gte: new Date(Date.now() - BABY_LOOKBACK_MS) } }],
+          },
           orderBy: { startedAt: "desc" },
-          select: { id: true, kind: true, startedAt: true, details: true },
+          select: { id: true, kind: true, startedAt: true, endedAt: true, details: true },
         },
       },
     }),
@@ -201,10 +215,14 @@ export default async function DashboardPage() {
   const more = all.length > lists.length;
 
   const tiles = readTiles(user.dashboardTiles, new Set(allLists.map((list) => list.id)));
-  const runningSleep = baby?.events.find((event) => event.kind === "SLEEP");
-  const runningFeed = baby?.events.find(
-    (event) => event.kind === "FEED" && readBabyDetails("FEED", event.details).details.method === "BREAST",
+  const babyEvents = baby?.events ?? [];
+  const runningSleep = babyEvents.find((event) => event.kind === "SLEEP" && !event.endedAt);
+  const runningFeed = babyEvents.find(
+    (event) => event.kind === "FEED" && !event.endedAt && readBabyDetails("FEED", event.details).details.method === "BREAST",
   );
+  const sleepNow = sleepState(babyEvents, new Date());
+  const breastFeeds = babyEvents.filter((event) => feedMethodOf(event) === "BREAST");
+  const lastBreast = lastFeed(breastFeeds, new Date());
   const feedDetails = runningFeed ? (readBabyDetails("FEED", runningFeed.details).details as BreastDetails) : null;
   const tileViews: Record<string, TileView> = {};
   for (const choice of tiles) {
@@ -215,7 +233,12 @@ export default async function DashboardPage() {
       tileViews[choice] = { kind: "list", id: list.id, title: list.title, face: faceOf(list), open: open.get(list.id) ?? 0, total: list._count.items };
     } else if (choice === "recipe") tileViews[choice] = { kind: "recipe" };
     else if (choice === "sleep")
-      tileViews[choice] = { kind: "sleep", baby: !!baby?.trackSleep, since: runningSleep?.startedAt.toISOString() ?? null };
+      tileViews[choice] = {
+        kind: "sleep",
+        baby: !!baby?.trackSleep,
+        since: runningSleep?.startedAt.toISOString() ?? null,
+        awakeSince: sleepNow && !sleepNow.asleep ? sleepNow.since.toISOString() : null,
+      };
     else if (choice === "feed")
       tileViews[choice] = {
         kind: "feed",
@@ -224,6 +247,8 @@ export default async function DashboardPage() {
         fed: feedDetails ? feedDetails.left + feedDetails.right : 0,
         runningSince: feedDetails?.runningSince ?? null,
         side: feedDetails?.running ?? null,
+        lastAt: lastBreast && !lastBreast.running ? lastBreast.at.toISOString() : null,
+        lastSide: lastBreastSide(breastFeeds),
       };
   }
   const tileLists: TileList[] = allLists.map((list) => ({ id: list.id, title: list.title, face: faceOf(list) }));
