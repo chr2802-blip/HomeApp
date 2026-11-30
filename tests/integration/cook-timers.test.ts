@@ -213,6 +213,14 @@ describe("stopping a timer", () => {
     expect(qstash.cancel).not.toHaveBeenCalled();
   });
 
+  it("never sends QStash an id that would change the request's path", async () => {
+    const response = await cancel(["../schedules/x", "msg%2F1", "msg_1?x", "msg.1"]);
+
+    expect(response.status).toBe(200);
+    expect(qstash.get).not.toHaveBeenCalled();
+    expect(qstash.cancel).not.toHaveBeenCalled();
+  });
+
   it("answers fine for a message already gone", async () => {
     qstash.get.mockRejectedValueOnce(new Error("404"));
 
