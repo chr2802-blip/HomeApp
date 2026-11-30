@@ -141,13 +141,20 @@ export async function scheduleTimerPush(timer: TimerPush, url: string): Promise<
 }
 
 /**
+ * What a QStash message id is made of. The id arrives from a browser and becomes part of
+ * a request path, so a `/`, `%`, `.` or `?` in it is a path somebody else chose — refused
+ * here as well as by the SDK (2.13.0 fixed exactly this, Upstash advisory 2026-11).
+ */
+const MESSAGE_ID = /^[A-Za-z0-9_-]+$/;
+
+/**
  * Cancels a message, but only one that is this person's: the id arrived from a browser,
  * and there is no reason one cook should be able to silence another's pasta. A message
  * already delivered, already cancelled or never known is simply nothing to do.
  */
 export async function cancelTimerPush(userId: string, messageId: string): Promise<void> {
   const qstash = client();
-  if (!qstash) return;
+  if (!qstash || !MESSAGE_ID.test(messageId)) return;
   try {
     const message = await qstash.messages.get(messageId);
     let owner: unknown = null;
