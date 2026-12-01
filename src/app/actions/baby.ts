@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { announceBabyChanged } from "@/lib/realtime";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { requireHomeUser } from "@/lib/auth";
@@ -49,9 +50,12 @@ import {
  * Everything the log draws hangs off `/baby`, its charts included — and the dashboard's
  * sleep and feed tiles read the same rows, so a press there redraws them too.
  */
-function refresh() {
+function refresh(homeId: string) {
   revalidatePath("/baby", "layout");
   revalidatePath("/dashboard");
+  // Every other open copy — the other parent's phone, this phone's other tab — hears it
+  // at once rather than at its next half-minute poll (`useFollow`).
+  announceBabyChanged(homeId);
 }
 
 /**
@@ -115,7 +119,7 @@ export async function createBaby(_prev: ActionResult, formData: FormData): Promi
   if (!(await homeBaby(user.homeId))) {
     await homeDb(user.homeId).baby.create({ data: { homeId: user.homeId, name: form.fields.name } });
   }
-  refresh();
+  refresh(user.homeId);
   return ok();
 }
 
@@ -136,7 +140,7 @@ export async function updateBaby(_prev: ActionResult, formData: FormData): Promi
     if (value === "on" || value === "off") data[track] = value === "on";
   }
   await homeDb(user.homeId).baby.update({ where: { id: baby.id }, data });
-  refresh();
+  refresh(user.homeId);
   return ok();
 }
 
@@ -177,7 +181,7 @@ export async function toggleSleep(formData?: FormData): Promise<void> {
       },
     });
   }
-  refresh();
+  refresh(user.homeId);
 }
 
 /**
@@ -199,7 +203,7 @@ export async function pressSleepPause(formData: FormData): Promise<void> {
     where: { id: sleep.id, endedAt: null },
     data: { details: pauseSleepDetails(details, to === "pause", new Date()) },
   });
-  refresh();
+  refresh(user.homeId);
 }
 
 /**
@@ -228,7 +232,7 @@ export async function resumeSleep(formData: FormData): Promise<void> {
     where: { id: sleep.id },
     data: { endedAt: null, details: { ...details, awake: Math.min(MAX_AWAKE_SECONDS, details.awake + gap) } },
   });
-  refresh();
+  refresh(user.homeId);
 }
 
 /**
@@ -285,7 +289,7 @@ export async function saveSleep(_prev: ActionResult, formData: FormData): Promis
         babyId: baby.id, kind: "SLEEP", createdById: user.id },
     });
   }
-  refresh();
+  refresh(user.homeId);
   return ok();
 }
 
@@ -333,7 +337,7 @@ export async function pressBreastSide(formData: FormData): Promise<void> {
       },
     });
   }
-  refresh();
+  refresh(user.homeId);
 }
 
 /**
@@ -362,7 +366,7 @@ export async function resumeFeed(formData: FormData): Promise<void> {
     where: { id: feed.id },
     data: { endedAt: null, details: switchBreastSide(details, null, now) },
   });
-  refresh();
+  refresh(user.homeId);
 }
 
 /**
@@ -384,7 +388,7 @@ export async function finishBreastFeed(formData: FormData): Promise<void> {
     where: { id: feed.id, endedAt: null },
     data: { details: switchBreastSide(details, null, now), endedAt: now },
   });
-  refresh();
+  refresh(user.homeId);
 }
 
 const minutesField = z.coerce.number().min(0).max(MAX_SIDE_SECONDS / 60).catch(-1);
@@ -414,12 +418,12 @@ export async function saveFeed(_prev: ActionResult, formData: FormData): Promise
     // Finished already, on the other phone: its end and sides stand, the note is added.
     if (existing.endedAt) {
       if (note) await db.babyEvent.update({ where: { id: existing.id }, data: { note } });
-      refresh();
+      refresh(user.homeId);
       return ok();
     }
     const stopped = switchBreastSide(details, null, now);
     await db.babyEvent.update({ where: { id: existing.id }, data: { details: stopped, endedAt: now, note } });
-    refresh();
+    refresh(user.homeId);
     return ok();
   }
 
@@ -463,7 +467,7 @@ export async function saveFeed(_prev: ActionResult, formData: FormData): Promise
         babyId: baby.id, kind: "FEED", createdById: user.id },
     });
   }
-  refresh();
+  refresh(user.homeId);
   return ok();
 }
 
@@ -501,7 +505,7 @@ export async function saveDiaper(_prev: ActionResult, formData: FormData): Promi
         babyId: baby.id, kind: "DIAPER", createdById: user.id },
     });
   }
-  refresh();
+  refresh(user.homeId);
   return ok();
 }
 
@@ -512,7 +516,7 @@ export async function deleteBabyEvent(formData: FormData): Promise<void> {
   if (!id) return;
   // `deleteMany` through homeDb: another home's id deletes nothing rather than throwing.
   await homeDb(user.homeId).babyEvent.deleteMany({ where: { id } });
-  refresh();
+  refresh(user.homeId);
 }
 
 /**

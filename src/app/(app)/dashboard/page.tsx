@@ -306,7 +306,7 @@ export default async function DashboardPage() {
           <WeekRing week={week} language={user.homeLanguage} />
         </header>
 
-        <DashboardTiles tiles={tiles} views={tileViews} lists={tileLists} />
+        <DashboardTiles tiles={tiles} views={tileViews} lists={tileLists} drawnAt={now.getTime()} />
       </HomeBanner>
 
       <NotificationSetup />

@@ -1,6 +1,6 @@
 "use client";
 
-import { LIST_CHANGED, type ListChanged } from "@/lib/realtime-topic";
+import { BABY_CHANGED, LIST_CHANGED, type ListChanged } from "@/lib/realtime-topic";
 
 /**
  * The phone's half of `src/lib/realtime.ts`: joins the home's private Realtime channel
@@ -19,6 +19,29 @@ import { LIST_CHANGED, type ListChanged } from "@/lib/realtime-topic";
  */
 export function followListSignal(
   listId: string,
+  onNudge: () => void,
+  onLive: (live: boolean) => void,
+): () => void {
+  return followHomeSignal(
+    LIST_CHANGED,
+    (payload) => (payload as Partial<ListChanged> | undefined)?.listId === listId,
+    onNudge,
+    onLive,
+  );
+}
+
+/**
+ * The same channel, heard for the baby log: any change to it is a nudge, since the log
+ * and the dashboard's baby tiles are drawn from the whole of it. See `useFollow`.
+ */
+export function followBabySignal(onNudge: () => void, onLive: (live: boolean) => void): () => void {
+  return followHomeSignal(BABY_CHANGED, () => true, onNudge, onLive);
+}
+
+/** Joins the home's channel and nudges on every `event` whose payload `matches`. */
+function followHomeSignal(
+  event: string,
+  matches: (payload: unknown) => boolean,
   onNudge: () => void,
   onLive: (live: boolean) => void,
 ): () => void {
@@ -59,9 +82,8 @@ export function followListSignal(
 
     const channel = client
       .channel(first.topic, { config: { private: true } })
-      .on("broadcast", { event: LIST_CHANGED }, (message) => {
-        const payload = message.payload as Partial<ListChanged> | undefined;
-        if (payload?.listId === listId) onNudge();
+      .on("broadcast", { event }, (message) => {
+        if (matches(message.payload)) onNudge();
       })
       .subscribe((status) => {
         if (stopped) return;
