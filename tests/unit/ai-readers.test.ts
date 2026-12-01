@@ -54,7 +54,7 @@ const { captionSources } = await import("@/lib/reel-import");
 // The real price table, beside the mock above. Loaded here rather than inside the test that
 // uses it: it drags in the generated Prisma client, and a cold import of that inside a test
 // body counts against the test's own 5s — which a busy Vercel build machine ran past.
-const { costMicros } = await vi.importActual<typeof import("@/lib/ai-usage")>("@/lib/ai-usage");
+const { isPricedModel } = await vi.importActual<typeof import("@/lib/ai-usage")>("@/lib/ai-usage");
 
 const answer = (stopReason: string) => ({
   parsed_output: { title: null, ingredients: [{ name: "mel" }], steps: [{ step: "Bland.", uses: [0], minutes: null }] },
@@ -297,8 +297,8 @@ describe("the shopping list's aisle reader", () => {
  * refuses `thinking: { type: "disabled" }` — so they leave thinking at its adaptive
  * default and send only the effort. The pantry and aisle sorters are Haiku 4.5, which
  * answers `output_config.effort` with a 400 and has no adaptive thinking, so they send
- * neither. And a model this app has never priced is billed at nothing, which would
- * quietly switch off the monthly limit.
+ * neither. And a model this app has never priced is billed at the dearest known rate
+ * and logged, so a reader's model belongs in the price table.
  */
 describe("the request every reader sends", () => {
   it("names a priced model, and only the effort that model accepts", async () => {
@@ -317,7 +317,7 @@ describe("the request every reader sends", () => {
 
     expect(parse).toHaveBeenCalledTimes(4);
     for (const [request] of parse.mock.calls) {
-      expect(costMicros(request.model, 1_000_000, 0)).toBeGreaterThan(0);
+      expect(isPricedModel(request.model)).toBe(true);
       expect(request.thinking).toBeUndefined();
     }
     const [prepare, normalize, pantry, aisle] = parse.mock.calls.map(([request]) => request);

@@ -1978,8 +1978,9 @@ out never get a row, so the slowest real wait can be longer than shown. Home adm
 whether reminders are reaching their own household, and what their own home is storing.
 
 **A model change is a price change too.** `PRICE_PER_MTOK_USD` in `src/lib/ai-usage.ts`
-prices a model it has never heard of at **zero**, which quietly switches off the monthly
-limit. `tests/unit/ai-readers.test.ts` fails if any reader sends an unpriced model, sends
+charges a model it has never heard of at the **dearest rate it knows** and logs
+`ai_unpriced_model` (it used to charge zero, which quietly switched off the monthly
+limit), so a new model wants its own row. `tests/unit/ai-readers.test.ts` fails if any reader sends an unpriced model, sends
 `thinking` at all (Sonnet 5.5 answers `disabled` with a 400), or sends `effort` to Haiku 4.5
 (a 400 there) — the recipe readers send `low`, the pantry and aisle sorters none.
 
