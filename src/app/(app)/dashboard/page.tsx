@@ -236,7 +236,10 @@ export default async function DashboardPage() {
       tileViews[choice] = {
         kind: "sleep",
         baby: !!baby?.trackSleep,
+        id: runningSleep?.id ?? null,
         since: runningSleep?.startedAt.toISOString() ?? null,
+        awake: runningSleep ? readBabyDetails("SLEEP", runningSleep.details).details.awake : 0,
+        pausedAt: runningSleep ? readBabyDetails("SLEEP", runningSleep.details).details.pausedAt : null,
         awakeSince: sleepNow && !sleepNow.asleep ? sleepNow.since.toISOString() : null,
       };
     else if (choice === "feed")

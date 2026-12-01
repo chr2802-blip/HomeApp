@@ -11,7 +11,7 @@ import { sayIn, type Phrase, type Say } from "@/lib/copy/say";
 import { TILES } from "@/lib/copy/tiles";
 import { clockWords, durationWords } from "@/lib/baby-words";
 import { setDashboardTiles } from "@/app/actions/nav";
-import { finishBreastFeed, pressBreastSide, toggleSleep } from "@/app/actions/baby";
+import { finishBreastFeed, pressBreastSide, pressSleepPause, toggleSleep } from "@/app/actions/baby";
 import { useFollow } from "./use-follow";
 import { CREATE_PARAM } from "./create-button";
 import { BABY } from "@/lib/copy/baby";
@@ -30,7 +30,13 @@ export type TileView =
   | {
       kind: "sleep";
       baby: boolean;
+      /** The running sleep, if any. */
+      id: string | null;
       since: string | null;
+      /** Seconds already banked as awake inside the running sleep. */
+      awake: number;
+      /** When the running sleep was paused, or null while it runs. */
+      pausedAt: string | null;
       /** When the last sleep ended, while none runs — what "awake for" counts from. */
       awakeSince: string | null;
     }
@@ -120,9 +126,45 @@ function LinkTile({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+function PauseIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+      <rect x="3" y="2" width="3.5" height="12" rx="1" />
+      <rect x="9.5" y="2" width="3.5" height="12" rx="1" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+      <path d="M4.5 2.6a1 1 0 0 1 1.5-.86l7.4 4.4a1 1 0 0 1 0 1.72L6 12.26a1 1 0 0 1-1.5-.86z" />
+    </svg>
+  );
+}
+
+function StopIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+      <rect x="3" y="3" width="10" height="10" rx="1.5" />
+    </svg>
+  );
+}
+
+const TILE_PILL = "press-button grid h-8 min-w-0 flex-1 place-items-center truncate rounded-full border px-1 text-xs font-semibold";
+const TILE_PLAIN = "border-slate-200 bg-white text-slate-700";
+const TILE_STRONG = "border-[var(--accent)] bg-[var(--accent)] text-white disabled:opacity-60";
+
 function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "sleep" }>; say: Say; language: HomeLanguage }) {
-  const [{ since, awakeSince }, show] = useOptimistic({ since: view.since, awakeSince: view.awakeSince });
-  const now = useNow(since !== null, awakeSince !== null);
+  const [state, show] = useOptimistic({
+    id: view.id,
+    since: view.since,
+    awake: view.awake,
+    pausedAt: view.pausedAt,
+    awakeSince: view.awakeSince,
+  });
+  const { since, awakeSince, pausedAt } = state;
+  const now = useNow(since !== null && pausedAt === null, awakeSince !== null);
   if (!view.baby) {
     return (
       <LinkTile href="/baby">
@@ -132,22 +174,64 @@ function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "s
       </LinkTile>
     );
   }
-  const press = () =>
+  const start = () =>
     startTransition(async () => {
-      const at = new Date().toISOString();
-      show(since ? { since: null, awakeSince: at } : { since: at, awakeSince: null });
+      show({ ...state, since: new Date().toISOString(), awake: 0, pausedAt: null, awakeSince: null });
       const form = new FormData();
-      form.set("to", since ? "awake" : "asleep");
+      form.set("to", "asleep");
       await toggleSleep(form);
     });
+  if (since) {
+    // Running, the tile is the feed tile's twin: pause or end. Paused, the clock stands
+    // still and the first button carries on; ending a paused sleep ends it at the pause.
+    const togglePause = () =>
+      startTransition(async () => {
+        if (!state.id) return;
+        const at = Date.now();
+        show(
+          pausedAt
+            ? { ...state, pausedAt: null, awake: state.awake + Math.max(0, Math.floor((at - Date.parse(pausedAt)) / 1000)) }
+            : { ...state, pausedAt: new Date(at).toISOString() },
+        );
+        const form = new FormData();
+        form.set("id", state.id);
+        form.set("to", pausedAt ? "run" : "pause");
+        await pressSleepPause(form);
+      });
+    const stop = () =>
+      startTransition(async () => {
+        show({ ...state, id: null, since: null, pausedAt: null, awakeSince: pausedAt ?? new Date().toISOString() });
+        const form = new FormData();
+        form.set("to", "awake");
+        await toggleSleep(form);
+      });
+    const slept = Math.max(0, (pausedAt ? Date.parse(pausedAt) : now) - Date.parse(since) - state.awake * 1000);
+    return (
+      <Frame glyph="💤" label={say(pausedAt ? TILES.paused : TILES.sleeping)} live={!pausedAt}>
+        <Link href="/baby" className="press-text block" data-tile-sleep={pausedAt ? "paused" : "running"}>
+          <Value>{clockWords(slept)}</Value>
+        </Link>
+        <div className="mt-1 flex gap-1">
+          <button
+            type="button"
+            onClick={togglePause}
+            disabled={!state.id}
+            data-tile-sleep-pause
+            aria-label={say(pausedAt ? TILES.carryOn : TILES.pause)}
+            className={`${TILE_PILL} ${TILE_PLAIN}`}
+          >
+            {pausedAt ? <PlayIcon /> : <PauseIcon />}
+          </button>
+          <button type="button" onClick={stop} data-tile-sleep-finish aria-label={say(TILES.finish)} className={`${TILE_PILL} ${TILE_STRONG}`}>
+            <StopIcon />
+          </button>
+        </div>
+      </Frame>
+    );
+  }
   return (
-    <button type="button" onClick={press} className="press-card relative block h-full w-full rounded-2xl text-left" data-tile-sleep={since ? "running" : "idle"}>
-      {since ? (
-        <Frame glyph="💤" label={say(TILES.sleeping)} live>
-          <Value>{clockWords(now - Date.parse(since))}</Value>
-          <Detail>{say(TILES.sleepingHint)}</Detail>
-        </Frame>
-      ) : awakeSince ? (
+    <button type="button" onClick={start} className="press-card relative block h-full w-full rounded-2xl text-left" data-tile-sleep="idle">
+      {awakeSince ? (
         // Awake, the tile says for how long: the question a tired parent is asking.
         <Frame glyph="💤" label={say(TILES.sleepLabel)}>
           <Value>{durationWords(now - Date.parse(awakeSince), language)}</Value>

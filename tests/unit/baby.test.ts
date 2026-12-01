@@ -11,6 +11,7 @@ import {
   resumableSleep,
   sideSeconds,
   sleepState,
+  pauseSleepDetails,
   sleptMs,
   solidSuggestions,
   switchBreastSide,
@@ -31,7 +32,7 @@ const entry = (kind: BabyEntry["kind"], startedAt: string, endedAt: string | nul
 
 describe("readBabyDetails", () => {
   it("makes anything stored well-formed rather than throwing", () => {
-    expect(readBabyDetails("SLEEP", null)).toEqual({ kind: "SLEEP", details: { night: null, awake: 0 } });
+    expect(readBabyDetails("SLEEP", null)).toEqual({ kind: "SLEEP", details: { night: null, awake: 0, pausedAt: null } });
     expect(readBabyDetails("DIAPER", { wet: "yes" })).toEqual({ kind: "DIAPER", details: { wet: false, dirty: false } });
     expect(readBabyDetails("FEED", { method: "BREAST", left: -3 }).details).toMatchObject({ left: 0, right: 0, running: null });
   });
@@ -122,7 +123,21 @@ describe("the numbers at the top", () => {
 
   it("says asleep since a running sleep began, even past a later nappy", () => {
     const entries = [entry("SLEEP", "2026-11-24T12:00:00Z", null), entry("DIAPER", "2026-11-24T13:00:00Z", null)];
-    expect(sleepState(entries, now)).toEqual({ asleep: true, since: at("2026-11-24T12:00:00Z"), sleptMs: 2 * 3_600_000 });
+    expect(sleepState(entries, now)).toEqual({ asleep: true, since: at("2026-11-24T12:00:00Z"), sleptMs: 2 * 3_600_000, pausedAt: null });
+  });
+
+  it("stands a paused sleep's clock still, and banks the pause when it carries on", () => {
+    const paused = entry("SLEEP", "2026-11-24T12:00:00Z", null, { night: null, awake: 0, pausedAt: "2026-11-24T13:00:00.000Z" });
+    expect(sleepState([paused], now)).toEqual({
+      asleep: true,
+      since: at("2026-11-24T12:00:00Z"),
+      sleptMs: 3_600_000,
+      pausedAt: at("2026-11-24T13:00:00Z"),
+    });
+    const details = readBabyDetails("SLEEP", paused.details).details;
+    const carried = pauseSleepDetails(details, false, at("2026-11-24T13:20:00Z"));
+    expect(carried).toEqual({ night: null, awake: 20 * 60, pausedAt: null });
+    expect(pauseSleepDetails(carried, true, now)).toEqual({ ...carried, pausedAt: now.toISOString() });
   });
 
   it("says awake since the last sleep ended", () => {

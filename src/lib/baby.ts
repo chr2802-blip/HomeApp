@@ -53,6 +53,12 @@ const sleepSchema = z.object({
    * less this (`sleptMs`); where in the span the waking fell is not kept.
    */
   awake: z.number().int().min(0).max(MAX_AWAKE_SECONDS).catch(0),
+  /**
+   * While a running sleep is paused — the baby awake for a moment, the sleep not over —
+   * the instant the pause began. Carrying on banks the pause into `awake`; ending a paused
+   * sleep ends it here, when the baby woke. Only ever set on a sleep with no end.
+   */
+  pausedAt: z.string().datetime().nullable().catch(null),
 });
 
 const breastSchema = z.object({
@@ -131,7 +137,7 @@ export function readBabyDetails(kind: BabyEventKind, raw: unknown): BabyDetails 
   const value = raw && typeof raw === "object" ? raw : {};
   switch (kind) {
     case "SLEEP":
-      return { kind, details: sleepSchema.parse({ night: null, awake: 0, ...value }) };
+      return { kind, details: sleepSchema.parse({ night: null, awake: 0, pausedAt: null, ...value }) };
     case "DIAPER":
       return { kind, details: diaperSchema.parse(value) };
     case "FEED": {
@@ -235,9 +241,28 @@ export function awakeSeconds(entry: BabyEntry): number {
   return entry.kind === "SLEEP" ? readBabyDetails("SLEEP", entry.details).details.awake : 0;
 }
 
-/** How long a sleep was actually asleep: its span, less the time awake inside it. */
+/** When a running sleep was paused, or null where it is not. */
+export function sleepPausedAt(entry: BabyEntry): Date | null {
+  if (entry.kind !== "SLEEP" || entry.endedAt) return null;
+  const at = readBabyDetails("SLEEP", entry.details).details.pausedAt;
+  return at ? new Date(at) : null;
+}
+
+/**
+ * How long a sleep was actually asleep: its span, less the time awake inside it — and,
+ * while it is paused, less the pause so far, so a paused sleep's clock stands still.
+ */
 export function sleptMs(entry: BabyEntry, now: Date): number {
-  return Math.max(0, endOf(entry, now).getTime() - entry.startedAt.getTime() - awakeSeconds(entry) * 1000);
+  const end = sleepPausedAt(entry) ?? endOf(entry, now);
+  return Math.max(0, end.getTime() - entry.startedAt.getTime() - awakeSeconds(entry) * 1000);
+}
+
+/** A running sleep's details paused at `now`, or carried on from a pause with it banked. */
+export function pauseSleepDetails(details: SleepDetails, paused: boolean, now: Date): SleepDetails {
+  if (paused) return details.pausedAt ? details : { ...details, pausedAt: now.toISOString() };
+  if (!details.pausedAt) return details;
+  const gap = Math.max(0, Math.floor((now.getTime() - Date.parse(details.pausedAt)) / 1000));
+  return { ...details, pausedAt: null, awake: Math.min(MAX_AWAKE_SECONDS, details.awake + gap) };
 }
 
 /** Whether an entry is a timer still going: a sleep or a breast feed with no end yet. */
@@ -257,14 +282,17 @@ export function endOf(entry: BabyEntry, now: Date): Date {
  * nothing yet. A sleep still running wins over any later entry, since a nappy changed in
  * the dark does not wake anybody in the log.
  */
-export type SleepState = { asleep: true; since: Date; sleptMs: number } | { asleep: false; since: Date } | null;
+export type SleepState =
+  | { asleep: true; since: Date; sleptMs: number; pausedAt: Date | null }
+  | { asleep: false; since: Date }
+  | null;
 
 export function sleepState(entries: readonly BabyEntry[], now: Date): SleepState {
   const sleeps = entries.filter((entry) => entry.kind === "SLEEP" && entry.startedAt <= now);
   const running = sleeps
     .filter((entry) => !entry.endedAt)
     .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
-  if (running) return { asleep: true, since: running.startedAt, sleptMs: sleptMs(running, now) };
+  if (running) return { asleep: true, since: running.startedAt, sleptMs: sleptMs(running, now), pausedAt: sleepPausedAt(running) };
   const lastEnd = sleeps
     .map((entry) => entry.endedAt!)
     .sort((a, b) => b.getTime() - a.getTime())[0];

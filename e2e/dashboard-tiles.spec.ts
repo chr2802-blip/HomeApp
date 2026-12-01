@@ -81,4 +81,36 @@ test.describe("the dashboard's tiles", () => {
     await expect(page.getByRole("button", { name: "Left" })).toBeVisible();
     await expect(page.locator("[data-tile-feed-finish]")).toHaveCount(0);
   });
+
+  test("run a sleep with pause and end, the clock standing still while paused", async ({ page }) => {
+    await page.goto("/baby");
+    await page.getByLabel("The baby's name").fill("Ella");
+    await page.getByRole("button", { name: "Start the log" }).click();
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Change tile 1" }).click();
+    await page.getByRole("dialog", { name: "Tile 1" }).getByRole("button", { name: /Start sleep/ }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.goto("/dashboard");
+    await page.locator("[data-tile-sleep=idle]").click();
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "End" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.locator("[data-tile-sleep=paused]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Carry on" })).toBeVisible();
+    const clock = page.locator("[data-tile-sleep=paused]");
+    const stopped = await clock.textContent();
+    await page.waitForTimeout(2200);
+    await expect(clock).toHaveText(stopped!);
+    // The pause is stored, not only drawn.
+    await page.reload();
+    await expect(page.locator("[data-tile-sleep=paused]")).toBeVisible();
+
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect(page.locator("[data-tile-sleep=running]")).toBeVisible();
+    await page.getByRole("button", { name: "End" }).click();
+    await expect(page.locator("[data-tile-sleep=idle]")).toBeVisible();
+    await expect(page.locator("[data-tile-sleep-finish]")).toHaveCount(0);
+  });
 });
