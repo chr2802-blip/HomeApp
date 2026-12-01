@@ -462,7 +462,7 @@ export async function deleteRecipe(formData: FormData) {
 /**
  * Deletes several recipes chosen on the recipe list, after the sheet asked. Each is found
  * through `homeDb`, so an id from another home is simply not there; each picture goes
- * with its recipe, as `deleteRecipe` does it. Stays on the list rather than redirecting —
+ * with its recipe, as `deleteRecipe` does it, in one `deleteMany` each. Stays on the list rather than redirecting —
  * that is where the household is.
  */
 export async function deleteRecipes(formData: FormData) {
@@ -471,10 +471,10 @@ export async function deleteRecipes(formData: FormData) {
   const db = homeDb(user.homeId);
   const recipes = await db.recipe.findMany({ where: { id: { in: ids } }, select: { id: true, photoId: true } });
 
-  for (const recipe of recipes) {
-    await db.recipe.delete({ where: { id: recipe.id } });
-    await discardPhoto(user.homeId, recipe.photoId);
-  }
+  // One statement for the recipes and one for their pictures, rather than two per recipe.
+  const photoIds = recipes.flatMap((recipe) => (recipe.photoId ? [recipe.photoId] : []));
+  await db.recipe.deleteMany({ where: { id: { in: recipes.map((recipe) => recipe.id) } } });
+  if (photoIds.length) await db.photo.deleteMany({ where: { id: { in: photoIds } } });
 
   revalidatePath("/recipes");
   revalidatePath("/meals");

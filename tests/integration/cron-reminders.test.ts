@@ -76,7 +76,7 @@ describe("choosing which tasks to notify about", () => {
       body: "Overdue task",
       url: "/tasks",
       tag: `tasks:${home.id}`,
-    });
+    }, expect.any(Array));
   });
 
   /**
@@ -101,7 +101,7 @@ describe("choosing which tasks to notify about", () => {
       body: "Overdue task",
       url: "/tasks",
       tag: `tasks:${home.id}`,
-    });
+    }, expect.any(Array));
   });
 
   it("leaves a task that is not due yet alone", async () => {
@@ -150,6 +150,43 @@ describe("choosing which tasks to notify about", () => {
 
     expect(await response.json()).toMatchObject({ tasksDue: 2 });
     expect(sendPushToUsers).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads every household's devices in one query, and none of anybody else's", async () => {
+    const first = await createHomeWithMembers();
+    const second = await createHomeWithMembers();
+    await createTask({ homeId: first.home.id, createdById: first.member.id, nextDueAt: daysAgo(1) });
+    await createTask({ homeId: second.home.id, createdById: second.member.id, nextDueAt: daysAgo(1) });
+    const outsider = await createHomeWithMembers();
+    for (const [userId, name] of [
+      [first.member.id, "first"],
+      [second.admin.id, "second"],
+      [outsider.member.id, "outsider"],
+    ]) {
+      await prisma.pushSubscription.create({
+        data: { userId, endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, p256dh: "key", auth: "auth" },
+      });
+    }
+    const read = vi.spyOn(prisma.pushSubscription, "findMany");
+
+    try {
+      await GET(request(CRON_SECRET));
+
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(sendPushToUsers).toHaveBeenCalledTimes(2);
+      const preloaded = sendPushToUsers.mock.calls.flatMap(
+        (call) => (call as unknown as [string[], object, { endpoint: string }[]])[2],
+      );
+      // Both households' devices, and nobody else's.
+      expect(preloaded.map((sub) => sub.endpoint).sort()).toEqual([
+        "https://fcm.googleapis.com/fcm/send/first",
+        "https://fcm.googleapis.com/fcm/send/first",
+        "https://fcm.googleapis.com/fcm/send/second",
+        "https://fcm.googleapis.com/fcm/send/second",
+      ]);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it("says so plainly when there is nothing to do", async () => {
@@ -283,7 +320,7 @@ describe("one notification per person, however many tasks", () => {
       body: "Vask og Skrald",
       url: "/tasks",
       tag: `tasks:${home.id}`,
-    });
+    }, expect.any(Array));
   });
 
   it("tells each person only about what reaches them", async () => {
@@ -303,11 +340,11 @@ describe("one notification per person, however many tasks", () => {
     expect(sendPushToUsers).toHaveBeenCalledWith([member.id], expect.objectContaining({
       title: "2 tasks due",
       body: "Shared and Mine",
-    }));
+    }), expect.any(Array));
     expect(sendPushToUsers).toHaveBeenCalledWith([admin.id], expect.objectContaining({
       title: "Task due",
       body: "Shared",
-    }));
+    }), expect.any(Array));
   });
 });
 

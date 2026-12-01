@@ -114,6 +114,9 @@ function TaskList({
   );
 }
 
+/** How many finished one-offs the "Done" fold draws, newest first. */
+const FINISHED_SHOWN = 100;
+
 export default async function TasksPage() {
   const user = await requireHomeUser();
   const now = new Date();
@@ -134,6 +137,9 @@ export default async function TasksPage() {
       where: FINISHED,
       orderBy: { lastCompletedAt: "desc" },
       include: assignee,
+      // The latest only: the fold is a look back at what was just done, and a household
+      // years in would otherwise carry every one-off it ever finished on every visit.
+      take: FINISHED_SHOWN,
     }),
     // Who is in this home is its memberships, not its users: somebody in two homes is
     // one account and belongs on both rosters.

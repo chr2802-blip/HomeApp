@@ -23,6 +23,15 @@ function configure() {
   return true;
 }
 
+export type StoredPushSubscription = { id: string; userId: string; endpoint: string; p256dh: string; auth: string };
+
+/**
+ * Sends one notification to every device of `userIds`.
+ *
+ * `subscriptions`, when given, are those people's devices already read — the reminder
+ * job reads every device of every household it is about to notify in one query, rather
+ * than once per send. Only the ones belonging to `userIds` are used either way.
+ */
 export async function sendPushToUsers(
   userIds: string[],
   payload: {
@@ -34,12 +43,14 @@ export async function sendPushToUsers(
     /** Stays on screen until it is dealt with, where the platform honours it. */
     requireInteraction?: boolean;
   },
+  preloaded?: readonly StoredPushSubscription[],
 ) {
   if (!configure() || userIds.length === 0) return 0;
 
-  const subscriptions = await prisma.pushSubscription.findMany({
-    where: { userId: { in: userIds } },
-  });
+  const wanted = new Set(userIds);
+  const subscriptions = preloaded
+    ? preloaded.filter((sub) => wanted.has(sub.userId))
+    : await prisma.pushSubscription.findMany({ where: { userId: { in: userIds } } });
 
   let delivered = 0;
   await Promise.all(

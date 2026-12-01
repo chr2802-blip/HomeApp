@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { deleteRecipe, rateRecipe, resetRecipeRatings } from "@/app/actions/recipes";
 import { ratingSummary } from "@/lib/rating";
+import { ratingSummaries } from "@/lib/rating-summaries";
 import { createHome, createHomeWithMembers, createRecipe, createUser, formData, joinHome, signIn } from "../helpers/factories";
 import { expectRedirect } from "../helpers/expect";
 
@@ -60,6 +61,24 @@ describe("rating a recipe", () => {
     await expectRedirect(() => deleteRecipe(formData({ recipeId: recipe.id })), "/recipes");
 
     expect(await prisma.recipeRating.count()).toBe(0);
+  });
+});
+
+describe("every card's average at once", () => {
+  it("agrees with ratingSummary, leaves an unrated recipe out, and never counts another home's", async () => {
+    const rated = await createRecipe({ homeId: home.id, createdById: admin.id });
+    const unrated = await createRecipe({ homeId: home.id, createdById: admin.id });
+    for (const hearts of ["5", "2", "4"]) await rateRecipe(formData({ recipeId: rated.id, hearts }));
+    const other = await createHomeWithMembers();
+    const theirs = await createRecipe({ homeId: other.home.id, createdById: other.admin.id });
+    await signIn(other.member);
+    await rateRecipe(formData({ recipeId: theirs.id, hearts: "1" }));
+
+    const summaries = await ratingSummaries(home.id);
+
+    expect(summaries.get(rated.id)).toEqual(ratingSummary(await ratingsOf(rated.id)));
+    expect(summaries.has(unrated.id)).toBe(false);
+    expect(summaries.has(theirs.id)).toBe(false);
   });
 });
 

@@ -7,7 +7,7 @@ import { RecipeDirectory, type RecipeSummary } from "@/components/recipe-directo
 import { sayIn } from "@/lib/copy/say";
 import { RECIPES } from "@/lib/copy/recipes";
 import { isInFormat } from "@/lib/cook";
-import { ratingSummary } from "@/lib/rating";
+import { ratingSummaries } from "@/lib/rating-summaries";
 
 /**
  * An import runs as a server action from this page, and it is the one thing in this app
@@ -26,18 +26,28 @@ export default async function RecipesPage() {
   const say = sayIn(user.homeLanguage);
   const db = homeDb(user.homeId);
 
-  const [recipes, categories, lists] = await Promise.all([
-    // The headings each recipe is filed under come back with it, as ids rather than
-    // rows: the page already has every category's name, and the cards only need to
-    // know which of them a recipe belongs to. The ratings come back as their hearts
-    // alone, for the average on each card.
+  const [recipes, ratings, categories, lists] = await Promise.all([
+    // Only what a card draws, searches on or hands to its edit sheet. The headings each
+    // recipe is filed under come back with it, as ids rather than rows: the page already
+    // has every category's name, and the cards only need to know which of them a recipe
+    // belongs to.
     db.recipe.findMany({
       orderBy: { createdAt: "desc" },
-      include: {
+      select: {
+        id: true,
+        title: true,
+        photoId: true,
+        description: true,
+        ingredients: true,
+        instructions: true,
+        videoUrl: true,
+        totalTimeMinutes: true,
+        cookSteps: true,
         categories: { select: { categoryId: true } },
-        ratings: { select: { hearts: true } },
       },
     }),
+    // Each card's average, added up by Postgres rather than every rating row fetched.
+    ratingSummaries(user.homeId),
     // Alphabetical: the headings are a table of contents, and a household's own order
     // of creation is not one a reader can scan by. Only the two columns the page shows,
     // since these cross to the client.
@@ -60,7 +70,7 @@ export default async function RecipesPage() {
     ingredients: recipe.ingredients,
     instructions: recipe.instructions,
     videoUrl: recipe.videoUrl,
-    rating: ratingSummary(recipe.ratings),
+    rating: ratings.get(recipe.id) ?? null,
     totalTimeMinutes: recipe.totalTimeMinutes,
     inFormat: isInFormat(recipe.cookSteps),
   }));
