@@ -42,7 +42,12 @@ should say so. A session on the "Default" environment still starts cold — pick
 when starting one. The script is the one line `if [ -d HomeApp ]; then (cd HomeApp && npm
 run setup); fi`, so what setup does is still decided here, in the repo.
 
-Integration and browser tests need the local Postgres: `docker start homehub-pg`.
+Integration and browser tests need the local Postgres: `npm run setup` starts a cluster it
+finds stopped (or `docker start homehub-pg` where that container is how it was set up).
+**On a machine whose cluster another project already uses**, setup would reset the
+`postgres` password it does not own: give this repo a role of its own instead (`CREATE
+ROLE homehub LOGIN SUPERUSER PASSWORD '…'`, `CREATE DATABASE homehub OWNER homehub`, as
+the `postgres` system user) and write `.env` by hand; setup leaves an existing `.env` alone.
 
 **Stopping a server from the Bash tool: `pkill -f "[n]ext dev"`, never `pkill -f "next dev"`.**
 The pattern appears in the tool's own command line, so the unbracketed form kills the shell
@@ -66,7 +71,7 @@ Alex (admin) and Sam (member) in all three, password `demo-password`. It deletes
 remakes only its own homes and people, and refuses a database not on this machine.
 `screenshot` (`scripts/screenshot.ts`) needs `npm run dev` already running: it signs a
 session with `.env`'s `AUTH_SECRET` (no login form), switches to `--home flat|da|empty`,
-shoots each path at 390×844 into `screenshots/` (git-ignored), and prints the files (the first shot of a page a fresh dev server has not compiled yet can time out on `networkidle`; run it again). **`--out` names a directory, not a file** — `--out x.png` makes a folder
+shoots each path at 390×844 into `screenshots/` (git-ignored), and prints the files (a page a fresh dev server has not compiled yet is given 30s and, if `networkidle` still times out, one more try). `--clip "<selector>"` shoots only the first element matching a CSS selector — one card rather than the page. **`--out` names a directory, not a file** — `--out x.png` makes a folder
 called `x.png` in the checkout; leave it off, or point it inside `screenshots/`.
 `--as sam`, `--full`, `--width`/`--height`, `--wait <ms>` and `--slow 0.1` (every animation
 at a tenth of its speed, through CDP) cover the page; what a thumb does before the shot is
@@ -467,9 +472,9 @@ where there is no household to ask.
 const lists = await homeDb(user.homeId).list.findMany({ orderBy: { createdAt: "desc" } });
 ```
 
-`src/lib/home-db.ts` carries the home into every query against a home-scoped model
-(List, Task, Recipe, RecipeCategory, InviteLink, HomeMember, Photo) and stamps it onto
-anything created. A query that forgets the home returns nothing rather than another
+`src/lib/home-db.ts` carries the home into every query against a home-scoped model —
+e.g. List, Task, Recipe, PantryItem, MealPlan, HomeMember, Photo; the rest are read from
+the schema, every model with a `homeId` column — and stamps it onto anything created. A query that forgets the home returns nothing rather than another
 household's rows.
 
 **Never hand-write `where: { homeId }` in a page or component.** A lint rule rejects

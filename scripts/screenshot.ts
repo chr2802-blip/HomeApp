@@ -13,6 +13,7 @@
  *   --slow 0.1             play every animation at this rate; take frames with --wait
  *   --wait 1500            ms to wait after the page settles, before the shot
  *   --out <dir>            where the PNGs go (default ./screenshots, git-ignored)
+ *   --clip "<selector>"    shoot only the first element matching this CSS selector
  *
  * Then, in the order given, what a thumb would do before the shot — each repeatable:
  *   --press "<button name>"     press a button by its accessible name (a sheet, a menu)
@@ -102,6 +103,21 @@ async function drawnPicture(page: Page) {
   return { name: "picture.jpg", mimeType: "image/jpeg", buffer: Buffer.from(dataUrl.split(",")[1], "base64") };
 }
 
+/**
+ * Goes to a page and waits for the network to settle — twice if the first time ran out.
+ * The first visit to a page a fresh dev server has not compiled yet can spend its whole
+ * timeout compiling, and the second, against the compiled page, is quick.
+ */
+async function arrive(page: Page, url: string) {
+  try {
+    await page.goto(url, { waitUntil: "networkidle" });
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
+    console.error(`${url}: timed out on a cold page, trying once more`);
+    await page.goto(url, { waitUntil: "networkidle" });
+  }
+}
+
 async function main() {
   const { values, positionals, tokens } = parseArgs({
     allowPositionals: true,
@@ -121,6 +137,7 @@ async function main() {
       hold: { type: "string", multiple: true },
       photo: { type: "string", multiple: true },
       out: { type: "string", default: "screenshots" },
+      clip: { type: "string" },
       url: { type: "string", default: process.env.SCREENSHOT_URL ?? "http://localhost:3000" },
     },
   });
@@ -182,6 +199,8 @@ async function main() {
       const page = await context.newPage();
       // A step naming something not on the page should say so in seconds, not Playwright's 30.
       page.setDefaultTimeout(8000);
+      // A page the dev server has not compiled yet takes longer than that to arrive.
+      page.setDefaultNavigationTimeout(30_000);
 
       if (values.slow) {
         const cdp = await context.newCDPSession(page);
@@ -193,7 +212,7 @@ async function main() {
       mkdirSync(outDir, { recursive: true });
 
       for (const target of paths) {
-        await page.goto(new URL(target, values.url).toString(), { waitUntil: "networkidle" });
+        await arrive(page, new URL(target, values.url).toString());
         if (new URL(page.url()).pathname === "/login") {
           throw new Error("Landed on /login: the dev server's AUTH_SECRET is not the one in .env.");
         }
@@ -207,7 +226,13 @@ async function main() {
 
         const slug = target.replace(/^\/+/, "").replace(/[^a-z0-9]+/gi, "-").replace(/-+$/, "") || "root";
         const file = path.join(outDir, `${slug}-${homeKey}-${width}.png`);
-        await page.screenshot({ path: file, fullPage: values.full });
+        if (values.clip) {
+          const element = page.locator(values.clip).first();
+          await element.scrollIntoViewIfNeeded();
+          await element.screenshot({ path: file });
+        } else {
+          await page.screenshot({ path: file, fullPage: values.full });
+        }
         console.log(file);
       }
     } finally {
