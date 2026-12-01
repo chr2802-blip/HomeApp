@@ -269,7 +269,11 @@ same flow as the Swingkings app's, ported rather than shared.
   there is no session to ask. Signed in, it is one press (`joinWithLinkAsMe`); signed out
   it is name, email, password (`joinWithLink`) — an email with an account must give that
   account's password. Accounts made are counted under `signup` (per address) and
-  `join-link` (per link), wrong passwords under `join`.
+  `join-link` (per link), wrong passwords under `join`. **Every password check goes
+  through `takePasswordAttempt`** (`src/lib/rate-limit.ts`): the try is written *before*
+  the password is looked at, so a burst sent at once cannot all read the same count, and
+  it is counted per client and per account from anywhere (`ACCOUNT_MAX_ATTEMPTS` an hour,
+  `join` sharing `login`'s). A right password calls `accepted()`.
 - The demo household keeps one open link per home: `/join/demo-flat`, `/join/demo-da`,
   `/join/demo-empty` (`demoJoinToken`).
 

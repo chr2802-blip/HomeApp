@@ -8,7 +8,7 @@ import { canAdministerCurrentHome } from "@/lib/access";
 import { homeDb } from "@/lib/home-db";
 import { readForm, requiredText, MAX_NAME } from "@/lib/form";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
-import { checkRateLimit, clearAttempts, recordFailedAttempt } from "@/lib/rate-limit";
+import { checkRateLimit, recordFailedAttempt, takePasswordAttempt } from "@/lib/rate-limit";
 import { canSealSecrets, openSecret, sealSecret } from "@/lib/secret-box";
 import { NemligError, NemligSession, type NemligFailure, type NemligProduct } from "@/lib/nemlig";
 import { fillBasket, proposeAll, type BasketChoice, type BasketLine, type Proposal, type Remembered } from "@/lib/nemlig-basket";
@@ -86,18 +86,20 @@ export async function connectNemlig(_prev: ActionResult, formData: FormData): Pr
   const { email, password } = form.fields;
 
   // A password check like any other: eight wrong guesses a quarter-hour, per person.
-  const limit = await checkRateLimit("nemlig-login", user.id);
-  if (!limit.allowed) return fail(say(NEMLIG.busy, { minutes: limit.retryAfterMinutes }));
+  // Counted before Nemlig is asked, so guesses sent at once cannot all pass; a failure
+  // that was not Nemlig saying "wrong password" gives the try back.
+  const attempt = await takePasswordAttempt("nemlig-login", user.id);
+  if (!attempt.allowed) return fail(say(NEMLIG.busy, { minutes: attempt.retryAfterMinutes }));
 
   try {
     await NemligSession.login(email, password);
   } catch (error) {
     const kind = error instanceof NemligError ? error.kind : "unavailable";
-    if (kind === "login") await recordFailedAttempt("nemlig-login", user.id);
+    if (kind !== "login") await attempt.release();
     log("nemlig_connect_failed", { kind, message: error instanceof Error ? error.message : String(error) });
     return fail(failureSaid(say, kind));
   }
-  await clearAttempts("nemlig-login", user.id);
+  await attempt.accepted();
 
   const sealed = sealSecret(password);
   await homeDb(user.homeId).nemligAccount.upsert({

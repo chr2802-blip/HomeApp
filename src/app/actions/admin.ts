@@ -16,7 +16,7 @@ import { assertHomeAdmin, canAccessHome } from "@/lib/access";
 import { generateLinkToken, hashLinkToken } from "@/lib/invite-links";
 import { joinPath, LINK_DAYS, LINK_MAX_USES } from "@/lib/invite-link-options";
 import { homeDb } from "@/lib/home-db";
-import { checkRateLimit, clearAttempts, recordFailedAttempt } from "@/lib/rate-limit";
+import { takePasswordAttempt } from "@/lib/rate-limit";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { optionalText, readForm, requiredText } from "@/lib/form";
 import { discardReplaced, readPhotoChoice } from "@/lib/photos";
@@ -303,18 +303,18 @@ export async function updateOwnProfile(
   if (password) {
     // Limited like the login form: the question asked here is the login form's own, and a
     // borrowed cookie is exactly what would ask it over and over.
-    const limit = await checkRateLimit("password", user.id);
-    if (!limit.allowed) return fail(say(SETTINGS.notYourPassword));
+    // Counted before the password is looked at, so guesses sent at once cannot all pass.
+    const attempt = await takePasswordAttempt("password", user.id);
+    if (!attempt.allowed) return fail(say(SETTINGS.notYourPassword));
 
     const stored = await prisma.user.findUnique({
       where: { id: user.id },
       select: { passwordHash: true },
     });
     if (!stored || !currentPassword || !(await verifyPassword(currentPassword, stored.passwordHash))) {
-      await recordFailedAttempt("password", user.id);
       return fail(say(SETTINGS.notYourPassword));
     }
-    await clearAttempts("password", user.id);
+    await attempt.accepted();
   }
 
   const updated = await prisma.user.update({

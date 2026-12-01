@@ -13,7 +13,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { findInviteLink, linkProblem, redeemInviteLink, type Joiner, type LinkProblem } from "@/lib/invite-links";
-import { checkRateLimit, clearAttempts, recordFailedAttempt } from "@/lib/rate-limit";
+import { checkRateLimit, recordFailedAttempt, takePasswordAttempt } from "@/lib/rate-limit";
 import { currentLanguage } from "@/lib/auth";
 import { sayIn, type Say } from "@/lib/copy/say";
 import { AUTH } from "@/lib/copy/auth";
@@ -44,19 +44,17 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
 
   const email = parsed.data.email.toLowerCase();
 
-  const limit = await checkRateLimit("login", email);
-  if (!limit.allowed) {
-    return { error: say(AUTH.tooManyAttempts, { count: limit.retryAfterMinutes, minutes: limit.retryAfterMinutes }) };
+  // Counted before the password is looked at, so guesses sent at once cannot all pass.
+  const attempt = await takePasswordAttempt("login", email);
+  if (!attempt.allowed) {
+    return { error: say(AUTH.tooManyAttempts, { count: attempt.retryAfterMinutes, minutes: attempt.retryAfterMinutes }) };
   }
 
   const user = await prisma.user.findUnique({ where: { email } });
   const matches = await verifyPassword(parsed.data.password, user?.passwordHash ?? NO_ACCOUNT_HASH);
-  if (!user || !matches) {
-    await recordFailedAttempt("login", email);
-    return { error: say(AUTH.wrongEmailOrPassword) };
-  }
+  if (!user || !matches) return { error: say(AUTH.wrongEmailOrPassword) };
 
-  await clearAttempts("login", email);
+  await attempt.accepted();
   await createSession(user.id, user.tokenVersion);
   redirect("/dashboard");
 }
@@ -106,18 +104,18 @@ export async function joinWithLink(_prev: FormState, formData: FormData): Promis
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? say(AUTH.checkFormAndRetry) };
   const email = parsed.data.email.toLowerCase();
 
-  const limit = await checkRateLimit("join", email);
-  if (!limit.allowed) {
-    return { error: say(AUTH.tooManyAttempts, { count: limit.retryAfterMinutes, minutes: limit.retryAfterMinutes }) };
-  }
-
   const existing = await prisma.user.findUnique({ where: { email } });
   let joiner: Joiner;
   if (existing) {
+    // A password check like the login form's, counted before the password is looked at.
+    const taken = await takePasswordAttempt("join", email);
+    if (!taken.allowed) {
+      return { error: say(AUTH.tooManyAttempts, { count: taken.retryAfterMinutes, minutes: taken.retryAfterMinutes }) };
+    }
     if (!(await verifyPassword(parsed.data.password, existing.passwordHash))) {
-      await recordFailedAttempt("join", email);
       return { error: say(AUTH.accountExistsWrongPassword) };
     }
+    await taken.accepted();
     joiner = { userId: existing.id };
   } else {
     for (const [scope, key] of [
@@ -149,7 +147,6 @@ export async function joinWithLink(_prev: FormState, formData: FormData): Promis
   }
   if (!result.ok) return { error: problemText(say, result.problem) };
 
-  await clearAttempts("join", email);
   await createSession(result.userId, existing?.tokenVersion ?? 0);
   redirect("/dashboard");
 }

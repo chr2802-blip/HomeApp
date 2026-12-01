@@ -44,6 +44,7 @@ vi.mock("@/lib/nemlig", async (importActual) => {
 });
 
 import { prisma } from "@/lib/prisma";
+import { attemptsAllowed } from "@/lib/rate-limit";
 import { connectNemlig, disconnectNemlig, reviewForNemlig, sendToNemlig } from "@/app/actions/nemlig";
 import { createHomeWithMembers, createList, signIn, submit } from "../helpers/factories";
 import { expectRedirect } from "../helpers/expect";
@@ -96,6 +97,23 @@ describe("connecting a login", () => {
 
   it("keeps nothing when Nemlig refuses it", async () => {
     expect(await submit(connectNemlig, { email: "alex@example.com", password: "wrong" })).toMatchObject({ ok: false });
+    expect(await prisma.nemligAccount.count()).toBe(0);
+  });
+
+  it("stops trying passwords past the allowance, and a wrong one counts before Nemlig answers", async () => {
+    await Promise.all(
+      Array.from({ length: 12 }, () => submit(connectNemlig, { email: "alex@example.com", password: "wrong" })),
+    );
+    // Of a burst, at most the allowance reached Nemlig.
+    expect(nemlig.logins.length).toBeLessThanOrEqual(attemptsAllowed("nemlig-login"));
+
+    // Past the allowance, even the right password is not tried.
+    for (let i = 0; i < attemptsAllowed("nemlig-login"); i++) {
+      await submit(connectNemlig, { email: "alex@example.com", password: "wrong" });
+    }
+    const asked = nemlig.logins.length;
+    expect(await connect()).toMatchObject({ ok: false });
+    expect(nemlig.logins.length).toBe(asked);
     expect(await prisma.nemligAccount.count()).toBe(0);
   });
 
