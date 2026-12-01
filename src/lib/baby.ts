@@ -333,8 +333,15 @@ export function dayBounds(day: string): { start: Date; end: Date } {
  * two hours on the first day and six on the second; a running one is cut at `now`.
  * Null when none of it falls on the day.
  */
-export function clipToDay(entry: BabyEntry, day: string, now: Date): { from: number; to: number } | null {
-  const { start, end } = dayBounds(day);
+export function clipToDay(
+  entry: BabyEntry,
+  day: string,
+  now: Date,
+  // The day's bounds, where a caller walking many entries over one day has them already:
+  // working them out is a time-zone conversion, and it was most of a month's charts.
+  bounds: { start: Date; end: Date } = dayBounds(day),
+): { from: number; to: number } | null {
+  const { start, end } = bounds;
   const from = Math.max(entry.startedAt.getTime(), start.getTime());
   const to = Math.min(endOf(entry, now).getTime(), end.getTime());
   if (to < from || from >= end.getTime() || to < start.getTime()) return null;

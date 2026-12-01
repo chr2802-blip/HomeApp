@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { HomeLanguage } from "@prisma/client";
 import { homeDb } from "@/lib/home-db";
 import { dueAtOn, readDayInZone, shiftDay, todayInZone } from "@/lib/time";
@@ -7,6 +6,7 @@ import { dayTotalsTrend, PERIOD_DAYS, periodDays, readPeriod, sleepTimesTrend, s
 import { PAGER_PARAM } from "@/lib/pager";
 import { sayIn } from "@/lib/copy/say";
 import { BABY } from "@/lib/copy/baby";
+import { ChartsBody, ChartsLink, ChartsPending } from "@/components/baby/charts-pending";
 import { BreastFeedTrendChart, DayTotalsTrendChart, DiaperTotalsChart, FeedChart, PeriodAverages, SleepChart, SleepTimesChart, SleepTotalsChart } from "@/components/baby/baby-charts";
 
 /**
@@ -65,47 +65,45 @@ export async function ChartsPanel({
     { value: "week", label: say(BABY.periodWeek) },
     { value: "month", label: say(BABY.periodMonth) },
   ];
+  const pill = "press-button flex h-10 flex-1 items-center justify-center rounded-full border text-sm font-semibold";
   const arrow = "press-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600";
 
   return (
+    <ChartsPending>
     <div className="space-y-4">
       <nav aria-label={say(BABY.period)} className="flex gap-2">
         {periods.map((option) => (
-          <Link
+          <ChartsLink
             key={option.value}
             href={href({ period: option.value, to: today })}
-            replace
-            scroll={false}
-            aria-current={option.value === period ? "page" : undefined}
-            className={`press-button flex h-10 flex-1 items-center justify-center rounded-full border text-sm font-semibold ${
-              option.value === period
-                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                : "border-slate-200 bg-white text-slate-600"
-            }`}
+            current={option.value === period}
+            className={`${pill} border-slate-200 bg-white text-slate-600`}
+            litClassName={`${pill} border-[var(--accent)] bg-[var(--accent)] text-white`}
           >
             {option.label}
-          </Link>
+          </ChartsLink>
         ))}
       </nav>
 
       <div className="flex items-center justify-between gap-2">
-        <Link href={href({ to: shiftDay(to, -step) })} replace scroll={false} aria-label={say(BABY.earlier)} className={arrow}>
+        <ChartsLink href={href({ to: shiftDay(to, -step) })} label={say(BABY.earlier)} className={arrow}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="m15 6-6 6 6 6" />
           </svg>
-        </Link>
+        </ChartsLink>
         <span className="min-w-0 truncate text-center font-semibold text-slate-800">{range}</span>
         {to < today ? (
-          <Link href={href({ to: later })} replace scroll={false} aria-label={say(BABY.later)} className={arrow}>
+          <ChartsLink href={href({ to: later })} label={say(BABY.later)} className={arrow}>
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="m9 6 6 6-6 6" />
             </svg>
-          </Link>
+          </ChartsLink>
         ) : (
           <span aria-hidden="true" className="h-10 w-10" />
         )}
       </div>
 
+      <ChartsBody>
       {empty ? (
         <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
           {say(BABY.nothingInPeriod)}
@@ -122,7 +120,8 @@ export async function ChartsPanel({
           <DiaperTotalsChart summary={summary} language={language} />
         </>
       )}
-
+      </ChartsBody>
     </div>
+    </ChartsPending>
   );
 }
