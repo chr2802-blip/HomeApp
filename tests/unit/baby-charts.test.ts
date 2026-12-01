@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartDay, clockOf, dayTotalsTrend, nightOf, periodDays, readPeriod, sleepTimesTrend, summarise } from "@/lib/baby-charts";
+import { chartDay, clockOf, dayTotalsTrend, nightOf, trendDirection, periodDays, readPeriod, sleepTimesTrend, summarise } from "@/lib/baby-charts";
 import type { BabyEntry } from "@/lib/baby";
 
 // Copenhagen is UTC+1 in November.
@@ -168,5 +168,26 @@ describe("the day totals trend", () => {
     const trend = dayTotalsTrend(log, ["2026-11-24"], now);
     expect(trend[0]!.value).toBeNull();
     expect(trend[0]!.median).toEqual({ awake: 17, nap: 0, night: 7, breastFeeds: 0 });
+  });
+});
+
+describe("which way a trend is heading", () => {
+  it("compares the latest median with the one a window before it", () => {
+    const rising = [10, 10, 10, 10, 10, 10, 10, 11, 12];
+    expect(trendDirection(rising, 0.25)).toBe("up"); // 12 against index 1's 10
+    expect(trendDirection([3, 3, 3, 3, 3, 3, 3, 2], 0.25)).toBe("down");
+  });
+
+  it("is level while the change is under the threshold", () => {
+    expect(trendDirection([19.5, 19.6, 19.55], 10 / 60)).toBe("flat");
+  });
+
+  it("uses the earliest value in a run shorter than the window, skipping gaps", () => {
+    expect(trendDirection([null, 4, null, 6], 0.5)).toBe("up");
+  });
+
+  it("has nothing to say with fewer than two values", () => {
+    expect(trendDirection([null, 5, null], 0.5)).toBeNull();
+    expect(trendDirection([null, null], 0.5)).toBeNull();
   });
 });
