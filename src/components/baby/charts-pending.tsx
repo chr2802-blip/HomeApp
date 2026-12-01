@@ -25,22 +25,29 @@ export function ChartsPending({ children }: { children: React.ReactNode }) {
   );
 }
 
+const PILL = "press-button flex h-10 flex-1 items-center justify-center rounded-full border text-sm font-semibold";
+const SHAPES = {
+  pill: { idle: `${PILL} border-slate-200 bg-white text-slate-600`, lit: `${PILL} border-[var(--accent)] bg-[var(--accent)] text-white` },
+  arrow: {
+    idle: "press-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600",
+    lit: "press-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600",
+  },
+};
+
 /**
- * A link to another period or stretch of days. `current` is what the server drew; while a
- * press is on its way the pressed link is the lit one instead.
+ * A link to another period (a pill) or stretch of days (an arrow). `current` is what the
+ * server drew; while a press is on its way the pressed link is the lit one instead.
  */
 export function ChartsLink({
   href,
+  shape,
   current = false,
-  className,
-  litClassName = className,
   label,
   children,
 }: {
   href: string;
+  shape: keyof typeof SHAPES;
   current?: boolean;
-  className: string;
-  litClassName?: string;
   label?: string;
   children: React.ReactNode;
 }) {
@@ -54,7 +61,7 @@ export function ChartsLink({
       onNavigate={() => press(href)}
       aria-current={current ? "page" : undefined}
       aria-label={label}
-      className={lit ? litClassName : className}
+      className={lit ? SHAPES[shape].lit : SHAPES[shape].idle}
     >
       {children}
     </Link>

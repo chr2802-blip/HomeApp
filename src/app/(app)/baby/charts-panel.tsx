@@ -65,8 +65,6 @@ export async function ChartsPanel({
     { value: "week", label: say(BABY.periodWeek) },
     { value: "month", label: say(BABY.periodMonth) },
   ];
-  const pill = "press-button flex h-10 flex-1 items-center justify-center rounded-full border text-sm font-semibold";
-  const arrow = "press-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600";
 
   return (
     <ChartsPending>
@@ -76,9 +74,8 @@ export async function ChartsPanel({
           <ChartsLink
             key={option.value}
             href={href({ period: option.value, to: today })}
+            shape="pill"
             current={option.value === period}
-            className={`${pill} border-slate-200 bg-white text-slate-600`}
-            litClassName={`${pill} border-[var(--accent)] bg-[var(--accent)] text-white`}
           >
             {option.label}
           </ChartsLink>
@@ -86,14 +83,14 @@ export async function ChartsPanel({
       </nav>
 
       <div className="flex items-center justify-between gap-2">
-        <ChartsLink href={href({ to: shiftDay(to, -step) })} label={say(BABY.earlier)} className={arrow}>
+        <ChartsLink href={href({ to: shiftDay(to, -step) })} shape="arrow" label={say(BABY.earlier)}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="m15 6-6 6 6 6" />
           </svg>
         </ChartsLink>
         <span className="min-w-0 truncate text-center font-semibold text-slate-800">{range}</span>
         {to < today ? (
-          <ChartsLink href={href({ to: later })} label={say(BABY.later)} className={arrow}>
+          <ChartsLink href={href({ to: later })} shape="arrow" label={say(BABY.later)}>
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="m9 6 6 6-6 6" />
             </svg>
