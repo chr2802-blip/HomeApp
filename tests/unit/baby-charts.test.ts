@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartDay, clockOf, nightOf, periodDays, readPeriod, sleepTimesTrend, summarise } from "@/lib/baby-charts";
+import { chartDay, clockOf, dayTotalsTrend, nightOf, periodDays, readPeriod, sleepTimesTrend, summarise } from "@/lib/baby-charts";
 import type { BabyEntry } from "@/lib/baby";
 
 // Copenhagen is UTC+1 in November.
@@ -141,5 +141,32 @@ describe("bedtime and waking", () => {
     expect(clockOf(19.75)).toBe("19:45");
     expect(clockOf(24.5)).toBe("00:30");
     expect(clockOf(6)).toBe("06:00");
+  });
+});
+
+describe("the day totals trend", () => {
+  const log = [
+    entry("SLEEP", "2026-11-21T19:00:00Z", "2026-11-22T05:00:00Z"), // 20:00 → 06:00
+    entry("SLEEP", "2026-11-22T11:00:00Z", "2026-11-22T13:00:00Z"), // a two-hour nap
+    entry("FEED", "2026-11-22T08:00:00Z", "2026-11-22T08:20:00Z", { method: "BREAST", left: 1200 }),
+    entry("FEED", "2026-11-22T15:00:00Z", "2026-11-22T15:20:00Z", { method: "BREAST", right: 1200 }),
+    entry("FEED", "2026-11-22T17:00:00Z", null, { method: "BOTTLE", milk: "FORMULA", ml: 90 }),
+    entry("SLEEP", "2026-11-22T19:00:00Z", "2026-11-23T06:00:00Z"), // 20:00 → 07:00
+    entry("FEED", "2026-11-24T08:00:00Z", "2026-11-24T08:20:00Z", { method: "BREAST", left: 1200 }),
+  ];
+
+  it("gives each day that is over its hours and breastfeeds, and their medians over the window", () => {
+    const trend = dayTotalsTrend(log, ["2026-11-22", "2026-11-23", "2026-11-24"], now);
+    // 00-06 of one night and 20-24 of the next.
+    expect(trend[0]!.value).toEqual({ awake: 12, nap: 2, night: 10, breastFeeds: 2 });
+    expect(trend[1]!.value).toEqual({ awake: 17, nap: 0, night: 7, breastFeeds: 0 });
+    // The 21st counts too: its evening holds the first night's 20-24.
+    expect(trend[1]!.median).toEqual({ awake: 17, nap: 0, night: 7, breastFeeds: 0 });
+  });
+
+  it("leaves today out, since its hours are not all in", () => {
+    const trend = dayTotalsTrend(log, ["2026-11-24"], now);
+    expect(trend[0]!.value).toBeNull();
+    expect(trend[0]!.median).toEqual({ awake: 17, nap: 0, night: 7, breastFeeds: 0 });
   });
 });

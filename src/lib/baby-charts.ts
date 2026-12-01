@@ -273,3 +273,50 @@ export function clockOf(hours: number): string {
   const wrapped = ((minutes % 1440) + 1440) % 1440;
   return `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`;
 }
+
+/**
+ * One point per day of the day-totals trend: the day's hours awake, napping and asleep at
+ * night, and its breastfeeds, each beside its median over the `TREND_NIGHTS` days up to
+ * and including it. Only a day that is over counts — today's hours so far would read as a
+ * short day — and so does a day with nothing logged, left out rather than counted as zero.
+ */
+export type DayTrendValues = { awake: number; nap: number; night: number; breastFeeds: number };
+export type DayTrendPoint = {
+  day: string;
+  value: DayTrendValues | null;
+  median: DayTrendValues | null;
+};
+
+export function dayTotalsTrend(entries: readonly BabyEntry[], days: readonly string[], now: Date): DayTrendPoint[] {
+  if (days.length === 0) return [];
+  const totals = new Map<string, DayTrendValues | null>();
+  for (let day = shiftDay(days[0]!, -TREND_NIGHTS + 1); day <= days.at(-1)!; day = shiftDay(day, 1)) {
+    const row = chartDay(entries, day, now);
+    const over = dayBounds(day).end <= now;
+    const logged = row.sleep.length + row.feedCount + row.diaperCount > 0;
+    totals.set(
+      day,
+      over && logged
+        ? {
+            awake: row.awakeHours,
+            nap: row.napHours,
+            night: row.nightHours,
+            breastFeeds: row.feeds.filter((feed) => feed.method === "BREAST").length,
+          }
+        : null,
+    );
+  }
+  return days.map((day) => {
+    const window = Array.from({ length: TREND_NIGHTS }, (_, index) => totals.get(shiftDay(day, -index)) ?? null).filter(
+      (value): value is DayTrendValues => value !== null,
+    );
+    const middle = (pick: (value: DayTrendValues) => number) => median(window.map(pick));
+    return {
+      day,
+      value: totals.get(day) ?? null,
+      median: window.length
+        ? { awake: middle((v) => v.awake), nap: middle((v) => v.nap), night: middle((v) => v.night), breastFeeds: middle((v) => v.breastFeeds) }
+        : null,
+    };
+  });
+}

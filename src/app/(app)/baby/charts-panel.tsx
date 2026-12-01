@@ -3,11 +3,11 @@ import type { HomeLanguage } from "@prisma/client";
 import { homeDb } from "@/lib/home-db";
 import { dueAtOn, readDayInZone, shiftDay, todayInZone } from "@/lib/time";
 import { dayBounds, type BabyEntry } from "@/lib/baby";
-import { PERIOD_DAYS, periodDays, readPeriod, sleepTimesTrend, summarise, TREND_NIGHTS, type ChartPeriod } from "@/lib/baby-charts";
+import { dayTotalsTrend, PERIOD_DAYS, periodDays, readPeriod, sleepTimesTrend, summarise, TREND_NIGHTS, type ChartPeriod } from "@/lib/baby-charts";
 import { PAGER_PARAM } from "@/lib/pager";
 import { sayIn } from "@/lib/copy/say";
 import { BABY } from "@/lib/copy/baby";
-import { DiaperTotalsChart, FeedChart, PeriodAverages, SleepChart, SleepTimesChart, SleepTotalsChart } from "@/components/baby/baby-charts";
+import { BreastFeedTrendChart, DayTotalsTrendChart, DiaperTotalsChart, FeedChart, PeriodAverages, SleepChart, SleepTimesChart, SleepTotalsChart } from "@/components/baby/baby-charts";
 
 /**
  * The baby log over a day, a week or a month: the averages, sleep around the clock, when
@@ -43,6 +43,7 @@ export async function ChartsPanel({
   });
   const summary = summarise(rows as BabyEntry[], days, now);
   const trend = period === "day" ? [] : sleepTimesTrend(rows as BabyEntry[], days, now);
+  const totalsTrend = period === "day" ? [] : dayTotalsTrend(rows as BabyEntry[], days, now);
   const empty = summary.days.every((row) => row.sleep.length + row.feedCount + row.diaperCount === 0);
 
   const href = (next: { period?: ChartPeriod; to?: string }) => {
@@ -115,7 +116,9 @@ export async function ChartsPanel({
           <SleepChart summary={summary} language={language} />
           <FeedChart summary={summary} language={language} />
           <SleepTotalsChart summary={summary} language={language} />
+          {totalsTrend.length > 0 && <DayTotalsTrendChart trend={totalsTrend} language={language} />}
           {trend.length > 0 && <SleepTimesChart trend={trend} language={language} />}
+          {totalsTrend.length > 0 && <BreastFeedTrendChart trend={totalsTrend} language={language} />}
           <DiaperTotalsChart summary={summary} language={language} />
         </>
       )}
