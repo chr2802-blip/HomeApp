@@ -11,6 +11,7 @@ const { prisma } = await import("@/lib/prisma");
 const { removeSubscription, saveSubscription, sendTestPush } = await import("@/app/actions/push");
 const { createHomeWithMembers, createUser, signIn } = await import("../helpers/factories");
 const { expectRedirectToLogin } = await import("../helpers/expect");
+const { attemptsAllowed } = await import("@/lib/rate-limit");
 
 // The shapes a browser hands out: a base64url P-256 point and a 16-byte secret.
 const keys = {
@@ -34,21 +35,21 @@ describe("registering a device", () => {
     const { member } = await createHomeWithMembers();
     await signIn(member);
 
-    await saveSubscription({ endpoint: "https://push.example.test/a", keys });
+    await saveSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/a", keys });
 
     expect(await prisma.pushSubscription.findFirstOrThrow()).toMatchObject({
       userId: member.id,
-      endpoint: "https://push.example.test/a",
+      endpoint: "https://fcm.googleapis.com/fcm/send/a",
     });
   });
 
   it("updates the keys when the same device re-registers", async () => {
     const { member } = await createHomeWithMembers();
-    await subscribe(member.id, "https://push.example.test/a");
+    await subscribe(member.id, "https://fcm.googleapis.com/fcm/send/a");
     await signIn(member);
 
     await saveSubscription({
-      endpoint: "https://push.example.test/a",
+      endpoint: "https://fcm.googleapis.com/fcm/send/a",
       keys: { p256dh: ROTATED.p256dh, auth: ROTATED.auth },
     });
 
@@ -59,10 +60,10 @@ describe("registering a device", () => {
   it("moves a shared device to whoever is signed in on it", async () => {
     // A family tablet: the endpoint belongs to the device, so it follows the user.
     const { member, admin } = await createHomeWithMembers();
-    await subscribe(member.id, "https://push.example.test/tablet");
+    await subscribe(member.id, "https://fcm.googleapis.com/fcm/send/tablet");
     await signIn(admin);
 
-    await saveSubscription({ endpoint: "https://push.example.test/tablet", keys });
+    await saveSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/tablet", keys });
 
     expect(await prisma.pushSubscription.count()).toBe(1);
     expect((await prisma.pushSubscription.findFirstOrThrow()).userId).toBe(admin.id);
@@ -74,23 +75,46 @@ describe("registering a device", () => {
     lookup.mockResolvedValueOnce([{ address: "10.0.0.7", family: 4 }]);
 
     for (const endpoint of [
-      "http://push.example.test/plain-http",
+      // A browser's push service whose name resolves inside: the first to reach DNS.
+      "https://fcm.googleapis.com/fcm/send/resolves-inside",
+      "http://fcm.googleapis.com/fcm/send/plain-http",
+      "https://fcm.googleapis.com:8443/fcm/send/a",
       "https://169.254.169.254/latest/meta-data",
       "https://[::ffff:127.0.0.1]/",
-      "https://resolves-inside.example.test/",
+      // Public, https, and nobody's push service.
+      "https://push.example.test/a",
+      "https://example.com/hook",
+      "https://fcm.googleapis.com.example.test/a",
+      "https://notpush.apple.com/a",
       "not a url",
     ]) {
       expect(await saveSubscription({ endpoint, keys }), endpoint).toBe(false);
     }
-    expect(await saveSubscription({ endpoint: "https://push.example.test/a", keys: { p256dh: "x", auth: "y" } })).toBe(
-      false,
-    );
+    expect(
+      await saveSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/a", keys: { p256dh: "x", auth: "y" } }),
+    ).toBe(false);
     expect(await prisma.pushSubscription.count()).toBe(0);
+  });
+
+  it("accepts every browser's push service", async () => {
+    const { member } = await createHomeWithMembers();
+    await signIn(member);
+
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/chrome",
+      "https://web.push.apple.com/QGt-safari",
+      "https://api.push.apple.com/3/device/abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/firefox",
+      "https://wns2-par02p.notify.windows.com/w/?token=edge",
+    ]) {
+      expect(await saveSubscription({ endpoint, keys }), endpoint).toBe(true);
+    }
+    expect(await prisma.pushSubscription.count()).toBe(5);
   });
 
   it("turns an anonymous caller away", async () => {
     await expectRedirectToLogin(() =>
-      saveSubscription({ endpoint: "https://push.example.test/a", keys }),
+      saveSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/a", keys }),
     );
     expect(await prisma.pushSubscription.count()).toBe(0);
   });
@@ -99,10 +123,10 @@ describe("registering a device", () => {
 describe("removing a device", () => {
   it("removes the caller's own subscription", async () => {
     const { member } = await createHomeWithMembers();
-    await subscribe(member.id, "https://push.example.test/mine");
+    await subscribe(member.id, "https://fcm.googleapis.com/fcm/send/mine");
     await signIn(member);
 
-    await removeSubscription("https://push.example.test/mine");
+    await removeSubscription("https://fcm.googleapis.com/fcm/send/mine");
 
     expect(await prisma.pushSubscription.count()).toBe(0);
   });
@@ -112,10 +136,10 @@ describe("removing a device", () => {
     // could unsubscribe another person's device.
     const { member } = await createHomeWithMembers();
     const other = await createUser({});
-    await subscribe(member.id, "https://push.example.test/victim");
+    await subscribe(member.id, "https://fcm.googleapis.com/fcm/send/victim");
     await signIn(other);
 
-    await removeSubscription("https://push.example.test/victim");
+    await removeSubscription("https://fcm.googleapis.com/fcm/send/victim");
 
     expect(await prisma.pushSubscription.count()).toBe(1);
     expect((await prisma.pushSubscription.findFirstOrThrow()).userId).toBe(member.id);
@@ -124,16 +148,27 @@ describe("removing a device", () => {
   it("cannot reach a subscription belonging to another home", async () => {
     const theirs = await createHomeWithMembers();
     const ours = await createHomeWithMembers();
-    await subscribe(theirs.member.id, "https://push.example.test/neighbour");
+    await subscribe(theirs.member.id, "https://fcm.googleapis.com/fcm/send/neighbour");
     await signIn(ours.member);
 
-    await removeSubscription("https://push.example.test/neighbour");
+    await removeSubscription("https://fcm.googleapis.com/fcm/send/neighbour");
 
     expect(await prisma.pushSubscription.count()).toBe(1);
   });
 });
 
 describe("the test notification", () => {
+  it("is limited per person, and sends nothing past it", async () => {
+    const { member } = await createHomeWithMembers();
+    await signIn(member);
+
+    for (let i = 0; i < attemptsAllowed("test-push"); i++) expect(await sendTestPush()).toBe(1);
+    sendPushToUsers.mockClear();
+
+    expect(await sendTestPush()).toBe(-1);
+    expect(sendPushToUsers).not.toHaveBeenCalled();
+  });
+
   it("only ever targets the caller", async () => {
     const { member } = await createHomeWithMembers();
     await signIn(member);

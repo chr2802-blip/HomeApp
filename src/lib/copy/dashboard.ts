@@ -70,6 +70,10 @@ export const DASHBOARD = {
   enableNotifications: { EN: "Enable notifications", DA: "Slå notifikationer til" },
   sendTestNotification: { EN: "Send test notification", DA: "Send testnotifikation" },
   testSent: { EN: "Sent.", DA: "Sendt." },
+  testBusy: {
+    EN: "That is a lot of test notifications. Try again in a few minutes.",
+    DA: "Det er mange testnotifikationer. Prøv igen om nogle minutter.",
+  },
   noActiveSubscription: {
     EN: "No active subscription on this account.",
     DA: "Intet aktivt abonnement på denne konto.",

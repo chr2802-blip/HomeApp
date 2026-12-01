@@ -1636,7 +1636,9 @@ in by. Both were pattern-matchers being asked a question patterns cannot answer.
   through `safeFetch` (`src/lib/safe-fetch.ts`), which follows redirects itself and checks
   every hop — and every address its name resolves to — before requesting it. A URL anybody
   else chose and the server will request (a push endpoint too) goes through it or
-  `assertPublicUrl`, never a bare `fetch`. Size and time are both bounded. The picture is resolved against the address
+  `assertPublicUrl`, never a bare `fetch`. A push endpoint is
+  held tighter still, to the browsers' own push services (`isKnownPushService`,
+  `src/lib/push-endpoint.ts`), when saved and again when sent to. Size and time are both bounded. The picture is resolved against the address
   actually landed on, checked the same way, downscaled server-side and stored through
   `storePhoto` — **only once the reading came back good**, and one that cannot be fetched is
   left out quietly.

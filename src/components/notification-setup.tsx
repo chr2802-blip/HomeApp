@@ -77,7 +77,15 @@ export function TestPushButton() {
         variant="secondary"
         onClick={async () => {
           const delivered = await sendTestPush();
-          setResult(delivered > 0 ? say(DASHBOARD.testSent) : say(DASHBOARD.noActiveSubscription));
+          setResult(
+            say(
+              delivered > 0
+                ? DASHBOARD.testSent
+                : delivered < 0
+                  ? DASHBOARD.testBusy
+                  : DASHBOARD.noActiveSubscription,
+            ),
+          );
         }}
       >
         {say(DASHBOARD.sendTestNotification)}

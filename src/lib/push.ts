@@ -1,5 +1,6 @@
 import { sendNotification, setVapidDetails } from "web-push";
 import { prisma } from "./prisma";
+import { isKnownPushService } from "./push-endpoint";
 
 let configured = false;
 
@@ -43,6 +44,12 @@ export async function sendPushToUsers(
   let delivered = 0;
   await Promise.all(
     subscriptions.map(async (sub) => {
+      // Never posted to a host that is not a browser's push service, however the row got
+      // here (`push-endpoint.ts`); it can never be delivered, so it goes.
+      if (!isKnownPushService(sub.endpoint)) {
+        await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
+        return;
+      }
       try {
         await sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },

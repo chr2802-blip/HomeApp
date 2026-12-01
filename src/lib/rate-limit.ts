@@ -32,6 +32,9 @@ const WINDOW_MS = 15 * 60 * 1000;
  * `join-link` counts accounts made through one invitation link from anywhere; a link
  * can bring in ten people, and only a loop goes past twenty. `signup` (accounts made
  * from one address) keeps the default eight.
+ *
+ * `test-push` counts presses of "Send test notification", which posts to a push service
+ * on every press; the default eight is plenty for somebody checking their phone works.
  */
 const MAX_ATTEMPTS: Record<string, number> = {
   prepare: 30,
