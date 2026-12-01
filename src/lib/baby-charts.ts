@@ -162,7 +162,7 @@ export const MEDIAN_SLOT_HOURS = 0.25;
  * is a night where most of those sleeps were. The n-th feed or nappy sits at the median
  * time of the days' n-th, for as many as the median day has.
  */
-export function medianDay(days: readonly DayChart[]): DayChart | null {
+function medianDay(days: readonly DayChart[]): DayChart | null {
   if (days.length < 2) return null;
   const sleep: SleepBlock[] = [];
   for (let from = 0; from < 24; from += MEDIAN_SLOT_HOURS) {

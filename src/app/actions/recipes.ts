@@ -33,6 +33,7 @@ import { sayIn, type Say } from "@/lib/copy/say";
 import { RECIPES } from "@/lib/copy/recipes";
 import { readHearts } from "@/lib/rating";
 
+// eslint-disable-next-line no-restricted-syntax -- found by id across every home the caller belongs to (not only the one on screen); homeScoped then asserts access
 const recipeInScope = homeScoped("Recipe", (id) => prisma.recipe.findUnique({ where: { id } }));
 
 /** Create and edit take the same fields. */
@@ -261,7 +262,7 @@ export async function createRecipe(_prev: ActionResult, formData: FormData): Pro
   const takenAfter = readTitle && (await titleTaken(user.homeId, readTitle));
   if (takenAfter) return fail(say(RECIPES.duplicateTitle, { title: takenAfter }));
 
-  const recipe = await prisma.recipe.create({
+  const recipe = await homeDb(user.homeId).recipe.create({
     data: {
       ...form.fields,
       ...read,
@@ -305,10 +306,12 @@ export async function updateRecipe(_prev: ActionResult, formData: FormData): Pro
   // The old pairings go before the new ones are written, in one transaction: a heading
   // that was ticked before and still is would otherwise be written twice, and a recipe
   // must not be left half-filed if the second statement fails.
+  // A batch transaction takes only the base client's queries, so the home is spelled out.
   await prisma.$transaction([
     prisma.recipeCategoryLink.deleteMany({ where: { recipeId: recipe.id } }),
+    // eslint-disable-next-line no-restricted-syntax -- batch transaction; home spelled out in the where
     prisma.recipe.update({
-      where: { id: recipe.id },
+      where: { id: recipe.id, homeId: recipe.homeId },
       data: {
         ...form.fields,
         ...read,
@@ -359,7 +362,7 @@ export async function prepareRecipeSteps(
     return fail(say(read.reason === "over-limit" ? RECIPES.prepareOverLimit : RECIPES.prepareReaderUnavailable));
   }
 
-  await prisma.recipe.update({
+  await homeDb(recipe.homeId).recipe.update({
     where: { id: recipe.id },
     data: {
       title: read.title,
@@ -406,7 +409,7 @@ export async function editCookStep(_prev: ActionResult, formData: FormData): Pro
   // The step went away underneath the sheet — the recipe was edited elsewhere meanwhile.
   if (!edited) return fail(say(RECIPES.stepGone));
 
-  await prisma.recipe.update({
+  await homeDb(recipe.homeId).recipe.update({
     where: { id: recipe.id },
     data: { instructions: edited.instructions, cookSteps: edited.cookSteps },
   });
@@ -451,7 +454,7 @@ export async function addRecipesToCategories(_prev: ActionResult, formData: Form
 
 export async function deleteRecipe(formData: FormData) {
   const recipe = await recipeInScope(String(formData.get("recipeId")));
-  await prisma.recipe.delete({ where: { id: recipe.id } });
+  await homeDb(recipe.homeId).recipe.delete({ where: { id: recipe.id } });
   // Nothing else can be pointing at it: a picture belongs to the one thing it was
   // added to.
   await discardPhoto(recipe.homeId, recipe.photoId);

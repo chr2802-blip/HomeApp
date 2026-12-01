@@ -23,6 +23,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { sayIn, type Say } from "@/lib/copy/say";
 import { TASKS } from "@/lib/copy/tasks";
 
+// eslint-disable-next-line no-restricted-syntax -- found by id across every home the caller belongs to (not only the one on screen); homeScoped then asserts access
 const taskInScope = homeScoped("Task", (id) => prisma.task.findUnique({ where: { id } }));
 
 /** Create and edit take the same fields; only the name of the date differs. */
@@ -112,7 +113,7 @@ export async function createTask(_prev: ActionResult, formData: FormData): Promi
   const photo = await readPhotoChoice(formData, user.homeId, user.homeLanguage);
   if (!photo.ok) return fail(photo.error);
 
-  await prisma.task.create({
+  await homeDb(user.homeId).task.create({
     data: {
       ...form.fields,
       homeId: user.homeId,
@@ -148,7 +149,7 @@ export async function updateTask(_prev: ActionResult, formData: FormData): Promi
   const photo = await readPhotoChoice(formData, task.homeId, user.homeLanguage);
   if (!photo.ok) return fail(photo.error);
 
-  await prisma.task.update({
+  await homeDb(task.homeId).task.update({
     where: { id: task.id },
     data: {
       ...form.fields,
@@ -180,8 +181,10 @@ export async function completeTask(formData: FormData) {
   // The press and who made it, together: Settings' "Done" tab counts the rows, and a
   // task marked done with nobody credited would be a job the tab says nobody did.
   await prisma.$transaction([
+    // A batch transaction takes only the base client's queries, so the home is spelled out.
+    // eslint-disable-next-line no-restricted-syntax -- batch transaction; home spelled out in the where
     prisma.task.update({
-      where: { id: task.id },
+      where: { id: task.id, homeId: task.homeId },
       data: {
         lastCompletedAt: now,
         lastNotifiedAt: null,
@@ -196,6 +199,7 @@ export async function completeTask(formData: FormData) {
     // Plain `prisma`, with the home spelled out, because a batch transaction takes only
     // the base client's queries; the task was found through `taskInScope`, so its home is
     // the caller's.
+    // eslint-disable-next-line no-restricted-syntax -- batch transaction; home spelled out in the data
     prisma.taskCompletion.create({
       data: { homeId: task.homeId, taskId: task.id, title: task.title, userId: user.id, completedAt: now },
     }),
@@ -226,7 +230,7 @@ export async function snoozeTask(formData: FormData) {
   const task = await taskInScope(String(formData.get("taskId")));
   if (isFinished(task)) return;
 
-  await prisma.task.update({
+  await homeDb(task.homeId).task.update({
     where: { id: task.id },
     data: { nextDueAt: snoozedTo(task) },
   });
@@ -255,9 +259,12 @@ export async function reopenTask(formData: FormData) {
     orderBy: { completedAt: "desc" },
     select: { id: true },
   });
+  // A batch transaction takes only the base client's queries, so the home is spelled out.
   await prisma.$transaction([
-    prisma.task.update({ where: { id: task.id }, data: { lastCompletedAt: null } }),
-    ...(last ? [prisma.taskCompletion.delete({ where: { id: last.id } })] : []),
+    // eslint-disable-next-line no-restricted-syntax -- batch transaction; home spelled out in the where
+    prisma.task.update({ where: { id: task.id, homeId: task.homeId }, data: { lastCompletedAt: null } }),
+    // eslint-disable-next-line no-restricted-syntax -- batch transaction; home spelled out in the where
+    ...(last ? [prisma.taskCompletion.delete({ where: { id: last.id, homeId: task.homeId } })] : []),
   ]);
 
   refreshTaskViews();
@@ -265,7 +272,7 @@ export async function reopenTask(formData: FormData) {
 
 export async function deleteTask(formData: FormData) {
   const task = await taskInScope(String(formData.get("taskId")));
-  await prisma.task.delete({ where: { id: task.id } });
+  await homeDb(task.homeId).task.delete({ where: { id: task.id } });
   // Nothing else can be pointing at it: a picture belongs to the one thing it was
   // added to.
   await discardPhoto(task.homeId, task.photoId);

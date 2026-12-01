@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
 import { requireHomeUser } from "@/lib/auth";
 import { canAdministerCurrentHome } from "@/lib/access";
 import { homeDb } from "@/lib/home-db";
@@ -76,7 +75,7 @@ export async function createPantryShelf(_prev: ActionResult, formData: FormData)
   if (await nameTaken(user.homeId, name)) return fail(say(PANTRY_SHELVES.alreadyExists, { name }));
 
   try {
-    await prisma.pantryShelf.create({ data: { homeId: user.homeId, name } });
+    await homeDb(user.homeId).pantryShelf.create({ data: { homeId: user.homeId, name } });
   } catch (error) {
     return duplicate(error, name, say);
   }
@@ -97,7 +96,7 @@ export async function renamePantryShelf(_prev: ActionResult, formData: FormData)
   if (await nameTaken(user.homeId, name, shelf.id)) return fail(say(PANTRY_SHELVES.alreadyExists, { name }));
 
   try {
-    await prisma.pantryShelf.update({ where: { id: shelf.id }, data: { name } });
+    await homeDb(shelf.homeId).pantryShelf.update({ where: { id: shelf.id }, data: { name } });
   } catch (error) {
     return duplicate(error, name, say);
   }
@@ -117,6 +116,6 @@ export async function deletePantryShelf(formData: FormData) {
   const shelf = await shelfInScope(String(formData.get("shelfId")));
   if (!shelf) return;
 
-  await prisma.pantryShelf.delete({ where: { id: shelf.id } });
+  await homeDb(shelf.homeId).pantryShelf.delete({ where: { id: shelf.id } });
   refreshShelfViews();
 }

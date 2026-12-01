@@ -69,6 +69,7 @@ async function readShelfChoice(raw: string, homeId: string) {
 }
 
 /** The list a restock run writes to, checked the same way every other action checks one. */
+// eslint-disable-next-line no-restricted-syntax -- found by id across every home the caller belongs to (not only the one on screen); homeScoped then asserts access
 const listInScope = homeScoped("List", (id) => prisma.list.findUnique({ where: { id } }));
 
 /**
@@ -146,9 +147,9 @@ export async function createPantryItem(
   );
 
   try {
-    // The home is spelled out beside the check that produced it, as createList and
-    // createRecipeCategory do: homeDb would stamp it, but its types still ask.
-    await prisma.pantryItem.create({
+    // homeDb stamps the home on a create, but its types still ask for the column, so it
+    // is spelled out as well.
+    await homeDb(user.homeId).pantryItem.create({
       data: {
         homeId: user.homeId,
         name: form.fields.name,
@@ -191,7 +192,7 @@ export async function renamePantryItem(formData: FormData): Promise<ActionResult
   if (!form.ok) return fail(form.error);
 
   try {
-    await prisma.pantryItem.update({
+    await homeDb(item.homeId).pantryItem.update({
       where: { id: item.id },
       data: { name: form.fields.name, key: form.fields.key },
     });
@@ -223,7 +224,7 @@ export async function setPantryQuantity(formData: FormData) {
   const item = await itemInScope(String(formData.get("pantryItemId")));
   if (!item) return;
 
-  await prisma.pantryItem.update({
+  await homeDb(item.homeId).pantryItem.update({
     where: { id: item.id },
     data: { quantity: heldAs(item.measure, clampPantryQuantity(formData.get("quantity"))) },
   });
@@ -262,7 +263,7 @@ export async function editPantryItem(
   const photo = await readPhotoChoice(formData, user.homeId, user.homeLanguage);
   if (!photo.ok) return fail(photo.error);
 
-  await prisma.pantryItem.update({
+  await homeDb(item.homeId).pantryItem.update({
     where: { id: item.id },
     data: {
       measure,
@@ -361,7 +362,7 @@ export async function deletePantryItem(formData: FormData) {
   const item = await itemInScope(String(formData.get("pantryItemId")));
   if (!item) return;
 
-  await prisma.pantryItem.delete({ where: { id: item.id } });
+  await homeDb(item.homeId).pantryItem.delete({ where: { id: item.id } });
   await discardPhoto(item.homeId, item.photoId);
   refreshPantryViews();
 }

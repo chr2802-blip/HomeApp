@@ -473,7 +473,10 @@ anything created. A query that forgets the home returns nothing rather than anot
 household's rows.
 
 **Never hand-write `where: { homeId }` in a page or component.** A lint rule rejects
-`prisma.list` and friends there. Use `prisma` directly only where crossing homes is the
+`prisma.list` and friends there, and the home-scoped models in `src/app/actions` too —
+where a finder looks a record up across all the caller's homes (`homeScoped`) or a batch
+transaction needs the base client, the line carries an `eslint-disable-next-line` saying
+why. Use `prisma` directly only where crossing homes is the
 point — the reminder job, the super admin's system view — and say so in a comment.
 
 **User is not home-scoped, and `homeDb` refuses it** along with `ListItem`,

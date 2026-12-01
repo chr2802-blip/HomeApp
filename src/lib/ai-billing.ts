@@ -18,7 +18,7 @@ import { recordAiUsage } from "./ai-usage";
  * and is not charged. The row carries no duration, so the System page's call times stay
  * a measure of answers that came back.
  */
-export function billedFailure(error: unknown): boolean {
+function billedFailure(error: unknown): boolean {
   if (error instanceof Anthropic.APIError) {
     const Timeout = Anthropic.APIConnectionTimeoutError;
     return typeof Timeout === "function" && error instanceof Timeout;
@@ -27,7 +27,7 @@ export function billedFailure(error: unknown): boolean {
 }
 
 /** A deliberately high token count for text sent to the model. */
-export function estimateTokens(text: string): number {
+function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3);
 }
 

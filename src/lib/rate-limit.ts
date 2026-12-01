@@ -107,11 +107,6 @@ export async function recordFailedAttempt(scope: string, identifier: string) {
   await sweep();
 }
 
-export async function clearAttempts(scope: string, identifier: string) {
-  const key = await attemptKey(scope, identifier);
-  await prisma.loginAttempt.deleteMany({ where: { key } });
-}
-
 /**
  * Guesses at one account's password allowed in `ACCOUNT_WINDOW_MS`, from anywhere.
  *

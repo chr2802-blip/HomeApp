@@ -116,7 +116,7 @@ export async function recordAiUsage(
   durationMs: number | null,
 ): Promise<void> {
   try {
-    await prisma.aiUsage.create({
+    await homeDb(homeId).aiUsage.create({
       data: {
         homeId,
         feature,

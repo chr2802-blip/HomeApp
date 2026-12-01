@@ -42,7 +42,7 @@ function isKind(value: string): value is TileKind {
 }
 
 /** Whether a stored value is a choice at all — a known kind, or a list with an id. */
-export function isTileChoice(value: unknown): value is TileChoice {
+function isTileChoice(value: unknown): value is TileChoice {
   if (typeof value !== "string") return false;
   if (isKind(value)) return true;
   return value.startsWith(LIST_PREFIX) && value.length > LIST_PREFIX.length && value.length < 64;

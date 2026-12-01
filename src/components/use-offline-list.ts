@@ -34,7 +34,7 @@ let flushing: Promise<OfflineOp[]> | null = null;
  * next reconnection or visit will try again. Only ops the server has either applied or
  * refused are dropped, because those are the two ways an op is finished with.
  */
-export function flushQueue(): Promise<OfflineOp[]> {
+function flushQueue(): Promise<OfflineOp[]> {
   flushing ??= send().finally(() => {
     flushing = null;
   });

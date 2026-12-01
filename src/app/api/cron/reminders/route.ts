@@ -42,6 +42,11 @@ export async function GET(request: Request) {
   }
 }
 
+/**
+ * Plain `prisma` throughout, never `homeDb`: the job runs with no session and works
+ * through every home's due tasks at once, so crossing homes is the point. Each push still
+ * goes only to the members of the task's own home.
+ */
 async function sendDueReminders() {
   const now = new Date();
   const notifiedCutoff = new Date(now.getTime() - 20 * 60 * 60 * 1000);
