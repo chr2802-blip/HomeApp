@@ -320,7 +320,6 @@ export function dayTotalsTrend(entries: readonly BabyEntry[], days: readonly str
     };
   });
 }
-<<<<<<< HEAD
 
 export type TrendDirection = "up" | "down" | "flat";
 
@@ -341,5 +340,3 @@ export function trendDirection(medians: readonly (number | null)[], threshold: n
   const change = medians[lastIndex]! - before;
   return Math.abs(change) < threshold ? "flat" : change > 0 ? "up" : "down";
 }
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73

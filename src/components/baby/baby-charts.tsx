@@ -7,18 +7,12 @@ import { durationWords } from "@/lib/baby-words";
 import {
   clockOf,
   TREND_NIGHTS,
-<<<<<<< HEAD
   trendDirection,
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
   type DayChart,
   type DayTrendPoint,
   type DayTrendValues,
   type PeriodSummary,
-<<<<<<< HEAD
   type TrendDirection,
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
   type SleepTimesPoint,
 } from "@/lib/baby-charts";
 
@@ -334,11 +328,8 @@ function TrendPanel({
   tick,
   step = 1,
   fromZero = false,
-<<<<<<< HEAD
   threshold,
   language,
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
 }: {
   title?: string;
   latest?: string | null;
@@ -347,12 +338,9 @@ function TrendPanel({
   tick: (value: number) => string;
   step?: number;
   fromZero?: boolean;
-<<<<<<< HEAD
   /** The smallest change in the first series' median that counts as a trend. */
   threshold: number;
   language: HomeLanguage;
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
 }) {
   const all = series.flatMap((one) => [...one.values, ...one.medians]).filter((value): value is number => value !== null);
   if (all.length === 0) return null;
@@ -391,16 +379,11 @@ function TrendPanel({
         <div className="mb-1 flex items-baseline justify-between gap-2">
           <span className="text-sm font-semibold text-slate-700">{title}</span>
           {latest != null && (
-<<<<<<< HEAD
             <span className="flex items-center gap-1.5">
               <TrendArrow direction={trendDirection(series[0]!.medians, threshold)} language={language} />
               <span className="text-lg font-bold tabular-nums" style={{ color: latestColor }} data-trend-latest={latest}>
                 {latest}
               </span>
-=======
-            <span className="text-lg font-bold tabular-nums" style={{ color: latestColor }} data-trend-latest={latest}>
-              {latest}
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
             </span>
           )}
         </div>
@@ -429,7 +412,6 @@ function TrendPanel({
   );
 }
 
-<<<<<<< HEAD
 /**
  * Which way a trend is heading, beside its number: up, down or level. Slate, never green
  * or red — a later bedtime or a shorter nap is neither good nor bad news by itself.
@@ -454,8 +436,6 @@ function TrendArrow({ direction, language }: { direction: TrendDirection | null;
   );
 }
 
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
 /** The first and last day under a trend, and what its line and dots stand for. */
 function TrendFooter({
   days,
@@ -513,11 +493,8 @@ export function SleepTimesChart({ trend, language }: { trend: SleepTimesPoint[];
           latestColor="var(--baby-sleep)"
           series={[{ color: "var(--baby-sleep)", values: trend.map((p) => p.bed), medians: trend.map((p) => p.bedMedian) }]}
           tick={clockOf}
-<<<<<<< HEAD
           threshold={CLOCK_THRESHOLD}
           language={language}
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
         />
         <TrendPanel
           title={say(BABY.wakeTime)}
@@ -525,11 +502,8 @@ export function SleepTimesChart({ trend, language }: { trend: SleepTimesPoint[];
           latestColor="var(--baby-sleep-text)"
           series={[{ color: "var(--baby-sleep-text)", values: trend.map((p) => p.wake), medians: trend.map((p) => p.wakeMedian) }]}
           tick={clockOf}
-<<<<<<< HEAD
           threshold={CLOCK_THRESHOLD}
           language={language}
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
         />
       </div>
       <TrendFooter
@@ -542,7 +516,6 @@ export function SleepTimesChart({ trend, language }: { trend: SleepTimesPoint[];
   );
 }
 
-<<<<<<< HEAD
 /** A bedtime or a waking that moved less than this many hours has not moved. */
 const CLOCK_THRESHOLD = 10 / 60;
 /** Hours of sleep or waking that changed less than this have not changed. */
@@ -551,40 +524,25 @@ const HOURS_THRESHOLD = 0.25;
 const COUNT_THRESHOLD = 0.5;
 
 /** Hours awake, napping and asleep at night per day: three panels, each its running median. */
-=======
-/** Hours awake, napping and asleep at night per day, each as its running median. */
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
 export function DayTotalsTrendChart({ trend, language }: { trend: DayTrendPoint[]; language: HomeLanguage }) {
   const say = sayIn(language);
   const latest = trend.findLast((point) => point.median !== null)?.median;
   if (!latest) return null;
   const hours = (h: number) => durationWords(h * 3_600_000, language);
-<<<<<<< HEAD
   const panels = [
     { key: "awake" as const, color: "var(--color-slate-500)", text: "var(--color-slate-700)", label: say(BABY.awake) },
     { key: "nap" as const, color: "var(--baby-nap)", text: "var(--baby-sleep-text)", label: say(BABY.nap) },
     { key: "night" as const, color: "var(--baby-sleep)", text: "var(--baby-sleep)", label: say(BABY.night) },
   ];
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
   const pick = (key: keyof DayTrendValues) => ({
     values: trend.map((point) => point.value?.[key] ?? null),
     medians: trend.map((point) => point.median?.[key] ?? null),
   });
-<<<<<<< HEAD
-=======
-  const series = [
-    { key: "awake" as const, color: "var(--color-slate-400)", label: say(BABY.awake) },
-    { key: "nap" as const, color: "var(--baby-nap)", label: say(BABY.nap) },
-    { key: "night" as const, color: "var(--baby-sleep)", label: say(BABY.night) },
-  ];
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
   return (
     <Card
       title={say(BABY.dayTotalsTrend)}
       label={say(BABY.dayTotalsTrendSummary, { awake: hours(latest.awake), nap: hours(latest.nap), night: hours(latest.night) })}
     >
-<<<<<<< HEAD
       <div className="space-y-3">
         {panels.map((panel) => (
           <TrendPanel
@@ -599,18 +557,11 @@ export function DayTotalsTrendChart({ trend, language }: { trend: DayTrendPoint[
           />
         ))}
       </div>
-=======
-      <TrendPanel series={series.map((one) => ({ color: one.color, ...pick(one.key) }))} tick={(h) => say(BABY.hoursTick, { n: h })} step={2} fromZero />
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
       <TrendFooter
         days={trend.map((point) => point.day)}
         language={language}
         medianLabel={say(BABY.trendMedianDays, { n: TREND_NIGHTS })}
         pointLabel={say(BABY.oneDay)}
-<<<<<<< HEAD
-=======
-        keys={series.map((one) => ({ color: one.color, label: one.label }))}
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
       />
     </Card>
   );
@@ -638,11 +589,8 @@ export function BreastFeedTrendChart({ trend, language }: { trend: DayTrendPoint
         tick={(n) => String(n)}
         step={2}
         fromZero
-<<<<<<< HEAD
         threshold={COUNT_THRESHOLD}
         language={language}
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
       />
       <TrendFooter
         days={trend.map((point) => point.day)}

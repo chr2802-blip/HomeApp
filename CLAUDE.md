@@ -1313,11 +1313,7 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
 - **The "+" is the log's, over both** (`AddSheets` in `baby-log.tsx`: a sleep written
   down afterwards, a feed, a nappy — the only way to log a sleep with times). It is
   portalled, so it stays on screen when the charts are.
-<<<<<<< HEAD
 - **The charts (`/baby/charts`) are positioned blocks, not a chart library** — the trends (bedtime/waking, awake/nap/night hours, breastfeeds) are one small SVG, `TrendPanel`, where more is always higher, a later bedtime included, and whose number carries an arrow from `trendDirection` (latest median against a window before; slate, never green or red); a trend counts only days that are over (`dayTotalsTrend`), since today's hours so far read as a short day — marks on a
-=======
-- **The charts (`/baby/charts`) are positioned blocks, not a chart library** — the trends (bedtime/waking, awake/nap/night hours, breastfeeds) are one small SVG, `TrendPanel`, where more is always higher, a later bedtime included; a trend counts only days that are over (`dayTotalsTrend`), since today's hours so far read as a short day — marks on a
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
   24-hour line and bars of a height. What they draw is `src/lib/baby-charts.ts`
   (`chartDay`, `summarise`): a sleep counts on every day it covers, a feed on the day it
   began, and averages are over days with anything logged. `?period=day|week|month` and

@@ -167,12 +167,9 @@ export const BABY = {
     EN: "Lately a median day: {awake} awake, {nap} of naps and {night} of night sleep",
     DA: "For tiden en mediandag: {awake} vågen, {nap} lur og {night} nattesøvn",
   },
-<<<<<<< HEAD
   trendUp: { EN: "Trending up", DA: "På vej op" },
   trendDown: { EN: "Trending down", DA: "På vej ned" },
   trendFlat: { EN: "Holding steady", DA: "Stabil" },
-=======
->>>>>>> 0f756b01a35972e96b186f8a3c14d17eee039e73
   breastTrend: { EN: "Breastfeeds over time", DA: "Amninger over tid" },
   breastPerDay: { EN: "Breastfeeds per day", DA: "Amninger pr. dag" },
   breastTrendSummary: { EN: "Lately {n} breastfeeds on a median day", DA: "For tiden {n} amninger på en mediandag" },
