@@ -63,8 +63,13 @@ export function chartDay(entries: readonly BabyEntry[], day: string, now: Date):
     diaperCount: 0,
     dirtyCount: 0,
   };
+  const bounds = dayBounds(day);
+  const start = bounds.start.getTime();
+  const end = bounds.end.getTime();
   for (const entry of entries) {
-    const clip = clipToDay(entry, day, now);
+    // Most entries are on another day; ruling them out is two comparisons.
+    if (entry.startedAt.getTime() >= end || (entry.endedAt !== null && entry.endedAt.getTime() < start)) continue;
+    const clip = clipToDay(entry, day, now, bounds);
     if (!clip) continue;
     if (entry.kind === "SLEEP") {
       const night = isNightSleep(entry.startedAt, readBabyDetails("SLEEP", entry.details).details.night);
@@ -77,7 +82,7 @@ export function chartDay(entries: readonly BabyEntry[], day: string, now: Date):
       continue;
     }
     // A feed belongs to the day it began on, not to every day its timer touched.
-    if (entry.startedAt < dayBounds(day).start) continue;
+    if (entry.startedAt.getTime() < start) continue;
     if (entry.kind === "FEED") {
       const method = feedMethodOf(entry)!;
       row.feeds.push({ at: clip.from, method });
@@ -92,8 +97,7 @@ export function chartDay(entries: readonly BabyEntry[], day: string, now: Date):
     }
   }
   if (row.sleep.length + row.feedCount + row.diaperCount > 0) {
-    const { start, end } = dayBounds(day);
-    const hours = now < end ? (now.getTime() - start.getTime()) / 3_600_000 : 24;
+    const hours = now.getTime() < end ? (now.getTime() - start) / 3_600_000 : 24;
     row.awakeHours = Math.max(0, hours - row.nightHours - row.napHours);
   }
   row.sleep.sort((a, b) => a.from - b.from);

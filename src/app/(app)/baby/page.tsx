@@ -55,30 +55,40 @@ export default async function BabyPage({
   const asked = params.day;
   // A day that is not a real date, or one still to come, is today.
   const day = asked && dueAtOn(asked) && asked < today ? asked : today;
-  const { entries, solids } = await loadBabyLog(user.homeId, baby.id, day, now);
+  // Not awaited here: the log and the charts each ask the database, and as two components
+  // the server renders them side by side, so a change of period waits for one round trip.
+  const log = loadBabyLog(user.homeId, baby.id, day, now);
 
   // The log and the charts side by side, both drawn: the pill and a sideways swipe slide
   // between them without fetching anything (`SwipePager`, `?tab=`).
   return (
     <SwipePager hrefs={["/baby", "/baby?tab=charts"]}>
-      <BabyLog
-      baby={{
-        name: baby.name,
-        trackSleep: baby.trackSleep,
-        trackBreast: baby.trackBreast,
-        trackBottle: baby.trackBottle,
-        trackSolid: baby.trackSolid,
-        trackDiaper: baby.trackDiaper,
-      }}
-      entries={entries}
-      day={day}
-      today={today}
-      solids={solids}
-      show={SHOWS.find((kind) => kind === params.show) ?? null}
-      order={user.babyTiles}
-      drawnAt={now.getTime()}
+      <LogPanel
+        log={log}
+        baby={{
+          name: baby.name,
+          trackSleep: baby.trackSleep,
+          trackBreast: baby.trackBreast,
+          trackBottle: baby.trackBottle,
+          trackSolid: baby.trackSolid,
+          trackDiaper: baby.trackDiaper,
+        }}
+        day={day}
+        today={today}
+        show={SHOWS.find((kind) => kind === params.show) ?? null}
+        order={user.babyTiles}
+        drawnAt={now.getTime()}
       />
       <ChartsPanel homeId={user.homeId} babyId={baby.id} language={user.homeLanguage} params={params} />
     </SwipePager>
   );
+}
+
+/** The log, drawn once its entries have arrived — beside the charts rather than before them. */
+async function LogPanel({
+  log,
+  ...props
+}: { log: ReturnType<typeof loadBabyLog> } & Omit<React.ComponentProps<typeof BabyLog>, "entries" | "solids">) {
+  const { entries, solids } = await log;
+  return <BabyLog {...props} entries={entries} solids={solids} />;
 }
