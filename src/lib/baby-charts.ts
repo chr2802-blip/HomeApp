@@ -320,3 +320,23 @@ export function dayTotalsTrend(entries: readonly BabyEntry[], days: readonly str
     };
   });
 }
+
+export type TrendDirection = "up" | "down" | "flat";
+
+/**
+ * Which way a running median is heading: its latest value against the one `TREND_NIGHTS`
+ * days before (or the earliest there is, in a shorter run), flat while the change is
+ * under `threshold` — a quarter of an hour of sleep or a few minutes of bedtime is noise,
+ * not a trend. Null with fewer than two values to compare.
+ */
+export function trendDirection(medians: readonly (number | null)[], threshold: number): TrendDirection | null {
+  const lastIndex = medians.findLastIndex((value) => value !== null);
+  if (lastIndex < 0) return null;
+  const values = medians.slice(0, lastIndex).map((value, index) => ({ value, index }));
+  const known = values.filter((point): point is { value: number; index: number } => point.value !== null);
+  // The latest at least a window back, else the earliest there is.
+  const before = (known.findLast((point) => point.index <= lastIndex - TREND_NIGHTS) ?? known[0])?.value ?? null;
+  if (before === null) return null;
+  const change = medians[lastIndex]! - before;
+  return Math.abs(change) < threshold ? "flat" : change > 0 ? "up" : "down";
+}
