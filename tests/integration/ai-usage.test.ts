@@ -30,6 +30,16 @@ describe("recordAiUsage", () => {
     expect(rows[0]!.durationMs).toBe(12_346);
   });
 
+  it("charges an estimate with no duration, so it counts toward the limit and not the call times", async () => {
+    const { home } = await homeWithOwner();
+
+    await recordAiUsage(home.id, "cook_steps", "claude-sonnet-5", 1_000_000, 0, null);
+
+    const [row] = await prisma.aiUsage.findMany({ where: { homeId: home.id } });
+    expect(row).toMatchObject({ costMicros: 2_000_000, durationMs: null });
+    expect((await getHomeAiSpend(home.id)).costMicros).toBe(2_000_000);
+  });
+
   it("never throws, so a metering failure cannot cost the recipe it is measuring", async () => {
     await expect(
       recordAiUsage("not-a-real-home", "recipe_import", "claude-sonnet-5", 100, 100, 1_000),

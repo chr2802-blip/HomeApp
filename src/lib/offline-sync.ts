@@ -70,6 +70,9 @@ async function applyOne(
   op: OfflineOp,
 ): Promise<OneOutcome> {
   if (op.kind === "add") {
+    // Plain prisma on purpose: a queued op may be for any home the caller belongs to, not
+    // only the one on screen when it is flushed, so the list is found by id and its home
+    // checked against all of theirs.
     const list = await prisma.list.findUnique({ where: { id: op.listId } });
     // Not this caller's list, or not a list at all: indistinguishable on purpose, so a
     // queue cannot be used to ask which ids exist.

@@ -29,9 +29,40 @@ const PRICE_PER_MTOK_USD: Record<string, { input: number; output: number }> = {
   "claude-haiku-4-5": { input: 1, output: 5 },
 };
 
-/** What a call to a model this app has never priced is charged: nothing, rather than a guess. */
+/** Whether this file knows what a call to `model` costs. */
+export function isPricedModel(model: string): boolean {
+  return Object.hasOwn(PRICE_PER_MTOK_USD, model);
+}
+
+/**
+ * The dearest rate in the table, input and output each — what a model this app has never
+ * priced is charged.
+ */
+const DEAREST = Object.values(PRICE_PER_MTOK_USD).reduce((most, price) => ({
+  input: Math.max(most.input, price.input),
+  output: Math.max(most.output, price.output),
+}));
+
+/**
+ * A model missing from the table is charged at the dearest rate the table knows, and
+ * says so in the log. Charging it nothing (as this did) quietly switched the monthly
+ * limit off for every home the moment a reader's `MODEL` moved to a name this table had
+ * not heard of: an over-charge stops a household early and is visible on Settings, an
+ * under-charge is an uncapped bill nobody sees.
+ */
 function priceOf(model: string) {
-  return PRICE_PER_MTOK_USD[model] ?? { input: 0, output: 0 };
+  const known = PRICE_PER_MTOK_USD[model];
+  if (known) return known;
+  console.error(
+    JSON.stringify({
+      level: "error",
+      event: "ai_unpriced_model",
+      model,
+      chargedAs: DEAREST,
+      at: new Date().toISOString(),
+    }),
+  );
+  return DEAREST;
 }
 
 /**
@@ -81,10 +112,11 @@ export async function recordAiUsage(
   model: string,
   inputTokens: number,
   outputTokens: number,
-  durationMs: number,
+  /** How long the call took, or null for an estimate (`ai-billing.ts`) with no answer to time. */
+  durationMs: number | null,
 ): Promise<void> {
   try {
-    await prisma.aiUsage.create({
+    await homeDb(homeId).aiUsage.create({
       data: {
         homeId,
         feature,
@@ -92,7 +124,7 @@ export async function recordAiUsage(
         inputTokens,
         outputTokens,
         costMicros: costMicros(model, inputTokens, outputTokens),
-        durationMs: Math.round(durationMs),
+        durationMs: durationMs === null ? null : Math.round(durationMs),
       },
     });
   } catch (error) {

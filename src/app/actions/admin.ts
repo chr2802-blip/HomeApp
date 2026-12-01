@@ -16,7 +16,7 @@ import { assertHomeAdmin, canAccessHome } from "@/lib/access";
 import { generateLinkToken, hashLinkToken } from "@/lib/invite-links";
 import { joinPath, LINK_DAYS, LINK_MAX_USES } from "@/lib/invite-link-options";
 import { homeDb } from "@/lib/home-db";
-import { checkRateLimit, clearAttempts, recordFailedAttempt } from "@/lib/rate-limit";
+import { takePasswordAttempt } from "@/lib/rate-limit";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { optionalText, readForm, requiredText } from "@/lib/form";
 import { discardReplaced, readPhotoChoice } from "@/lib/photos";
@@ -175,11 +175,12 @@ export async function updateHome(_prev: ActionResult, formData: FormData): Promi
  * the moment somebody could be in more than one household.
  */
 function membershipFrom(formData: FormData) {
-  return prisma.homeMember.findUnique({
+  const homeId = String(formData.get("homeId"));
+  return homeDb(homeId).homeMember.findUnique({
     where: {
       userId_homeId: {
         userId: String(formData.get("userId")),
-        homeId: String(formData.get("homeId")),
+        homeId,
       },
     },
     include: { user: { select: { role: true } } },
@@ -197,7 +198,7 @@ export async function updateMemberRole(formData: FormData) {
   const role = String(formData.get("role"));
   if (role !== "ADMIN" && role !== "USER") return;
 
-  await prisma.homeMember.update({
+  await homeDb(membership.homeId).homeMember.update({
     where: { userId_homeId: { userId: membership.userId, homeId: membership.homeId } },
     data: { role },
   });
@@ -216,7 +217,7 @@ export async function removeMember(formData: FormData) {
   assertHomeAdmin(actor, membership.homeId);
   if (membership.user.role === "SUPER_ADMIN" || membership.userId === actor.id) return;
 
-  await prisma.homeMember.delete({
+  await homeDb(membership.homeId).homeMember.delete({
     where: { userId_homeId: { userId: membership.userId, homeId: membership.homeId } },
   });
   revalidatePath("/settings", "layout");
@@ -303,18 +304,18 @@ export async function updateOwnProfile(
   if (password) {
     // Limited like the login form: the question asked here is the login form's own, and a
     // borrowed cookie is exactly what would ask it over and over.
-    const limit = await checkRateLimit("password", user.id);
-    if (!limit.allowed) return fail(say(SETTINGS.notYourPassword));
+    // Counted before the password is looked at, so guesses sent at once cannot all pass.
+    const attempt = await takePasswordAttempt("password", user.id);
+    if (!attempt.allowed) return fail(say(SETTINGS.notYourPassword));
 
     const stored = await prisma.user.findUnique({
       where: { id: user.id },
       select: { passwordHash: true },
     });
     if (!stored || !currentPassword || !(await verifyPassword(currentPassword, stored.passwordHash))) {
-      await recordFailedAttempt("password", user.id);
       return fail(say(SETTINGS.notYourPassword));
     }
-    await clearAttempts("password", user.id);
+    await attempt.accepted();
   }
 
   const updated = await prisma.user.update({

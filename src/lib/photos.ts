@@ -1,5 +1,4 @@
 import type { HomeLanguage } from "@prisma/client";
-import { prisma } from "./prisma";
 import { homeDb } from "./home-db";
 import { MAX_PHOTO_BYTES, MAX_THUMB_BYTES, PHOTO_FIELD, checkPhotoBytes } from "./photo-file";
 import { PHOTOS } from "./copy/photos";
@@ -40,7 +39,7 @@ export async function storePhoto(
   const checkedThumb = checkPhotoBytes(thumb, MAX_THUMB_BYTES, language);
   if (!checkedThumb.ok) return checkedThumb;
 
-  const photo = await prisma.photo.create({
+  const photo = await homeDb(homeId).photo.create({
     data: {
       homeId,
       contentType: checkedFull.meta.contentType,

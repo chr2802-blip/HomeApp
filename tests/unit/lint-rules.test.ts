@@ -32,8 +32,18 @@ describe("the tenancy lint rule", () => {
     expect(messages.some((message) => message.includes("homeDb"))).toBe(true);
   });
 
-  it("still leaves actions alone, where crossing homes can be the point", { timeout: 60_000 }, async () => {
+  it("runs on actions too, for the home-scoped models", { timeout: 60_000 }, async () => {
     const messages = await messagesFor("src/app/actions/pantry.ts", reachingPantry);
+    expect(messages.some((message) => message.includes("homeDb"))).toBe(true);
+  });
+
+  it("leaves an action reaching rows through a record it already checked", { timeout: 60_000 }, async () => {
+    const throughList = `import { prisma } from "@/lib/prisma";\nexport const rows = prisma.listItem.findMany();\n`;
+    expect(await messagesFor("src/app/actions/lists.ts", throughList)).toEqual([]);
+  });
+
+  it("still leaves lib code alone, where crossing homes can be the point", { timeout: 60_000 }, async () => {
+    const messages = await messagesFor("src/lib/system-stats.ts", reachingPantry);
     expect(messages.some((message) => message.includes("homeDb"))).toBe(false);
   });
 });

@@ -10,6 +10,7 @@ import {
   createHomeWithMembers,
   createRecipe as seedRecipe,
   createList,
+  createPhoto,
   createRecipeCategory,
   formData,
   signIn,
@@ -183,6 +184,20 @@ describe("deleteRecipes", () => {
 
     const left = await prisma.recipe.findMany({ select: { id: true } });
     expect(left.map((recipe) => recipe.id).sort()).toEqual([kept.id, theirs.id].sort());
+  });
+  it("takes each deleted recipe's picture with it, and leaves a kept one's", async () => {
+    const [gone, alsoGone, keptPhoto] = await Promise.all([1, 2, 3].map(() => createPhoto({ homeId: home.id })));
+    const a = await seed({ title: "A" });
+    const b = await seed({ title: "B" });
+    const kept = await seed({ title: "Kept" });
+    await prisma.recipe.update({ where: { id: a.id }, data: { photoId: gone.id } });
+    await prisma.recipe.update({ where: { id: b.id }, data: { photoId: alsoGone.id } });
+    await prisma.recipe.update({ where: { id: kept.id }, data: { photoId: keptPhoto.id } });
+
+    await deleteRecipes(formData({ recipeIds: [a.id, b.id] }));
+
+    const photos = await prisma.photo.findMany({ select: { id: true } });
+    expect(photos.map((photo) => photo.id)).toEqual([keptPhoto.id]);
   });
 });
 

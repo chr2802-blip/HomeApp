@@ -42,6 +42,11 @@ export async function GET(request: Request) {
   }
 }
 
+/**
+ * Plain `prisma` throughout, never `homeDb`: the job runs with no session and works
+ * through every home's due tasks at once, so crossing homes is the point. Each push still
+ * goes only to the members of the task's own home.
+ */
 async function sendDueReminders() {
   const now = new Date();
   const notifiedCutoff = new Date(now.getTime() - 20 * 60 * 60 * 1000);
@@ -68,10 +73,16 @@ async function sendDueReminders() {
   // a home with several tasks due on the same morning asked for the same rows again
   // and again.
   const homeIds = [...new Set(dueTasks.map((task) => task.homeId))];
-  const [members, homes] = await Promise.all([
+  const [members, subscriptions, homes] = await Promise.all([
     prisma.homeMember.findMany({
       where: { homeId: { in: homeIds } },
       select: { userId: true, homeId: true },
+    }),
+    // Every device of everybody in those homes, once, rather than once per send: a
+    // morning with many households asked for subscriptions as many times as it pushed.
+    prisma.pushSubscription.findMany({
+      where: { user: { memberships: { some: { homeId: { in: homeIds } } } } },
+      select: { id: true, userId: true, endpoint: true, p256dh: true, auth: true },
     }),
     // The notification's title is read with no session, so it takes each home's own
     // language from the row rather than from whoever happens to be looking at a
@@ -117,7 +128,7 @@ async function sendDueReminders() {
     }
 
     for (const { userIds, titles } of recipientsByTasks.values()) {
-      delivered += await sendPushToUsers(userIds, morningPush(titles, homeId, language));
+      delivered += await sendPushToUsers(userIds, morningPush(titles, homeId, language), subscriptions);
     }
   }
 

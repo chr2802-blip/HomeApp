@@ -32,6 +32,9 @@ const WINDOW_MS = 15 * 60 * 1000;
  * `join-link` counts accounts made through one invitation link from anywhere; a link
  * can bring in ten people, and only a loop goes past twenty. `signup` (accounts made
  * from one address) keeps the default eight.
+ *
+ * `test-push` counts presses of "Send test notification", which posts to a push service
+ * on every press; the default eight is plenty for somebody checking their phone works.
  */
 const MAX_ATTEMPTS: Record<string, number> = {
   prepare: 30,
@@ -68,33 +71,116 @@ async function attemptKey(scope: string, identifier: string) {
 
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterMinutes: number };
 
-export async function checkRateLimit(scope: string, identifier: string): Promise<RateLimitResult> {
-  const key = await attemptKey(scope, identifier);
-  const since = new Date(Date.now() - WINDOW_MS);
-
+/** Whether `key` has had more than `allowed` attempts in the last `windowMs`. */
+async function verdict(key: string, windowMs: number, allowed: number, inclusive: boolean): Promise<RateLimitResult> {
+  const since = new Date(Date.now() - windowMs);
   const attempts = await prisma.loginAttempt.findMany({
     where: { key, createdAt: { gte: since } },
     orderBy: { createdAt: "asc" },
     select: { createdAt: true },
   });
 
-  if (attempts.length < attemptsAllowed(scope)) return { allowed: true };
+  if (inclusive ? attempts.length <= allowed : attempts.length < allowed) return { allowed: true };
 
   const oldest = attempts[0]!.createdAt.getTime();
-  const retryAfterMs = Math.max(0, oldest + WINDOW_MS - Date.now());
+  const retryAfterMs = Math.max(0, oldest + windowMs - Date.now());
   return { allowed: false, retryAfterMinutes: Math.max(1, Math.ceil(retryAfterMs / 60000)) };
+}
+
+export async function checkRateLimit(scope: string, identifier: string): Promise<RateLimitResult> {
+  return verdict(await attemptKey(scope, identifier), WINDOW_MS, attemptsAllowed(scope), false);
+}
+
+/** How long a row is kept: the longest window anything here counts over. */
+const KEEP_MS = 60 * 60 * 1000;
+
+async function sweep() {
+  // Opportunistic cleanup so the table cannot grow without bound.
+  await prisma.loginAttempt
+    .deleteMany({ where: { createdAt: { lt: new Date(Date.now() - KEEP_MS) } } })
+    .catch(() => {});
 }
 
 export async function recordFailedAttempt(scope: string, identifier: string) {
   const key = await attemptKey(scope, identifier);
   await prisma.loginAttempt.create({ data: { key } });
-  // Opportunistic cleanup so the table cannot grow without bound.
-  await prisma.loginAttempt
-    .deleteMany({ where: { createdAt: { lt: new Date(Date.now() - WINDOW_MS) } } })
-    .catch(() => {});
+  await sweep();
 }
 
-export async function clearAttempts(scope: string, identifier: string) {
-  const key = await attemptKey(scope, identifier);
-  await prisma.loginAttempt.deleteMany({ where: { key } });
+/**
+ * Guesses at one account's password allowed in `ACCOUNT_WINDOW_MS`, from anywhere.
+ *
+ * The per-client key (scope + IP + identifier) stops one machine guessing, and is no
+ * obstacle at all to many: a botnet gets eight a quarter-hour per address. This one is
+ * keyed on the account alone. It is set well above anything a person mistyping reaches,
+ * because it is also the one an attacker can use to lock the real owner out for an hour.
+ */
+export const ACCOUNT_MAX_ATTEMPTS = 30;
+export const ACCOUNT_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * Scopes that guess at the same password share one account-wide count: joining with an
+ * existing account asks for its login password, so twenty-nine guesses through the
+ * login form and twenty-nine through an invitation link are fifty-eight at one secret.
+ */
+const SAME_PASSWORD_AS: Record<string, string> = { join: "login" };
+
+/** The account-wide key: the password's scope and the identifier, no IP, hashed like the other. */
+function accountKey(scope: string, identifier: string) {
+  const family = SAME_PASSWORD_AS[scope] ?? scope;
+  return createHash("sha256")
+    .update(`${family}:account:${identifier.trim().toLowerCase()}`)
+    .digest("hex");
+}
+
+export type PasswordAttempt =
+  | {
+      allowed: true;
+      /** The password was right: this client's failures are forgotten, and so is this try. */
+      accepted: () => Promise<void>;
+      /** The check never happened (the far end was down): this try does not count. */
+      release: () => Promise<void>;
+    }
+  | { allowed: false; retryAfterMinutes: number };
+
+/**
+ * One password check, counted **before** the password is looked at.
+ *
+ * Checking the count and writing a failure only once the password had proved wrong let
+ * every guess sent at the same moment read the same count and pass: twenty requests at
+ * once were twenty guesses, whatever the limit said. Here the attempt is written first and
+ * the count read after, so of any burst at most the limit's worth see themselves inside
+ * it; one refused takes its rows back out, so hammering a locked door does not keep it
+ * locked. Counted twice — per client (`attemptsAllowed(scope)` a quarter-hour) and per
+ * account from anywhere (`ACCOUNT_MAX_ATTEMPTS` an hour) — and refused if either is over.
+ * A wrong password leaves both rows standing; a right one calls `accepted`.
+ */
+export async function takePasswordAttempt(scope: string, identifier: string): Promise<PasswordAttempt> {
+  const clientKey = await attemptKey(scope, identifier);
+  const ownerKey = accountKey(scope, identifier);
+  const rows = await prisma.$transaction([
+    prisma.loginAttempt.create({ data: { key: clientKey }, select: { id: true } }),
+    prisma.loginAttempt.create({ data: { key: ownerKey }, select: { id: true } }),
+  ]);
+  const ids = rows.map((row) => row.id);
+  const forget = () => prisma.loginAttempt.deleteMany({ where: { id: { in: ids } } }).then(() => {});
+
+  const verdicts = await Promise.all([
+    verdict(clientKey, WINDOW_MS, attemptsAllowed(scope), true),
+    verdict(ownerKey, ACCOUNT_WINDOW_MS, ACCOUNT_MAX_ATTEMPTS, true),
+  ]);
+  const refused = verdicts.filter((one) => !one.allowed);
+  if (refused.length) {
+    await forget();
+    return { allowed: false, retryAfterMinutes: Math.max(...refused.map((one) => one.retryAfterMinutes)) };
+  }
+  await sweep();
+
+  return {
+    allowed: true,
+    accepted: async () => {
+      await prisma.loginAttempt.deleteMany({ where: { OR: [{ key: clientKey }, { id: { in: ids } }] } });
+    },
+    release: forget,
+  };
 }

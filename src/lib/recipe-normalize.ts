@@ -7,6 +7,7 @@ import { IngredientSchema, ingredientRules, languageRules } from "./ingredient-l
 import { PreparedStep, renderReading, stepRules } from "./cook-steps";
 import type { StoredStep } from "./cook";
 import { MAX_SERVINGS } from "./recipes";
+import { recordFailedAiCall } from "./ai-billing";
 import { overMonthlyLimit, recordAiUsage } from "./ai-usage";
 
 /**
@@ -256,6 +257,8 @@ export async function normalizeRecipe(
 
   let parsed: NormalizedRecipe | null;
   let cutShort = false;
+  const system = systemPrompt(language);
+  const content = userMessage(raw);
   try {
     const client = new Anthropic({ maxRetries: NORMALIZE_MAX_RETRIES });
     const started = performance.now();
@@ -263,9 +266,9 @@ export async function normalizeRecipe(
       {
         model: MODEL,
         max_tokens: MAX_TOKENS,
-        system: systemPrompt(language),
+        system,
         output_config: { effort: EFFORT, format: zodOutputFormat(NormalizedRecipeSchema) },
-        messages: [{ role: "user", content: userMessage(raw) }],
+        messages: [{ role: "user", content }],
       },
       { timeout: NORMALIZE_TIMEOUT_MS },
     );
@@ -293,6 +296,7 @@ export async function normalizeRecipe(
           ? "schema_rejected"
           : "unknown_error";
     logUnavailable(reason, error instanceof Error ? error.message : String(error));
+    await recordFailedAiCall(error, homeId, "recipe_import", MODEL, { system, content, maxTokens: MAX_TOKENS });
     return { ok: false, reason: "unavailable" };
   }
 

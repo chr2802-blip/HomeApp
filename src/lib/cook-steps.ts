@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
+import { recordFailedAiCall } from "./ai-billing";
 import { overMonthlyLimit, recordAiUsage } from "./ai-usage";
 import type { StoredStep } from "./cook";
 import type { HomeLanguage } from "@prisma/client";
@@ -319,6 +320,8 @@ export async function prepareCookSteps(
 
   let parsed: PreparedSteps | null;
   let cutShort = false;
+  const system = systemPrompt(language);
+  const content = userMessage(recipe);
   try {
     const client = new Anthropic({ maxRetries: PREPARE_MAX_RETRIES });
     const started = performance.now();
@@ -326,9 +329,9 @@ export async function prepareCookSteps(
       {
         model: MODEL,
         max_tokens: MAX_TOKENS,
-        system: systemPrompt(language),
+        system,
         output_config: { effort: EFFORT, format: zodOutputFormat(PreparedStepsSchema) },
-        messages: [{ role: "user", content: userMessage(recipe) }],
+        messages: [{ role: "user", content }],
       },
       { timeout: PREPARE_TIMEOUT_MS },
     );
@@ -353,6 +356,7 @@ export async function prepareCookSteps(
           ? "schema_rejected"
           : "unknown_error";
     logUnavailable(reason, error instanceof Error ? error.message : String(error));
+    await recordFailedAiCall(error, homeId, "cook_steps", MODEL, { system, content, maxTokens: MAX_TOKENS });
     return { ok: false, reason: "unavailable" };
   }
 

@@ -44,6 +44,7 @@ const NO_HOME_ID: Record<string, { refuse: true; because: string } | { refuse: f
   Home: { refuse: false },
   LoginAttempt: { refuse: false },
   CronRun: { refuse: false },
+  ServiceFailure: { refuse: false },
   SlowQuery: { refuse: false },
   PushSubscription: { refuse: false },
 };

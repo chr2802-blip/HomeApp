@@ -43,7 +43,7 @@ export const TONE_TEXT: Record<ReturnType<typeof dueTone>, string> = {
  * to a task that keeps coming back, where it means nobody has got to it yet. On a thing
  * you do once it would read as a reproach.
  */
-export function historyLine(task: TaskSummary, language: HomeLanguage) {
+function historyLine(task: TaskSummary, language: HomeLanguage) {
   const say = sayIn(language);
   const rhythm = repeatLabel(task, language);
 

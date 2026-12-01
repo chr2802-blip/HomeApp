@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { MAX_PHOTO_EDGE } from "@/lib/photo-file";
 import { readPhotoChoice, storePhoto, sweepUnclaimedPhotos } from "@/lib/photos";
@@ -203,6 +203,25 @@ describe("serving", () => {
     await signIn(member);
 
     expect((await serve(photo.id)).status).toBe(404);
+  });
+
+  it("reads no bytes of a picture the caller may not see", async () => {
+    const { member } = await createHomeWithMembers();
+    const neighbour = await createHome();
+    const photo = await createPhoto({ homeId: neighbour.id });
+    await signIn(member);
+    const read = vi.spyOn(prisma.photo, "findUnique");
+
+    try {
+      expect((await serve(photo.id)).status).toBe(404);
+      for (const [query] of read.mock.calls) {
+        expect(Object.keys(query.select ?? {})).not.toEqual(expect.arrayContaining(["bytes"]));
+        expect(Object.keys(query.select ?? {})).not.toEqual(expect.arrayContaining(["thumbBytes"]));
+      }
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it("does not find anything for an anonymous caller", async () => {

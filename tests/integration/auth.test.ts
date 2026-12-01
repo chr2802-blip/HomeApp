@@ -12,7 +12,7 @@ import {
   signIn,
 } from "../helpers/factories";
 import { captureRedirect, expectRedirect } from "../helpers/expect";
-import { attemptsAllowed } from "@/lib/rate-limit";
+import { ACCOUNT_MAX_ATTEMPTS, attemptsAllowed } from "@/lib/rate-limit";
 import { hasSessionCookie, setClientIp } from "../helpers/next-mocks";
 
 describe("login", () => {
@@ -105,24 +105,75 @@ describe("login throttling", () => {
     await expectRedirect(() => attempt(TEST_PASSWORD), "/dashboard");
   });
 
-  it("forgets earlier failures once a login succeeds", async () => {
+  it("forgets this client's earlier failures once a login succeeds", async () => {
     await createUser({ email: "cook@example.com" });
     for (let i = 0; i < 7; i++) await attempt("wrong");
-    expect(await prisma.loginAttempt.count()).toBe(7);
 
     await expectRedirect(() => attempt(TEST_PASSWORD), "/dashboard");
 
-    expect(await prisma.loginAttempt.count()).toBe(0);
+    // Eight more wrong ones are allowed again from here; the account-wide count keeps
+    // the seven, which is far below its own limit.
+    for (let i = 0; i < 8; i++) expect(await attempt("wrong")).toEqual({ error: "Wrong email or password." });
+    expect((await attempt("wrong"))?.error).toContain("Too many failed attempts");
   });
 
   it("stores no email or IP address in the attempt log", async () => {
     await createUser({ email: "cook@example.com" });
     await attempt("wrong");
 
+    // One row per client and one for the account, both hashes.
     const rows = await prisma.loginAttempt.findMany();
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.key).toMatch(/^[a-f0-9]{64}$/);
-    expect(rows[0]!.key).not.toContain("cook");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.key).toMatch(/^[a-f0-9]{64}$/);
+      expect(row.key).not.toContain("cook");
+    }
+  });
+
+  it("counts a guess before checking it, so a burst sent at once gets no more than the limit", async () => {
+    await createUser({ email: "cook@example.com" });
+
+    const results = await Promise.all(Array.from({ length: 20 }, () => attempt("wrong")));
+
+    const checked = results.filter((result) => result?.error === "Wrong email or password.");
+    expect(checked.length).toBeLessThanOrEqual(attemptsAllowed("login"));
+    expect(results.filter((result) => result?.error?.includes("Too many failed attempts")).length).toBe(
+      20 - checked.length,
+    );
+  });
+
+  it("caps guesses at one account from anywhere, not only from one client", async () => {
+    await createUser({ email: "cook@example.com" });
+    // Seven a client, from enough clients to pass the account-wide limit.
+    let guesses = 0;
+    for (let client = 0; guesses < ACCOUNT_MAX_ATTEMPTS; client++) {
+      setClientIp(`198.51.100.${client + 1}`);
+      for (let i = 0; i < 7 && guesses < ACCOUNT_MAX_ATTEMPTS; i++, guesses++) {
+        expect(await attempt("wrong")).toEqual({ error: "Wrong email or password." });
+      }
+    }
+
+    setClientIp("192.0.2.200");
+    const result = await attempt(TEST_PASSWORD);
+
+    expect(result?.error).toContain("Too many failed attempts");
+    expect(hasSessionCookie()).toBe(false);
+    // Another account is untouched by it.
+    await createUser({ email: "other@example.com" });
+    await expectRedirect(
+      () => login(undefined, formData({ email: "other@example.com", password: TEST_PASSWORD })),
+      "/dashboard",
+    );
+  });
+
+  it("does not count a refused try, so hammering a locked door keeps it no longer locked", async () => {
+    await createUser({ email: "cook@example.com" });
+    for (let i = 0; i < 8; i++) await attempt("wrong");
+    const before = await prisma.loginAttempt.count();
+
+    for (let i = 0; i < 5; i++) expect((await attempt("wrong"))?.error).toContain("Too many failed attempts");
+
+    expect(await prisma.loginAttempt.count()).toBe(before);
   });
 });
 
@@ -249,6 +300,24 @@ describe("joinWithLink", () => {
     }
     const result = await joinWithLink(undefined, newcomer(token, { password: TEST_PASSWORD }));
 
+    expect(result?.error).toMatch(/Too many failed attempts/);
+  });
+
+  it("counts guesses through a link against the account's login password too", async () => {
+    await createUser({ email: "newcomer@example.com" });
+    const { token } = await openLink();
+    let guesses = 0;
+    for (let client = 0; guesses < ACCOUNT_MAX_ATTEMPTS; client++) {
+      setClientIp(`198.51.100.${client + 1}`);
+      for (let i = 0; i < 7 && guesses < ACCOUNT_MAX_ATTEMPTS; i++, guesses++) {
+        await (client % 2
+          ? joinWithLink(undefined, newcomer(token, { password: `wrong-${guesses}-password` }))
+          : login(undefined, formData({ email: "newcomer@example.com", password: "wrong" })));
+      }
+    }
+
+    setClientIp("192.0.2.201");
+    const result = await login(undefined, formData({ email: "newcomer@example.com", password: TEST_PASSWORD }));
     expect(result?.error).toMatch(/Too many failed attempts/);
   });
 

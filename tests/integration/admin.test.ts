@@ -591,6 +591,19 @@ describe("updateOwnProfile", () => {
     expect(await verifyPassword(TEST_PASSWORD, after.passwordHash)).toBe(true);
   });
 
+  it("counts each guess before checking it, so guesses sent at once get no more than the allowance", async () => {
+    const { member } = await createHomeWithMembers();
+    await signIn(member);
+    const guess = (currentPassword: string) =>
+      updateOwnProfile(undefined, formData({ name: member.name, password: "a-brand-new-password", currentPassword }));
+
+    await Promise.all(Array.from({ length: 16 }, (_, i) => guess(`wrong-${i}`)));
+
+    // However the burst interleaved, at most the allowance was checked, so the rows left
+    // (one per client, one per account, for each guess checked) are at most twice that.
+    expect(await prisma.loginAttempt.count()).toBeLessThanOrEqual(2 * attemptsAllowed("password"));
+  });
+
   it("does not ask for the current password when no new one is being set", async () => {
     const { member } = await createHomeWithMembers();
     await signIn(member);

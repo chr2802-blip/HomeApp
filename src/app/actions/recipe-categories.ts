@@ -75,10 +75,9 @@ export async function createRecipeCategory(
   if (!form.ok) return fail(form.error);
 
   try {
-    // Written through plain prisma with the home spelled out, as createList and
-    // createRecipe do: homeDb stamps the home on a create, but its types still ask for
-    // the column, and an explicit id beside an explicit check reads plainly.
-    await prisma.recipeCategory.create({
+    // homeDb stamps the home on a create, but its types still ask for the column, so it
+    // is spelled out as well.
+    await homeDb(user.homeId).recipeCategory.create({
       data: {
         homeId: user.homeId,
         name: form.fields.name,
@@ -107,7 +106,7 @@ export async function renameRecipeCategory(
   if (!form.ok) return fail(form.error);
 
   try {
-    await prisma.recipeCategory.update({
+    await homeDb(category.homeId).recipeCategory.update({
       where: { id: category.id },
       data: { name: form.fields.name, excludeFromSuggestion: form.fields.excludeFromSuggestion },
     });
@@ -137,7 +136,7 @@ export async function deleteRecipeCategory(formData: FormData) {
   const inUse = await prisma.recipeCategoryLink.count({ where: { categoryId: category.id } });
   if (inUse > 0) return;
 
-  await prisma.recipeCategory.delete({ where: { id: category.id } });
+  await homeDb(category.homeId).recipeCategory.delete({ where: { id: category.id } });
   revalidatePath("/settings", "layout");
   revalidatePath("/recipes");
 }

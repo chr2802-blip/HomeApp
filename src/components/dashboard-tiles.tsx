@@ -439,7 +439,7 @@ function EmptyTile({ say, onOpen }: { say: Say; onOpen: () => void }) {
 }
 
 /** What a choice is called, for the chooser and `/profile`. */
-export function choiceName(choice: TileChoice, lists: readonly TileList[], say: Say): { glyph: string; name: string } {
+function choiceName(choice: TileChoice, lists: readonly TileList[], say: Say): { glyph: string; name: string } {
   const listId = tileListId(choice);
   if (listId) {
     const list = lists.find((l) => l.id === listId);

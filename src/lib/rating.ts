@@ -36,3 +36,4 @@ export function formatAverage(average: number, language: HomeLanguage): string {
   const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
   return language === "DA" ? text.replace(".", ",") : text;
 }
+

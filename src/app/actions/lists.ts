@@ -69,12 +69,14 @@ function listChanged(list: ChangedList) {
   announceListsChanged(list.homeId, [list.id]);
 }
 
+// eslint-disable-next-line no-restricted-syntax -- found by id across every home the caller belongs to (not only the one on screen); homeScoped then asserts access
 const listInScope = homeScoped("List", (id) => prisma.list.findUnique({ where: { id } }));
 /**
  * The recipe an ingredient run is copying from, checked the same way a list is. Both
  * ids arrive from the same press, so both are checked against the caller's homes: a
  * recipe from one household must not be able to write into another's shopping.
  */
+// eslint-disable-next-line no-restricted-syntax -- found by id across every home the caller belongs to (not only the one on screen); homeScoped then asserts access
 const recipeInScope = homeScoped("Recipe", (id) => prisma.recipe.findUnique({ where: { id } }));
 
 /** An absent amount means one, which is what a list that ignores them always sends. */
@@ -124,7 +126,7 @@ export async function createList(_prev: ActionResult, formData: FormData): Promi
   const photo = await readPhotoChoice(formData, user.homeId, user.homeLanguage);
   if (!photo.ok) return fail(photo.error);
 
-  const list = await prisma.list.create({
+  const list = await homeDb(user.homeId).list.create({
     data: {
       title: form.fields.title,
       trackAmounts: form.fields.trackAmounts,
@@ -162,7 +164,7 @@ export async function duplicateList(_prev: ActionResult, formData: FormData): Pr
   );
   if (!form.ok) return fail(form.error);
 
-  const original = await prisma.list.findUniqueOrThrow({
+  const original = await homeDb(source.homeId).list.findUniqueOrThrow({
     where: { id: source.id },
     include: {
       categories: { orderBy: { position: "asc" } },
@@ -208,7 +210,7 @@ export async function duplicateList(_prev: ActionResult, formData: FormData): Pr
 
 export async function deleteList(formData: FormData) {
   const list = await listInScope(String(formData.get("listId")));
-  await prisma.list.delete({ where: { id: list.id } });
+  await homeDb(list.homeId).list.delete({ where: { id: list.id } });
   // Nothing else can be pointing at it: a picture belongs to the one thing it was
   // added to.
   await discardPhoto(list.homeId, list.photoId);
@@ -225,7 +227,7 @@ export async function updateList(_prev: ActionResult, formData: FormData): Promi
   const photo = await readPhotoChoice(formData, list.homeId, user.homeLanguage);
   if (!photo.ok) return fail(photo.error);
 
-  await prisma.list.update({
+  await homeDb(list.homeId).list.update({
     where: { id: list.id },
     data: {
       title: form.fields.title,
@@ -561,7 +563,11 @@ async function writeRecipesToList(
   if (added === 0) {
     if (usedUp.length > 0) {
       await prisma.$transaction(
-        usedUp.map(({ id, quantity }) => prisma.pantryItem.update({ where: { id }, data: { quantity } })),
+        usedUp.map(({ id, quantity }) =>
+          // A batch transaction takes only the base client's queries, so the home is spelled out.
+          // eslint-disable-next-line no-restricted-syntax -- batch transaction; home spelled out in the where
+          prisma.pantryItem.update({ where: { id, homeId: list.homeId }, data: { quantity } }),
+        ),
       );
     }
     return { covered, added };

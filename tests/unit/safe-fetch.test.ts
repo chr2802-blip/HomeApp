@@ -33,12 +33,29 @@ describe("isBlockedAddress", () => {
     "[::ffff:7f00:1]",
     "::ffff:a9fe:a9fe",
     "64:ff9b::a9fe:a9fe",
+    // The documentation ranges, which are nobody's public address.
+    "198.51.100.7",
+    "203.0.113.200",
+    // 6to4: the IPv4 address in the second and third groups.
+    "2002:7f00:1::",
+    "2002:a9fe:a9fe::1",
+    "2002:c0a8:101::",
+    "2002:c633:6407::",
     "not an address",
   ])("refuses %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);
   });
 
-  it.each(["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700::6810:84e5", "::ffff:93.184.216.34"])(
+  it.each([
+    "93.184.216.34",
+    "8.8.8.8",
+    "172.32.0.1",
+    "198.51.101.1",
+    "203.0.114.1",
+    "2606:4700::6810:84e5",
+    "::ffff:93.184.216.34",
+    "2002:5db8:d822::1",
+  ])(
     "lets %s through",
     (address) => {
       expect(isBlockedAddress(address)).toBe(false);

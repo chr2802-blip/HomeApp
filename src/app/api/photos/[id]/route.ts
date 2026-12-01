@@ -53,21 +53,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const thumb = new URL(request.url).searchParams.get("size") === "thumb";
 
+  /*
+   * Who may see it is asked of the row's home alone, before a byte is read: reading the
+   * picture first spent a megabyte of the database's bandwidth on every id anybody
+   * guessed, only to answer "not found" after it.
+   */
+  const found = await prisma.photo.findUnique({ where: { id }, select: { homeId: true } });
+  if (!found) return new Response("Not found", { status: 404 });
+  if (!reachable(found.homeId) && !(await isHousematesOwnPicture(id))) {
+    return new Response("Not found", { status: 404 });
+  }
+
   // Only the copy being served is selected: the other one is the same picture again,
   // and pulling both into the server's memory to return one would double every read.
   const photo = thumb
-    ? await prisma.photo.findUnique({
-        where: { id },
-        select: { homeId: true, contentType: true, thumbBytes: true },
-      })
-    : await prisma.photo.findUnique({
-        where: { id },
-        select: { homeId: true, contentType: true, bytes: true },
-      });
+    ? await prisma.photo.findUnique({ where: { id }, select: { contentType: true, thumbBytes: true } })
+    : await prisma.photo.findUnique({ where: { id }, select: { contentType: true, bytes: true } });
+  // Deleted between the two reads.
   if (!photo) return new Response("Not found", { status: 404 });
-  if (!reachable(photo.homeId) && !(await isHousematesOwnPicture(id))) {
-    return new Response("Not found", { status: 404 });
-  }
 
   const bytes = "thumbBytes" in photo ? photo.thumbBytes : photo.bytes;
 

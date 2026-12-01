@@ -5,7 +5,12 @@ import { UNFINISHED } from "./tasks";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Everything the system page shows, gathered in as few round trips as possible. */
+/**
+ * Everything the system page shows, gathered in as few round trips as possible.
+ *
+ * Plain `prisma` throughout, never `homeDb`: these are the installation's totals on the
+ * super admin's System page, and crossing homes is the point.
+ */
 export async function getSystemStats(now: Date = new Date()) {
   const since = new Date(now.getTime() - DAY_MS);
 

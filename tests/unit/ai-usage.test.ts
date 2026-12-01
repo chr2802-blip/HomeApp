@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { MONTHLY_LIMIT_DKK, costMicros, formatDkk } from "@/lib/ai-usage";
+import { describe, expect, it, vi } from "vitest";
+import { MONTHLY_LIMIT_DKK, costMicros, formatDkk, isPricedModel } from "@/lib/ai-usage";
 
 describe("costMicros", () => {
   it("prices a call at Sonnet 5's own rate, input and output apart", () => {
@@ -18,10 +18,26 @@ describe("costMicros", () => {
     expect(costMicros("claude-sonnet-5", 3000, 1500)).toBe(21_000);
   });
 
-  it("charges nothing for a model this app has never priced", () => {
-    // Silence rather than a guess: a typo in a model name should not bill it at the
-    // cost of whichever model happens to sort first.
-    expect(costMicros("some-future-model", 10_000, 10_000)).toBe(0);
+  it("charges a model it has never priced at the dearest known rate, and logs it", () => {
+    // Charging nothing switched the monthly limit off for any model missing from the
+    // table; the dearest rate is Sonnet's $2 in and $10 out.
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(costMicros("some-future-model", 1_000_000, 1_000_000)).toBe(12_000_000);
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(log.mock.calls[0]![0]))).toMatchObject({
+        event: "ai_unpriced_model",
+        model: "some-future-model",
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("knows which models it has priced", () => {
+    expect(isPricedModel("claude-sonnet-5-5")).toBe(true);
+    expect(isPricedModel("some-future-model")).toBe(false);
+    expect(isPricedModel("toString")).toBe(false);
   });
 });
 

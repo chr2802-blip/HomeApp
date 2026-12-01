@@ -42,7 +42,12 @@ should say so. A session on the "Default" environment still starts cold — pick
 when starting one. The script is the one line `if [ -d HomeApp ]; then (cd HomeApp && npm
 run setup); fi`, so what setup does is still decided here, in the repo.
 
-Integration and browser tests need the local Postgres: `docker start homehub-pg`.
+Integration and browser tests need the local Postgres: `npm run setup` starts a cluster it
+finds stopped (or `docker start homehub-pg` where that container is how it was set up).
+**On a machine whose cluster another project already uses**, setup would reset the
+`postgres` password it does not own: give this repo a role of its own instead (`CREATE
+ROLE homehub LOGIN SUPERUSER PASSWORD '…'`, `CREATE DATABASE homehub OWNER homehub`, as
+the `postgres` system user) and write `.env` by hand; setup leaves an existing `.env` alone.
 
 **Stopping a server from the Bash tool: `pkill -f "[n]ext dev"`, never `pkill -f "next dev"`.**
 The pattern appears in the tool's own command line, so the unbracketed form kills the shell
@@ -66,7 +71,7 @@ Alex (admin) and Sam (member) in all three, password `demo-password`. It deletes
 remakes only its own homes and people, and refuses a database not on this machine.
 `screenshot` (`scripts/screenshot.ts`) needs `npm run dev` already running: it signs a
 session with `.env`'s `AUTH_SECRET` (no login form), switches to `--home flat|da|empty`,
-shoots each path at 390×844 into `screenshots/` (git-ignored), and prints the files (the first shot of a page a fresh dev server has not compiled yet can time out on `networkidle`; run it again). **`--out` names a directory, not a file** — `--out x.png` makes a folder
+shoots each path at 390×844 into `screenshots/` (git-ignored), and prints the files (a page a fresh dev server has not compiled yet is given 30s and, if `networkidle` still times out, one more try). `--clip "<selector>"` shoots only the first element matching a CSS selector — one card rather than the page. **`--out` names a directory, not a file** — `--out x.png` makes a folder
 called `x.png` in the checkout; leave it off, or point it inside `screenshots/`.
 `--as sam`, `--full`, `--width`/`--height`, `--wait <ms>` and `--slow 0.1` (every animation
 at a tenth of its speed, through CDP) cover the page; what a thumb does before the shot is
@@ -269,7 +274,11 @@ same flow as the Swingkings app's, ported rather than shared.
   there is no session to ask. Signed in, it is one press (`joinWithLinkAsMe`); signed out
   it is name, email, password (`joinWithLink`) — an email with an account must give that
   account's password. Accounts made are counted under `signup` (per address) and
-  `join-link` (per link), wrong passwords under `join`.
+  `join-link` (per link), wrong passwords under `join`. **Every password check goes
+  through `takePasswordAttempt`** (`src/lib/rate-limit.ts`): the try is written *before*
+  the password is looked at, so a burst sent at once cannot all read the same count, and
+  it is counted per client and per account from anywhere (`ACCOUNT_MAX_ATTEMPTS` an hour,
+  `join` sharing `login`'s). A right password calls `accepted()`.
 - The demo household keeps one open link per home: `/join/demo-flat`, `/join/demo-da`,
   `/join/demo-empty` (`demoJoinToken`).
 
@@ -463,13 +472,16 @@ where there is no household to ask.
 const lists = await homeDb(user.homeId).list.findMany({ orderBy: { createdAt: "desc" } });
 ```
 
-`src/lib/home-db.ts` carries the home into every query against a home-scoped model
-(List, Task, Recipe, RecipeCategory, InviteLink, HomeMember, Photo) and stamps it onto
-anything created. A query that forgets the home returns nothing rather than another
+`src/lib/home-db.ts` carries the home into every query against a home-scoped model —
+e.g. List, Task, Recipe, PantryItem, MealPlan, HomeMember, Photo; the rest are read from
+the schema, every model with a `homeId` column — and stamps it onto anything created. A query that forgets the home returns nothing rather than another
 household's rows.
 
 **Never hand-write `where: { homeId }` in a page or component.** A lint rule rejects
-`prisma.list` and friends there. Use `prisma` directly only where crossing homes is the
+`prisma.list` and friends there, and the home-scoped models in `src/app/actions` too —
+where a finder looks a record up across all the caller's homes (`homeScoped`) or a batch
+transaction needs the base client, the line carries an `eslint-disable-next-line` saying
+why. Use `prisma` directly only where crossing homes is the
 point — the reminder job, the super admin's system view — and say so in a comment.
 
 **User is not home-scoped, and `homeDb` refuses it** along with `ListItem`,
@@ -896,7 +908,12 @@ HTTP request, and a phone that hears it asks the same question the poll always a
   `tests/unit/realtime.test.ts` holds the topic's prefix and the policy together.
 - **All four `SUPABASE_*` settings or none.** Without them nothing is announced, the
   token route answers `{ enabled: false }`, the socket library is never loaded, and a list
-  polls every 3s — which is what the test suites and a laptop run. **No suite talks to a
+  polls every 3s — which is what the test suites and a laptop run. **Some of them, or a
+  `SUPABASE_URL` that `new URL()` will not parse, is off too but not silent**
+  (`realtimeSetup`): production ran six weeks on `SUPABASE_URL=https://…` (the name pasted
+  into the value) with every broadcast failing in the log alone. A broken setup makes
+  `/api/health` degraded, and it and the latest failed broadcast (`ServiceFailure`,
+  `src/lib/service-failures.ts`) are on Admin → System and in the health detail. **No suite talks to a
   real Realtime**, so a change to the request's shape, the token's claims or the policy is
   confirmed only on two phones against production.
 - Nothing is asked of a hidden tab or an offline browser — the queue owns that stretch.
@@ -1632,7 +1649,9 @@ in by. Both were pattern-matchers being asked a question patterns cannot answer.
   through `safeFetch` (`src/lib/safe-fetch.ts`), which follows redirects itself and checks
   every hop — and every address its name resolves to — before requesting it. A URL anybody
   else chose and the server will request (a push endpoint too) goes through it or
-  `assertPublicUrl`, never a bare `fetch`. Size and time are both bounded. The picture is resolved against the address
+  `assertPublicUrl`, never a bare `fetch`. A push endpoint is
+  held tighter still, to the browsers' own push services (`isKnownPushService`,
+  `src/lib/push-endpoint.ts`), when saved and again when sent to. Size and time are both bounded. The picture is resolved against the address
   actually landed on, checked the same way, downscaled server-side and stored through
   `storePhoto` — **only once the reading came back good**, and one that cannot be fetched is
   left out quietly.
@@ -1643,7 +1662,10 @@ in by. Both were pattern-matchers being asked a question patterns cannot answer.
   an import, and `"prepare"` for a save that re-reads the steps or the prepare button — a
   save over it still saves, and clears `cookSteps` as a reader that is down would. Per
   home: `overMonthlyLimit` is asked **inside** both readers rather than at each action, so
-  no way into the model can forget it; past it, an import says so plainly. `"prepare"` allows 30 a quarter-hour rather
+  no way into the model can forget it; past it, an import says so plainly. A call that
+  throws after it was sent (the schema refusing the answer, a timeout) has no `usage` to
+  read, so `recordFailedAiCall` (`src/lib/ai-billing.ts`) charges a high estimate instead —
+  every reader's `catch` calls it. `"prepare"` allows 30 a quarter-hour rather
   than the password-guesser's eight (`attemptsAllowed`), because going over it is silent.
 - **A stuck call must fail inside the route's `maxDuration` (60s)**, or the platform cuts
   the request off and the honest refusal never arrives — for a save, an error screen and a
@@ -1978,8 +2000,9 @@ out never get a row, so the slowest real wait can be longer than shown. Home adm
 whether reminders are reaching their own household, and what their own home is storing.
 
 **A model change is a price change too.** `PRICE_PER_MTOK_USD` in `src/lib/ai-usage.ts`
-prices a model it has never heard of at **zero**, which quietly switches off the monthly
-limit. `tests/unit/ai-readers.test.ts` fails if any reader sends an unpriced model, sends
+charges a model it has never heard of at the **dearest rate it knows** and logs
+`ai_unpriced_model` (it used to charge zero, which quietly switched off the monthly
+limit), so a new model wants its own row. `tests/unit/ai-readers.test.ts` fails if any reader sends an unpriced model, sends
 `thinking` at all (Sonnet 5.5 answers `disabled` with a 400), or sends `effort` to Haiku 4.5
 (a 400 there) — the recipe readers send `low`, the pantry and aisle sorters none.
 

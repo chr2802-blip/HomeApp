@@ -14,6 +14,7 @@ const {
   pruneMetrics,
 } = await import("@/lib/observability");
 const { getHomeReminderStatus, getSystemStats } = await import("@/lib/system-stats");
+const { recordServiceFailure, REALTIME_SERVICE } = await import("@/lib/service-failures");
 const { createHomeWithMembers, createTask } = await import("../helpers/factories");
 
 const CRON_SECRET = process.env.CRON_SECRET!;
@@ -88,6 +89,42 @@ describe("the health endpoint", () => {
     expect(response.status).toBe(200);
     expect(body.status).toBe("degraded");
     expect(body.reminders.stale).toBe(true);
+  });
+
+  it("reports a malformed Realtime setting as degraded, naming the setting and not its value", async () => {
+    vi.stubEnv("SUPABASE_URL", "SUPABASE_URL=https://ref.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_x");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "sb_secret_x");
+    vi.stubEnv("SUPABASE_JWT_SECRET", "a-jwt-secret");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const anonymous = await (await healthRoute(request("/api/health"))).json();
+      expect(Object.keys(anonymous).sort()).toEqual(["at", "status"]);
+      expect(anonymous.status).toBe("degraded");
+
+      const body = await (await healthRoute(request("/api/health", CRON_SECRET))).json();
+      expect(body.realtime).toMatchObject({ state: "broken", problem: "SUPABASE_URL is not a URL" });
+      expect(JSON.stringify(body)).not.toContain("ref.supabase.co");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("is plainly off, and healthy, with no Realtime settings at all", async () => {
+    const body = await (await healthRoute(request("/api/health", CRON_SECRET))).json();
+    expect(body.status).toBe("ok");
+    expect(body.realtime).toEqual({ state: "off", problem: null, lastFailure: null });
+  });
+
+  it("carries the latest failed broadcast in the detail", async () => {
+    await recordServiceFailure(REALTIME_SERVICE, "first");
+    await recordServiceFailure(REALTIME_SERVICE, "Failed to parse URL from https://x");
+
+    const body = await (await healthRoute(request("/api/health", CRON_SECRET))).json();
+
+    expect(body.realtime.lastFailure).toMatchObject({ detail: "Failed to parse URL from https://x" });
+    expect(await prisma.serviceFailure.count()).toBe(1);
   });
 
   it("reports degraded when the last run failed", async () => {

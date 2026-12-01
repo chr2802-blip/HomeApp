@@ -199,7 +199,7 @@ function microdataInstructions($: cheerio.CheerioAPI, root: MicrodataRoot) {
  * a recipe site's template obliges. Only the units a recipe could plausibly use are read; a
  * duration naming years or months is not a cooking time this app is prepared to believe.
  */
-export function isoDurationMinutes(value: unknown): number | null {
+function isoDurationMinutes(value: unknown): number | null {
   if (typeof value !== "string") return null;
   const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value.trim());
   if (!match) return null;

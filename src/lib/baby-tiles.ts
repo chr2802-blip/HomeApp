@@ -15,7 +15,7 @@ export type BabyTile = (typeof BABY_TILES)[number];
 /** The form field the order arrives in, once per tile, first first. */
 export const BABY_TILE_FIELD = "tile";
 
-export function isBabyTile(value: unknown): value is BabyTile {
+function isBabyTile(value: unknown): value is BabyTile {
   return typeof value === "string" && (BABY_TILES as readonly string[]).includes(value);
 }
 

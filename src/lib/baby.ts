@@ -237,12 +237,12 @@ export function resumableSleep(entries: readonly BabyEntry[], now: Date): BabyEn
 }
 
 /** Seconds a sleep was awake inside itself; zero for anything else. */
-export function awakeSeconds(entry: BabyEntry): number {
+function awakeSeconds(entry: BabyEntry): number {
   return entry.kind === "SLEEP" ? readBabyDetails("SLEEP", entry.details).details.awake : 0;
 }
 
 /** When a running sleep was paused, or null where it is not. */
-export function sleepPausedAt(entry: BabyEntry): Date | null {
+function sleepPausedAt(entry: BabyEntry): Date | null {
   if (entry.kind !== "SLEEP" || entry.endedAt) return null;
   const at = readBabyDetails("SLEEP", entry.details).details.pausedAt;
   return at ? new Date(at) : null;

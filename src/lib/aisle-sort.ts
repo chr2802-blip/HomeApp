@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { ShopAisle } from "@prisma/client";
+import { recordFailedAiCall } from "./ai-billing";
 import { overMonthlyLimit, recordAiUsage } from "./ai-usage";
 import { isShopAisle, SHOP_AISLES } from "./shop-goods";
 
@@ -125,6 +126,8 @@ export async function sortShopAisles(names: string[], homeId: string): Promise<A
   }
   if (await overMonthlyLimit(homeId)) return { ok: false, reason: "over-limit" };
 
+  const system = systemPrompt();
+  const content = userMessage(sent);
   try {
     const client = new Anthropic({ maxRetries: SORT_MAX_RETRIES });
     const started = performance.now();
@@ -132,9 +135,9 @@ export async function sortShopAisles(names: string[], homeId: string): Promise<A
       {
         model: MODEL,
         max_tokens: MAX_TOKENS,
-        system: systemPrompt(),
+        system,
         output_config: { format: zodOutputFormat(SortedAislesSchema) },
-        messages: [{ role: "user", content: userMessage(sent) }],
+        messages: [{ role: "user", content }],
       },
       { timeout: SORT_TIMEOUT_MS },
     );
@@ -159,6 +162,7 @@ export async function sortShopAisles(names: string[], homeId: string): Promise<A
           ? "schema_rejected"
           : "unknown_error";
     logUnavailable(reason, error instanceof Error ? error.message : String(error));
+    await recordFailedAiCall(error, homeId, "aisle_sort", MODEL, { system, content, maxTokens: MAX_TOKENS });
     return { ok: false, reason: "unavailable" };
   }
 }

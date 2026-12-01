@@ -1016,6 +1016,15 @@ model LoginAttempt {
  * One row per reminder run. Without this a cron that silently stops running looks
  * exactly like a week with nothing due, and nobody finds out.
  */
+/// The latest failure of one outside service the app talks to on its own (Realtime's
+/// broadcast), one row per service, overwritten each time. Shown on Admin → System and in
+/// /api/health's detail, because a failure that is only a log line went unseen for weeks.
+model ServiceFailure {
+  service String   @id
+  at      DateTime @default(now())
+  detail  String
+}
+
 model CronRun {
   id                String    @id @default(cuid())
   job               String

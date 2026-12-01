@@ -191,6 +191,9 @@ export async function isSignedByQstash(signature: string | null, body: string): 
 export async function ringTimer(timer: TimerPush, now: number): Promise<number> {
   if (now - timer.endsAt > STALE_AFTER_MS) return 0;
 
+  // Plain prisma on purpose: QStash calls this with no session, so there is no home to
+  // scope by until the recipe names one; whether the person still belongs to it is
+  // asked of that home below.
   const recipe = await prisma.recipe.findUnique({
     where: { id: timer.recipeId },
     select: {

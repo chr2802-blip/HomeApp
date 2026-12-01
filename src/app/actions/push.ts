@@ -4,6 +4,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assertPublicUrl } from "@/lib/safe-fetch";
+import { isKnownPushService } from "@/lib/push-endpoint";
+import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
 import { sendPushToUsers } from "@/lib/push";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
@@ -19,8 +21,9 @@ import { APP } from "@/lib/copy/app";
  *
  * **The endpoint is a URL this server will POST to**, every morning and at the end of
  * every cook-mode timer, and it arrives as an argument anybody signed in can send. So it
- * is held to what a push service's address is — https, on the public internet, by name
- * and by every address the name resolves to (`assertPublicUrl`) — and the keys to what a
+ * is held to what a push service's address is — https, on one of the browsers' own push
+ * services (`isKnownPushService`), on the public internet by every address the name
+ * resolves to (`assertPublicUrl`) — and the keys to what a
  * browser hands out. Anything else is not saved: a URL pointing back into the server's
  * own network would otherwise have the reminder job knocking on it daily.
  */
@@ -33,11 +36,14 @@ const subscriptionSchema = z.object({
   }),
 });
 
-/** Whether a push endpoint is one this server may send to. */
+/**
+ * Whether a push endpoint is one this server may send to: one of the browsers' own push
+ * services (`isKnownPushService`), and resolving to the public internet.
+ */
 async function publicEndpoint(endpoint: string): Promise<boolean> {
+  if (!isKnownPushService(endpoint)) return false;
   try {
     const url = new URL(endpoint);
-    if (url.protocol !== "https:") return false;
     await assertPublicUrl(url);
     return true;
   } catch {
@@ -81,8 +87,17 @@ export async function removeSubscription(endpoint: string) {
   await prisma.pushSubscription.deleteMany({ where: { endpoint, userId: user.id } });
 }
 
+/**
+ * Sends the caller one notification, on a press. Limited like the other buttons that
+ * cost something on somebody else's service (`test-push` in `rate-limit.ts`): a loop
+ * pressing it would otherwise be a stream of pushes from this server. Over the limit
+ * it answers -1 and sends nothing.
+ */
 export async function sendTestPush() {
   const user = await requireUser();
+  const limit = await checkRateLimit("test-push", user.id);
+  if (!limit.allowed) return -1;
+  await recordFailedAttempt("test-push", user.id);
   const delivered = await sendPushToUsers([user.id], {
     title: "HomeHub",
     body: sayIn(user.homeLanguage)(APP.push.testBody),

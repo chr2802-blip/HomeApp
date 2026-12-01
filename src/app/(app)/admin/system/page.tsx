@@ -13,6 +13,7 @@ import { SETTINGS } from "@/lib/copy/settings";
 export const dynamic = "force-dynamic";
 
 const TONE = { ok: "green", degraded: "amber", down: "red" } as const;
+const REALTIME_TONE = { on: "green", off: "neutral", broken: "red" } as const;
 
 function verdictFor(say: Say) {
   return {
@@ -69,6 +70,43 @@ export default async function SystemPage() {
           </p>
         </div>
       </Card>
+
+      {/* Realtime fails quietly by design — the lists fall back to polling — which is how a
+          malformed SUPABASE_URL went unseen for six weeks. So its settings and its latest
+          failed broadcast are said here. */}
+      <section className="mb-8">
+        <h2 className="mb-3 text-sm font-semibold text-slate-500 uppercase">{say(SYSTEM.realtimeHeading)}</h2>
+        <Card>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={REALTIME_TONE[health.realtime.state]}>
+              {say(
+                health.realtime.state === "on"
+                  ? SYSTEM.realtimeOn
+                  : health.realtime.state === "broken"
+                    ? SYSTEM.realtimeBroken
+                    : SYSTEM.realtimeOff,
+              )}
+            </Badge>
+          </div>
+          <p className="mt-2 text-sm text-slate-600">
+            {health.realtime.state === "broken"
+              ? say(SYSTEM.realtimeBrokenHint, { problem: health.realtime.problem ?? "" })
+              : say(health.realtime.state === "on" ? SYSTEM.realtimeOnHint : SYSTEM.realtimeOffHint)}
+          </p>
+          {health.realtime.lastFailure ? (
+            <p className="mt-2 text-sm break-words text-red-600">
+              {say(SYSTEM.realtimeLastFailure, {
+                when: readInZone(health.realtime.lastFailure.at, DATE.dayAndTime, user.homeLanguage),
+                detail: health.realtime.lastFailure.detail,
+              })}
+            </p>
+          ) : (
+            health.realtime.state !== "off" && (
+              <p className="mt-2 text-xs text-slate-500">{say(SYSTEM.realtimeNoFailure)}</p>
+            )
+          )}
+        </Card>
+      </section>
 
       {/* What is actually live. Drawn only where there is a commit to name: on a laptop
           there is no deployment, and an empty card saying so would be furniture. */}

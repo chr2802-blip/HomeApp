@@ -17,7 +17,7 @@ export const TIME_ZONE = "Europe/Copenhagen";
 export const DUE_HOUR = 9;
 
 /** The same instant, read through the home's clock. */
-export function inZone(date: Date) {
+function inZone(date: Date) {
   return new TZDate(date, TIME_ZONE);
 }
 

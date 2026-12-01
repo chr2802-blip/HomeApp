@@ -106,12 +106,27 @@ const eslintConfig = [
      * `where: { homeId }` would quietly show one household another's data. They read
      * home-scoped models through `homeDb`, which carries the home for them.
      *
-     * Deliberately narrow: actions and lib code is written by someone already thinking
-     * about scoping, and the reminder job has to read across homes on purpose.
+     * Lib code is left out: it is written by someone already thinking about scoping, and
+     * the reminder job has to read across homes on purpose. Actions have a block of their
+     * own below.
      */
     files: ["src/app/**/page.tsx", "src/app/**/layout.tsx", "src/components/**/*.tsx"],
     rules: {
       "no-restricted-syntax": ["error", ...TENANCY],
+    },
+  },
+  {
+    /*
+     * Actions too, but only the home-scoped models: an action reaches a list's items, a
+     * recipe's ratings or a user through rows it has already checked, which the rest of
+     * TENANCY would refuse. Where crossing homes is the point — the `…InScope` finders,
+     * which look a record up across every home the caller belongs to before asserting
+     * access, and batch transactions, which take only the base client's queries — the
+     * line carries an `eslint-disable-next-line` saying so.
+     */
+    files: ["src/app/actions/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", TENANCY[0]],
     },
   },
   {
