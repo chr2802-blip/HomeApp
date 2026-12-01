@@ -4,7 +4,15 @@ import { BABY } from "@/lib/copy/baby";
 import { babyColor } from "@/lib/baby-colors";
 import { readDayInZone } from "@/lib/time";
 import { durationWords } from "@/lib/baby-words";
-import { clockOf, TREND_NIGHTS, type DayChart, type PeriodSummary, type SleepTimesPoint } from "@/lib/baby-charts";
+import {
+  clockOf,
+  TREND_NIGHTS,
+  type DayChart,
+  type DayTrendPoint,
+  type DayTrendValues,
+  type PeriodSummary,
+  type SleepTimesPoint,
+} from "@/lib/baby-charts";
 
 /**
  * The baby log's charts, drawn as plain positioned blocks rather than with a chart
@@ -302,78 +310,133 @@ const TREND_W = 300;
 const TREND_H = 96;
 const TREND_PAD = { left: 34, right: 6, top: 6, bottom: 6 };
 
+type TrendSeries = { color: string; values: (number | null)[]; medians: (number | null)[] };
+
 /**
- * One series of the bedtime-and-waking trend: each night as a faint dot, the running
- * median as a line through them. The vertical scale is the series' own, from the hour
- * before its earliest point to the hour after its latest — bedtimes and wakings sit
- * half a day apart, and one scale for both would leave each a sliver. Later is lower,
- * the way a day reads down the page.
+ * A trend over the period: each day as a faint dot, the running median as a line through
+ * them, several series on one scale. The scale runs from the step below the lowest point to
+ * the step above the highest (or from zero, where `fromZero`), and **more is higher** — a
+ * later bedtime, a longer nap, another feed all go up the chart.
  */
 function TrendPanel({
   title,
-  color,
-  values,
-  medians,
+  latest,
+  latestColor,
+  series,
+  tick,
+  step = 1,
+  fromZero = false,
 }: {
-  title: string;
-  color: string;
-  values: (number | null)[];
-  medians: (number | null)[];
+  title?: string;
+  latest?: string | null;
+  latestColor?: string;
+  series: TrendSeries[];
+  tick: (value: number) => string;
+  step?: number;
+  fromZero?: boolean;
 }) {
-  const all = [...values, ...medians].filter((value): value is number => value !== null);
-  const latest = medians.findLast((value) => value !== null) ?? null;
+  const all = series.flatMap((one) => [...one.values, ...one.medians]).filter((value): value is number => value !== null);
   if (all.length === 0) return null;
-  let low = Math.floor(Math.min(...all));
-  let high = Math.ceil(Math.max(...all));
-  if (high - low < 2) {
-    low -= 1;
-    high = low + 3;
+  let low = fromZero ? 0 : Math.floor(Math.min(...all) / step) * step;
+  let high = Math.ceil(Math.max(...all) / step) * step;
+  if (high - low < 2 * step) {
+    if (!fromZero) low -= step;
+    high = low + 3 * step;
   }
-  const count = values.length;
+  const count = series[0]!.values.length;
   const innerW = TREND_W - TREND_PAD.left - TREND_PAD.right;
   const innerH = TREND_H - TREND_PAD.top - TREND_PAD.bottom;
   const x = (index: number) => TREND_PAD.left + (count === 1 ? innerW / 2 : (index / (count - 1)) * innerW);
-  const y = (hours: number) => TREND_PAD.top + ((hours - low) / (high - low)) * innerH;
-  const ticks = Array.from({ length: high - low + 1 }, (_, index) => low + index).filter(
-    (_, index, list) => list.length <= 5 || index % 2 === 0 || index === list.length - 1,
+  const y = (value: number) => TREND_PAD.top + ((high - value) / (high - low)) * innerH;
+  const steps = Math.round((high - low) / step);
+  const every = Math.ceil(steps / 4);
+  const ticks = Array.from({ length: steps + 1 }, (_, index) => low + index * step).filter(
+    (_, index) => index % every === 0 || index === steps,
   );
-  // The line breaks where no night in the window had anything logged.
-  const runs: string[] = [];
-  let run: string[] = [];
-  medians.forEach((value, index) => {
-    if (value === null) {
-      if (run.length) runs.push(run.join(" "));
-      run = [];
-    } else run.push(`${x(index).toFixed(1)},${y(value).toFixed(1)}`);
-  });
-  if (run.length) runs.push(run.join(" "));
+  // A line breaks where no day in the window had anything logged.
+  const runsOf = (medians: (number | null)[]) => {
+    const runs: string[] = [];
+    let run: string[] = [];
+    medians.forEach((value, index) => {
+      if (value === null) {
+        if (run.length) runs.push(run.join(" "));
+        run = [];
+      } else run.push(`${x(index).toFixed(1)},${y(value).toFixed(1)}`);
+    });
+    if (run.length) runs.push(run.join(" "));
+    return runs;
+  };
   return (
     <div>
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <span className="text-sm font-semibold text-slate-700">{title}</span>
-        {latest !== null && (
-          <span className="text-lg font-bold tabular-nums" style={{ color }} data-trend-latest={clockOf(latest)}>
-            {clockOf(latest)}
-          </span>
-        )}
-      </div>
+      {title && (
+        <div className="mb-1 flex items-baseline justify-between gap-2">
+          <span className="text-sm font-semibold text-slate-700">{title}</span>
+          {latest != null && (
+            <span className="text-lg font-bold tabular-nums" style={{ color: latestColor }} data-trend-latest={latest}>
+              {latest}
+            </span>
+          )}
+        </div>
+      )}
       <svg viewBox={`0 0 ${TREND_W} ${TREND_H}`} className="block w-full" aria-hidden="true">
-        {ticks.map((hour) => (
-          <g key={hour}>
-            <line x1={TREND_PAD.left} x2={TREND_W - TREND_PAD.right} y1={y(hour)} y2={y(hour)} stroke="var(--color-slate-100)" strokeWidth="1" />
-            <text x={TREND_PAD.left - 6} y={y(hour)} dy="0.35em" textAnchor="end" fontSize="10" fill="var(--color-slate-500)">
-              {clockOf(hour)}
+        {ticks.map((value) => (
+          <g key={value}>
+            <line x1={TREND_PAD.left} x2={TREND_W - TREND_PAD.right} y1={y(value)} y2={y(value)} stroke="var(--color-slate-100)" strokeWidth="1" />
+            <text x={TREND_PAD.left - 6} y={y(value)} dy="0.35em" textAnchor="end" fontSize="10" fill="var(--color-slate-500)">
+              {tick(value)}
             </text>
           </g>
         ))}
-        {values.map((value, index) =>
-          value === null ? null : <circle key={index} cx={x(index)} cy={y(value)} r="2.5" fill={color} opacity="0.3" />,
+        {series.map((one, which) =>
+          one.values.map((value, index) =>
+            value === null ? null : <circle key={`${which}-${index}`} cx={x(index)} cy={y(value)} r="2.5" fill={one.color} opacity="0.3" />,
+          ),
         )}
-        {runs.map((points, index) => (
-          <polyline key={index} points={points} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        ))}
+        {series.map((one, which) =>
+          runsOf(one.medians).map((points, index) => (
+            <polyline key={`${which}-${index}`} points={points} fill="none" stroke={one.color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          )),
+        )}
       </svg>
     </div>
+  );
+}
+
+/** The first and last day under a trend, and what its line and dots stand for. */
+function TrendFooter({
+  days,
+  language,
+  medianLabel,
+  pointLabel,
+  keys = [],
+}: {
+  days: string[];
+  language: HomeLanguage;
+  medianLabel: string;
+  pointLabel: string;
+  keys?: { color: string; label: string }[];
+}) {
+  const dense = days.length > 7;
+  return (
+    <>
+      <div aria-hidden="true" className="mt-1 ml-[11.3%] flex justify-between text-[10px] text-slate-500">
+        <span>{readDayInZone(days[0]!, dense ? BABY.shortDay : BABY.weekday, language)}</span>
+        <span>{readDayInZone(days.at(-1)!, dense ? BABY.shortDay : BABY.weekday, language)}</span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+        {keys.map((key) => (
+          <Key key={key.label} color={key.color} label={key.label} />
+        ))}
+        <span className="flex items-center gap-1.5 text-xs text-slate-600">
+          <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-slate-500" />
+          {medianLabel}
+        </span>
+        <span className="flex items-center gap-1.5 text-xs text-slate-600">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-slate-500 opacity-30" />
+          {pointLabel}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -381,45 +444,101 @@ function TrendPanel({
 export function SleepTimesChart({ trend, language }: { trend: SleepTimesPoint[]; language: HomeLanguage }) {
   const say = sayIn(language);
   if (trend.every((point) => point.bedMedian === null && point.wakeMedian === null)) return null;
-  const dense = trend.length > 7;
   const bed = trend.findLast((point) => point.bedMedian !== null)?.bedMedian;
   const wake = trend.findLast((point) => point.wakeMedian !== null)?.wakeMedian;
   const label =
     bed != null && wake != null
       ? say(BABY.sleepTimesSummary, { bed: clockOf(bed), wake: clockOf(wake) })
       : say(BABY.sleepTimes);
-  const first = trend[0]!.day;
-  const last = trend.at(-1)!.day;
   return (
     <Card title={say(BABY.sleepTimes)} label={label}>
       <div className="space-y-3">
         <TrendPanel
           title={say(BABY.bedtime)}
-          color="var(--baby-sleep)"
-          values={trend.map((point) => point.bed)}
-          medians={trend.map((point) => point.bedMedian)}
+          latest={bed != null ? clockOf(bed) : null}
+          latestColor="var(--baby-sleep)"
+          series={[{ color: "var(--baby-sleep)", values: trend.map((p) => p.bed), medians: trend.map((p) => p.bedMedian) }]}
+          tick={clockOf}
         />
         <TrendPanel
           title={say(BABY.wakeTime)}
-          color="var(--baby-sleep-text)"
-          values={trend.map((point) => point.wake)}
-          medians={trend.map((point) => point.wakeMedian)}
+          latest={wake != null ? clockOf(wake) : null}
+          latestColor="var(--baby-sleep-text)"
+          series={[{ color: "var(--baby-sleep-text)", values: trend.map((p) => p.wake), medians: trend.map((p) => p.wakeMedian) }]}
+          tick={clockOf}
         />
       </div>
-      <div aria-hidden="true" className="mt-1 ml-[11.3%] flex justify-between text-[10px] text-slate-500">
-        <span>{readDayInZone(first, dense ? BABY.shortDay : BABY.weekday, language)}</span>
-        <span>{readDayInZone(last, dense ? BABY.shortDay : BABY.weekday, language)}</span>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-        <span className="flex items-center gap-1.5 text-xs text-slate-600">
-          <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-slate-500" />
-          {say(BABY.trendMedian, { n: TREND_NIGHTS })}
-        </span>
-        <span className="flex items-center gap-1.5 text-xs text-slate-600">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-slate-500 opacity-30" />
-          {say(BABY.oneNight)}
-        </span>
-      </div>
+      <TrendFooter
+        days={trend.map((point) => point.day)}
+        language={language}
+        medianLabel={say(BABY.trendMedian, { n: TREND_NIGHTS })}
+        pointLabel={say(BABY.oneNight)}
+      />
+    </Card>
+  );
+}
+
+/** Hours awake, napping and asleep at night per day, each as its running median. */
+export function DayTotalsTrendChart({ trend, language }: { trend: DayTrendPoint[]; language: HomeLanguage }) {
+  const say = sayIn(language);
+  const latest = trend.findLast((point) => point.median !== null)?.median;
+  if (!latest) return null;
+  const hours = (h: number) => durationWords(h * 3_600_000, language);
+  const pick = (key: keyof DayTrendValues) => ({
+    values: trend.map((point) => point.value?.[key] ?? null),
+    medians: trend.map((point) => point.median?.[key] ?? null),
+  });
+  const series = [
+    { key: "awake" as const, color: "var(--color-slate-400)", label: say(BABY.awake) },
+    { key: "nap" as const, color: "var(--baby-nap)", label: say(BABY.nap) },
+    { key: "night" as const, color: "var(--baby-sleep)", label: say(BABY.night) },
+  ];
+  return (
+    <Card
+      title={say(BABY.dayTotalsTrend)}
+      label={say(BABY.dayTotalsTrendSummary, { awake: hours(latest.awake), nap: hours(latest.nap), night: hours(latest.night) })}
+    >
+      <TrendPanel series={series.map((one) => ({ color: one.color, ...pick(one.key) }))} tick={(h) => say(BABY.hoursTick, { n: h })} step={2} fromZero />
+      <TrendFooter
+        days={trend.map((point) => point.day)}
+        language={language}
+        medianLabel={say(BABY.trendMedianDays, { n: TREND_NIGHTS })}
+        pointLabel={say(BABY.oneDay)}
+        keys={series.map((one) => ({ color: one.color, label: one.label }))}
+      />
+    </Card>
+  );
+}
+
+/** Breastfeeds per day, as its running median. */
+export function BreastFeedTrendChart({ trend, language }: { trend: DayTrendPoint[]; language: HomeLanguage }) {
+  const say = sayIn(language);
+  const latest = trend.findLast((point) => point.median !== null)?.median;
+  if (!latest || trend.every((point) => !point.value?.breastFeeds)) return null;
+  const one = (value: number) => (Math.round(value * 10) / 10).toLocaleString(language === "DA" ? "da-DK" : "en-GB");
+  return (
+    <Card title={say(BABY.breastTrend)} label={say(BABY.breastTrendSummary, { n: one(latest.breastFeeds) })}>
+      <TrendPanel
+        title={say(BABY.breastPerDay)}
+        latest={one(latest.breastFeeds)}
+        latestColor={babyColor("feed", "-text")}
+        series={[
+          {
+            color: babyColor("feed"),
+            values: trend.map((point) => point.value?.breastFeeds ?? null),
+            medians: trend.map((point) => point.median?.breastFeeds ?? null),
+          },
+        ]}
+        tick={(n) => String(n)}
+        step={2}
+        fromZero
+      />
+      <TrendFooter
+        days={trend.map((point) => point.day)}
+        language={language}
+        medianLabel={say(BABY.trendMedianDays, { n: TREND_NIGHTS })}
+        pointLabel={say(BABY.oneDay)}
+      />
     </Card>
   );
 }
