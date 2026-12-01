@@ -555,18 +555,21 @@ export function DashboardTiles({
   tiles: stored,
   views,
   lists,
+  drawnAt,
 }: {
   tiles: TileSlot[];
   /** One per choice in `tiles`, keyed by the choice. */
   views: Record<string, TileView>;
   lists: TileList[];
+  /** When the server drew this (ms), so a copy out of the router's cache is asked again. */
+  drawnAt: number;
 }) {
   const language = useLanguage();
   const say = sayIn(language);
   const [tiles, change] = useTiles(stored);
   const [slot, setSlot] = useState<number | null>(null);
   // A timer on a tile follows the other parent's phone, as `/baby` does.
-  useFollow(Object.values(views).some((view) => (view.kind === "sleep" || view.kind === "feed") && view.baby));
+  useFollow(Object.values(views).some((view) => (view.kind === "sleep" || view.kind === "feed") && view.baby), drawnAt);
   return (
     <>
       <div className="grid grid-cols-3 gap-2" data-tiles={tiles.map((tile) => tile ?? "-").join(" ")}>

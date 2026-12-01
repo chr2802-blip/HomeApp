@@ -136,6 +136,7 @@ export function BabyLog({
   solids,
   show: initialShow = null,
   order: initialOrder,
+  drawnAt,
 }: {
   baby: BabySettings;
   entries: WireEntry[];
@@ -146,6 +147,8 @@ export function BabyLog({
   show?: BabyShow | null;
   /** The tiles in this person's order (`User.babyTiles`). */
   order: BabyTile[];
+  /** When the server drew this (ms), so a copy out of the router's cache is asked again. */
+  drawnAt: number;
 }) {
   const language = useLanguage();
   const say = sayIn(language);
@@ -156,7 +159,7 @@ export function BabyLog({
   const [sheet, setSheet] = useState<Sheet>(null);
   const [feedMethod, setFeedMethod] = useState<FeedMethod | null>(null);
   const [show, setShow] = useState<BabyShow | null>(initialShow);
-  useFollow();
+  useFollow(true, drawnAt);
 
   // A tile pressed narrows the day's list to its kind, and pressed again shows everything.
   // Kept in the address too, so paging the day keeps it and a reload comes back to it.

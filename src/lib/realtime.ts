@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { after } from "next/server";
-import { homeTopic, LIST_CHANGED, type ListChanged } from "@/lib/realtime-topic";
+import { BABY_CHANGED, homeTopic, LIST_CHANGED, type ListChanged } from "@/lib/realtime-topic";
 
 /**
  * The push half of an open list following the rest of the household, through Supabase
@@ -113,16 +113,33 @@ export async function broadcastListsChanged(
   homeId: string,
   listIds: string[],
 ): Promise<void> {
-  if (listIds.length === 0) return;
+  await broadcast(
+    config,
+    homeId,
+    listIds.map((listId) => ({ event: LIST_CHANGED, payload: { listId } satisfies ListChanged })),
+  );
+}
+
+/** Tells every open baby page and baby tile in the home that the log changed. */
+export async function broadcastBabyChanged(config: RealtimeConfig, homeId: string): Promise<void> {
+  await broadcast(config, homeId, [{ event: BABY_CHANGED, payload: {} }]);
+}
+
+async function broadcast(
+  config: RealtimeConfig,
+  homeId: string,
+  messages: { event: string; payload: Record<string, unknown> }[],
+): Promise<void> {
+  if (messages.length === 0) return;
   try {
     const response = await fetch(`${config.url}/realtime/v1/api/broadcast`, {
       method: "POST",
       headers: { apikey: config.secretKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        messages: listIds.map((listId) => ({
+        messages: messages.map(({ event, payload }) => ({
           topic: homeTopic(homeId),
-          event: LIST_CHANGED,
-          payload: { listId } satisfies ListChanged,
+          event,
+          payload,
           private: true,
         })),
       }),
@@ -159,4 +176,14 @@ export function announceListsChanged(homeId: string, listIds: Iterable<string>) 
   const unique = [...new Set(listIds)];
   if (unique.length === 0) return;
   after(() => broadcastListsChanged(config, homeId, unique));
+}
+
+/**
+ * What a baby action calls once it has written: the same nudge as a list's, on the same
+ * channel, after the response has gone. Nothing when Realtime is not configured.
+ */
+export function announceBabyChanged(homeId: string) {
+  const config = realtimeConfig();
+  if (!config) return;
+  after(() => broadcastBabyChanged(config, homeId));
 }

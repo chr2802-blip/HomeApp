@@ -4,12 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BROADCAST_TIMEOUT_MS,
   TOKEN_TTL_SECONDS,
+  broadcastBabyChanged,
   broadcastListsChanged,
   realtimeConfig,
   realtimeToken,
   type RealtimeConfig,
 } from "@/lib/realtime";
-import { homeTopic, LIST_CHANGED } from "@/lib/realtime-topic";
+import { BABY_CHANGED, homeTopic, LIST_CHANGED } from "@/lib/realtime-topic";
 
 const config: RealtimeConfig = {
   url: "https://ref.supabase.co",
@@ -103,6 +104,28 @@ describe("broadcastListsChanged", () => {
     await expect(broadcastListsChanged(config, "h1", ["l1"])).resolves.toBeUndefined();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     await expect(broadcastListsChanged(config, "h1", ["l1"])).resolves.toBeUndefined();
+  });
+});
+
+describe("broadcastBabyChanged", () => {
+  // The baby log is drawn from the whole of it, so the nudge names nothing at all.
+  it("sends one private nudge on the home's channel, carrying nothing", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 202 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await broadcastBabyChanged(config, "h1");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      messages: [{ topic: "home:h1", event: BABY_CHANGED, payload: {}, private: true }],
+    });
+  });
+
+  it("never throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    await expect(broadcastBabyChanged(config, "h1")).resolves.toBeUndefined();
   });
 });
 

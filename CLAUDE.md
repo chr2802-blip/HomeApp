@@ -1291,8 +1291,13 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
 - **The three kinds have colours of their own** (`--baby-*` in `globals.css`, named in
   `src/lib/baby-colors.ts`, held by `tests/unit/baby-colors.test.ts`): not the home's
   accent and none of green, red or amber.
-- The page asks the server again every 30 s while visible (`useFollow`); there is no
-  Realtime nudge for it yet.
+- **The page and the dashboard's baby tiles follow the other phone through `useFollow`.**
+  Every baby action calls `announceBabyChanged` (a `baby-changed` nudge on the home's
+  channel, carrying nothing), and hearing it is a `router.refresh()`. Underneath it asks
+  every 10 s, or every 30 s while the channel is joined. **A page arriving with `drawnAt`
+  more than 5 s old is a copy out of the router's cache** (the tab bar prefetches) and is
+  asked for again at once — that was a sleep stopped on the dashboard still shown running
+  on `/baby`.
 - **The log and the charts are one page, drawn side by side** (`SwipePager`,
   `src/components/swipe-pager.tsx`): `/baby` renders both, and which is on screen is
   `?tab=charts` (`src/lib/pager.ts`). So the other tab is already there and follows the

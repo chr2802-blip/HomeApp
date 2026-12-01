@@ -14,3 +14,9 @@ export function homeTopic(homeId: string) {
 /** The event a changed list is announced as, and all it carries. */
 export const LIST_CHANGED = "list-changed";
 export type ListChanged = { listId: string };
+
+/**
+ * The event any change to a home's baby log is announced as. It carries nothing: the
+ * baby page and the dashboard's baby tiles redraw from the server on hearing it.
+ */
+export const BABY_CHANGED = "baby-changed";

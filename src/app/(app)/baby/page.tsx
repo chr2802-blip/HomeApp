@@ -76,6 +76,7 @@ export default async function BabyPage({
       solids={solids}
       show={SHOWS.find((kind) => kind === params.show) ?? null}
       order={user.babyTiles}
+      drawnAt={now.getTime()}
       />
       <ChartsPanel homeId={user.homeId} babyId={baby.id} language={user.homeLanguage} params={params} />
     </SwipePager>
