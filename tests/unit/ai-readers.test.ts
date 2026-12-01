@@ -17,16 +17,19 @@ const parse = vi.fn();
 vi.mock("@anthropic-ai/sdk", () => {
   class AnthropicError extends Error {}
   class APIError extends AnthropicError {}
+  class APIConnectionTimeoutError extends APIError {}
   class Anthropic {
     static AnthropicError = AnthropicError;
     static APIError = APIError;
+    static APIConnectionTimeoutError = APIConnectionTimeoutError;
     messages = { parse };
   }
   return { default: Anthropic };
 });
 
 const overMonthlyLimit = vi.fn();
-vi.mock("@/lib/ai-usage", () => ({ recordAiUsage: vi.fn(), overMonthlyLimit }));
+const recordAiUsage = vi.fn();
+vi.mock("@/lib/ai-usage", () => ({ recordAiUsage, overMonthlyLimit }));
 
 const { MAX_INPUT_CHARS, PREPARE_MAX_RETRIES, PREPARE_TIMEOUT_MS, prepareCookSteps, stepRules } = await import(
   "@/lib/cook-steps"
@@ -56,6 +59,13 @@ const { captionSources } = await import("@/lib/reel-import");
 // body counts against the test's own 5s — which a busy Vercel build machine ran past.
 const { isPricedModel } = await vi.importActual<typeof import("@/lib/ai-usage")>("@/lib/ai-usage");
 
+// The mocked SDK's error classes, to throw the failures each reader has to tell apart.
+const Sdk = (await import("@anthropic-ai/sdk")).default as unknown as {
+  AnthropicError: new (message: string) => Error;
+  APIError: new (message: string) => Error;
+  APIConnectionTimeoutError: new (message: string) => Error;
+};
+
 const answer = (stopReason: string) => ({
   parsed_output: { title: null, ingredients: [{ name: "mel" }], steps: [{ step: "Bland.", uses: [0], minutes: null }] },
   stop_reason: stopReason,
@@ -70,6 +80,7 @@ beforeEach(() => {
   parse.mockReset();
   overMonthlyLimit.mockReset();
   overMonthlyLimit.mockResolvedValue(false);
+  recordAiUsage.mockReset();
 });
 
 afterEach(() => {
@@ -414,4 +425,52 @@ describe("the worst case fits inside the route", () => {
     const worst = AISLE_SORT_TIMEOUT_MS * (AISLE_SORT_MAX_RETRIES + 1);
     expect(worst + HEADROOM_MS).toBeLessThanOrEqual(await shortestBudgetMs(["src/app/(app)/lists/[id]/page.tsx"]));
   });
+});
+
+/**
+ * A call that failed after Anthropic had it is still charged (`ai-billing.ts`): an answer
+ * the SDK refused against the schema, or a timeout, throws out of `parse` before any
+ * `usage` can be read, and recording nothing let a home's spend run past the monthly
+ * limit unseen. A refusal with a status did no work and costs nothing.
+ */
+describe("a call that failed after it was sent", () => {
+  const readers = [
+    ["cook_steps", () => prepareCookSteps(recipe("Ælt."), "home", "DA")],
+    [
+      "recipe_import",
+      () =>
+        normalizeRecipe(
+          { kind: "page", sourceUrl: null, rawTitle: null, rawContent: "Mel", imageUrl: null, timeHintMinutes: null },
+          "home",
+          "DA",
+        ),
+    ],
+    ["pantry_sort", () => sortPantryGoods(["Panko"], "home")],
+    ["aisle_sort", () => sortShopAisles(["Panko"], "home")],
+  ] as const;
+
+  for (const [feature, read] of readers) {
+    it(`${feature}: charges an answer the schema refused, at the whole max_tokens`, async () => {
+      parse.mockRejectedValue(new Sdk.AnthropicError("Failed to parse structured output"));
+      expect(await read()).toMatchObject({ ok: false, reason: "unavailable" });
+      expect(recordAiUsage).toHaveBeenCalledTimes(1);
+      const [homeId, charged, , input, output, duration] = recordAiUsage.mock.calls[0]!;
+      expect([homeId, charged, duration]).toEqual(["home", feature, null]);
+      expect(input).toBeGreaterThan(0);
+      expect(output).toBe(parse.mock.calls[0]![0].max_tokens);
+    });
+
+    it(`${feature}: charges a timeout, and not a refusal that did no work`, async () => {
+      parse.mockRejectedValue(new Sdk.APIConnectionTimeoutError("Request timed out."));
+      await read();
+      expect(recordAiUsage).toHaveBeenCalledTimes(1);
+
+      recordAiUsage.mockReset();
+      parse.mockRejectedValue(new Sdk.APIError("529 overloaded"));
+      await read();
+      parse.mockRejectedValue(new Error("boom"));
+      await read();
+      expect(recordAiUsage).not.toHaveBeenCalled();
+    });
+  }
 });

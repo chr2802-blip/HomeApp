@@ -1643,7 +1643,10 @@ in by. Both were pattern-matchers being asked a question patterns cannot answer.
   an import, and `"prepare"` for a save that re-reads the steps or the prepare button — a
   save over it still saves, and clears `cookSteps` as a reader that is down would. Per
   home: `overMonthlyLimit` is asked **inside** both readers rather than at each action, so
-  no way into the model can forget it; past it, an import says so plainly. `"prepare"` allows 30 a quarter-hour rather
+  no way into the model can forget it; past it, an import says so plainly. A call that
+  throws after it was sent (the schema refusing the answer, a timeout) has no `usage` to
+  read, so `recordFailedAiCall` (`src/lib/ai-billing.ts`) charges a high estimate instead —
+  every reader's `catch` calls it. `"prepare"` allows 30 a quarter-hour rather
   than the password-guesser's eight (`attemptsAllowed`), because going over it is silent.
 - **A stuck call must fail inside the route's `maxDuration` (60s)**, or the platform cuts
   the request off and the honest refusal never arrives — for a save, an error screen and a

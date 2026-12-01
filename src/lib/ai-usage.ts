@@ -112,7 +112,8 @@ export async function recordAiUsage(
   model: string,
   inputTokens: number,
   outputTokens: number,
-  durationMs: number,
+  /** How long the call took, or null for an estimate (`ai-billing.ts`) with no answer to time. */
+  durationMs: number | null,
 ): Promise<void> {
   try {
     await prisma.aiUsage.create({
@@ -123,7 +124,7 @@ export async function recordAiUsage(
         inputTokens,
         outputTokens,
         costMicros: costMicros(model, inputTokens, outputTokens),
-        durationMs: Math.round(durationMs),
+        durationMs: durationMs === null ? null : Math.round(durationMs),
       },
     });
   } catch (error) {
