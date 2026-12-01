@@ -1,6 +1,12 @@
 import { createHmac } from "node:crypto";
 import { after } from "next/server";
 import { BABY_CHANGED, homeTopic, LIST_CHANGED, type ListChanged } from "@/lib/realtime-topic";
+import {
+  latestServiceFailure,
+  recordServiceFailure,
+  REALTIME_SERVICE,
+  type ServiceFailureRow,
+} from "@/lib/service-failures";
 
 /**
  * The push half of an open list following the rest of the household, through Supabase
@@ -27,7 +33,8 @@ import { BABY_CHANGED, homeTopic, LIST_CHANGED, type ListChanged } from "@/lib/r
  * All four settings or none. Without them — a laptop, the test suites, a deploy nobody
  * has configured — nothing is sent, no token is issued, and an open list polls at its
  * old pace, which is the behaviour this whole module is an improvement on rather than a
- * replacement for.
+ * replacement for. Some of them, or an address that does not parse, is the same off —
+ * but said on Admin → System (`realtimeSetup`).
  */
 export type RealtimeConfig = {
   /** `https://<ref>.supabase.co`. */
@@ -40,15 +47,83 @@ export type RealtimeConfig = {
   jwtSecret: string;
 };
 
+const SETTINGS = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_JWT_SECRET"] as const;
+
+/**
+ * What the four settings amount to: off (none of them), on, or broken — some but not all,
+ * or a `SUPABASE_URL` that is not an http(s) address.
+ *
+ * Broken behaves exactly as off (nothing is sent, no token is issued, the lists poll),
+ * but it is not silent: production ran six weeks with `SUPABASE_URL` set to
+ * `SUPABASE_URL=https://…` — the name pasted into the value — and every broadcast failed
+ * with "Failed to parse URL" in a log nobody read. So the address is parsed here, once,
+ * and a broken setup is shown on Admin → System and in `/api/health`'s detail
+ * (`realtimeHealth`). The problem names settings, never their values.
+ */
+export type RealtimeSetup =
+  | { state: "off" }
+  | { state: "on"; config: RealtimeConfig }
+  | { state: "broken"; problem: string };
+
+export function realtimeSetup(env: Record<string, string | undefined> = process.env): RealtimeSetup {
+  const values = SETTINGS.map((name) => env[name]?.trim() || "");
+  const missing = SETTINGS.filter((_, index) => !values[index]);
+  if (missing.length === SETTINGS.length) return { state: "off" };
+  if (missing.length) return { state: "broken", problem: `${missing.join(", ")} not set` };
+
+  const [rawUrl, publishableKey, secretKey, jwtSecret] = values as [string, string, string, string];
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { state: "broken", problem: "SUPABASE_URL is not a URL" };
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return { state: "broken", problem: "SUPABASE_URL is not an http(s) address" };
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    return { state: "broken", problem: "SUPABASE_URL carries more than an address" };
+  }
+  const url = rawUrl.replace(/\/+$/, "");
+  return { state: "on", config: { url, publishableKey, secretKey, jwtSecret } };
+}
+
+let reportedProblem: string | null = null;
+
+/**
+ * The settings, when Realtime is on; null when it is off or broken. A broken setup is
+ * logged once per instance as well as shown on Admin → System.
+ */
 export function realtimeConfig(
   env: Record<string, string | undefined> = process.env,
 ): RealtimeConfig | null {
-  const url = env.SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY?.trim();
-  const secretKey = env.SUPABASE_SECRET_KEY?.trim();
-  const jwtSecret = env.SUPABASE_JWT_SECRET?.trim();
-  if (!url || !publishableKey || !secretKey || !jwtSecret) return null;
-  return { url, publishableKey, secretKey, jwtSecret };
+  const setup = realtimeSetup(env);
+  if (setup.state === "broken" && reportedProblem !== setup.problem) {
+    reportedProblem = setup.problem;
+    console.error(JSON.stringify({ level: "error", event: "realtime_misconfigured", problem: setup.problem }));
+  }
+  return setup.state === "on" ? setup.config : null;
+}
+
+export type RealtimeHealth = {
+  state: RealtimeSetup["state"];
+  /** What is wrong with the settings, when they are broken. */
+  problem: string | null;
+  /** The latest broadcast that failed, if any ever has. */
+  lastFailure: ServiceFailureRow | null;
+};
+
+/** What Admin → System and `/api/health` say about Realtime. */
+export async function realtimeHealth(
+  env: Record<string, string | undefined> = process.env,
+  { readFailure = true }: { readFailure?: boolean } = {},
+): Promise<RealtimeHealth> {
+  const setup = realtimeSetup(env);
+  return {
+    state: setup.state,
+    problem: setup.state === "broken" ? setup.problem : null,
+    lastFailure: readFailure ? await latestServiceFailure(REALTIME_SERVICE).catch(() => null) : null,
+  };
 }
 
 /**
@@ -149,15 +224,12 @@ async function broadcast(
       console.error(
         JSON.stringify({ event: "realtime_broadcast_failed", status: response.status, homeId }),
       );
+      await recordServiceFailure(REALTIME_SERVICE, `Realtime answered ${response.status}`);
     }
   } catch (error) {
-    console.error(
-      JSON.stringify({
-        event: "realtime_broadcast_failed",
-        error: error instanceof Error ? error.message : String(error),
-        homeId,
-      }),
-    );
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(JSON.stringify({ event: "realtime_broadcast_failed", error: detail, homeId }));
+    await recordServiceFailure(REALTIME_SERVICE, detail);
   }
 }
 

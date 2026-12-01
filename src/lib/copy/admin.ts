@@ -53,6 +53,28 @@ export const SYSTEM = {
   },
   goingOutAsScheduled: { EN: "Reminders are going out as scheduled.", DA: "Påmindelser sendes ud som planlagt." },
   lastError: { EN: "Last error: {error}", DA: "Sidste fejl: {error}" },
+
+  realtimeHeading: { EN: "Live updates", DA: "Live-opdateringer" },
+  realtimeOn: { EN: "On", DA: "Slået til" },
+  realtimeOff: { EN: "Off", DA: "Slået fra" },
+  realtimeBroken: { EN: "Misconfigured", DA: "Forkert sat op" },
+  realtimeOnHint: {
+    EN: "Lists and the baby log reach the other phone through Supabase Realtime.",
+    DA: "Lister og babyloggen når den anden telefon gennem Supabase Realtime.",
+  },
+  realtimeOffHint: {
+    EN: "No Supabase settings, so open pages poll for changes instead.",
+    DA: "Ingen Supabase-indstillinger, så åbne sider spørger efter ændringer i stedet.",
+  },
+  realtimeBrokenHint: {
+    EN: "The Supabase settings are there but cannot be used ({problem}), so open pages poll instead.",
+    DA: "Supabase-indstillingerne findes, men kan ikke bruges ({problem}), så åbne sider spørger i stedet.",
+  },
+  realtimeLastFailure: {
+    EN: "Last failed broadcast {when}: {detail}",
+    DA: "Seneste mislykkede udsendelse {when}: {detail}",
+  },
+  realtimeNoFailure: { EN: "No broadcast has failed.", DA: "Ingen udsendelse er slået fejl." },
   didNotFinish: { EN: "did not finish", DA: "blev ikke færdig" },
   ok: { EN: "ok", DA: "ok" },
   dueAndSent: { EN: "{due} due · {sent} sent", DA: "{due} forfaldne · {sent} sendt" },

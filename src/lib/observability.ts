@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { realtimeHealth, type RealtimeHealth } from "./realtime";
 
 export const REMINDER_JOB = "reminders";
 
@@ -46,6 +47,11 @@ export type Health = {
     stale: boolean;
     error: string | null;
   };
+  /**
+   * Realtime's settings and its latest failed broadcast. Settings that are there but
+   * broken make the whole verdict degraded: nothing else on a phone says so.
+   */
+  realtime: RealtimeHealth;
   version: string | null;
   deployment: Deployment;
   environment: string;
@@ -108,10 +114,12 @@ export async function getHealth(now: Date = new Date()): Promise<Health> {
   const stale = ageHours !== null && ageHours > REMINDER_STALE_AFTER_HOURS;
 
   const deployment = deploymentInfo();
+  // The settings are read either way; the latest failure only from a database that answers.
+  const realtime = await realtimeHealth(process.env, { readFailure: database.reachable });
 
   const status: HealthStatus = !database.reachable
     ? "down"
-    : stale || lastRun?.ok === false
+    : stale || lastRun?.ok === false || realtime.state === "broken"
       ? "degraded"
       : "ok";
 
@@ -125,6 +133,7 @@ export async function getHealth(now: Date = new Date()): Promise<Health> {
       stale,
       error: lastRun?.error ?? null,
     },
+    realtime,
     // Kept beside `deployment` rather than replaced by it: `/api/health` is read by
     // things outside this repository, and moving a field they already parse is a
     // breaking change for the sake of tidiness.

@@ -900,7 +900,12 @@ HTTP request, and a phone that hears it asks the same question the poll always a
   `tests/unit/realtime.test.ts` holds the topic's prefix and the policy together.
 - **All four `SUPABASE_*` settings or none.** Without them nothing is announced, the
   token route answers `{ enabled: false }`, the socket library is never loaded, and a list
-  polls every 3s — which is what the test suites and a laptop run. **No suite talks to a
+  polls every 3s — which is what the test suites and a laptop run. **Some of them, or a
+  `SUPABASE_URL` that `new URL()` will not parse, is off too but not silent**
+  (`realtimeSetup`): production ran six weeks on `SUPABASE_URL=https://…` (the name pasted
+  into the value) with every broadcast failing in the log alone. A broken setup makes
+  `/api/health` degraded, and it and the latest failed broadcast (`ServiceFailure`,
+  `src/lib/service-failures.ts`) are on Admin → System and in the health detail. **No suite talks to a
   real Realtime**, so a change to the request's shape, the token's claims or the policy is
   confirmed only on two phones against production.
 - Nothing is asked of a hidden tab or an offline browser — the queue owns that stretch.

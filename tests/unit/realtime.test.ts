@@ -1,12 +1,22 @@
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+// A failed broadcast is kept for Admin → System; here that is a record of the call.
+const recordServiceFailure = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/service-failures", () => ({
+  REALTIME_SERVICE: "realtime",
+  recordServiceFailure,
+  latestServiceFailure: vi.fn(async () => null),
+}));
+
 import {
   BROADCAST_TIMEOUT_MS,
   TOKEN_TTL_SECONDS,
   broadcastBabyChanged,
   broadcastListsChanged,
   realtimeConfig,
+  realtimeSetup,
   realtimeToken,
   type RealtimeConfig,
 } from "@/lib/realtime";
@@ -37,8 +47,35 @@ describe("realtimeConfig", () => {
   });
 
   // Half a configuration is none: a token nobody can verify, or a socket nobody tells.
-  it.each(Object.keys(env))("is off without %s", (missing) => {
+  it.each(Object.keys(env))("is off without %s, and says which is missing", (missing) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     expect(realtimeConfig({ ...env, [missing]: " " })).toBeNull();
+    expect(realtimeSetup({ ...env, [missing]: " " })).toEqual({ state: "broken", problem: `${missing} not set` });
+  });
+
+  it("is plainly off with none of them", () => {
+    expect(realtimeSetup({})).toEqual({ state: "off" });
+  });
+
+  // Production's value for six weeks: the setting's name pasted into its value.
+  it.each([
+    ["SUPABASE_URL=https://ref.supabase.co", "SUPABASE_URL is not a URL"],
+    ["ref.supabase.co", "SUPABASE_URL is not a URL"],
+    ["ftp://ref.supabase.co", "SUPABASE_URL is not an http(s) address"],
+    ["https://user:pw@ref.supabase.co", "SUPABASE_URL carries more than an address"],
+  ])("is broken, not on, when SUPABASE_URL is %s", (url, problem) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(realtimeSetup({ ...env, SUPABASE_URL: url })).toEqual({ state: "broken", problem });
+    expect(realtimeConfig({ ...env, SUPABASE_URL: url })).toBeNull();
+    // Logged by name, never with the value.
+    for (const [line] of log.mock.calls) expect(String(line)).not.toContain("ref.supabase.co");
+  });
+
+  it("logs a broken setup once, not on every write", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = { ...env, SUPABASE_URL: "nonsense-once" };
+    for (let i = 0; i < 3; i++) realtimeConfig({ ...broken, SUPABASE_JWT_SECRET: "" });
+    expect(log.mock.calls.filter(([line]) => String(line).includes("realtime_misconfigured"))).toHaveLength(1);
   });
 });
 
@@ -104,6 +141,24 @@ describe("broadcastListsChanged", () => {
     await expect(broadcastListsChanged(config, "h1", ["l1"])).resolves.toBeUndefined();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     await expect(broadcastListsChanged(config, "h1", ["l1"])).resolves.toBeUndefined();
+  });
+
+  it("keeps the latest failure where Admin → System reads it, and nothing when it worked", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    recordServiceFailure.mockClear();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 202 })));
+    await broadcastListsChanged(config, "h1", ["l1"]);
+    expect(recordServiceFailure).not.toHaveBeenCalled();
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 401 })));
+    await broadcastListsChanged(config, "h1", ["l1"]);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to parse URL"); }));
+    await broadcastListsChanged(config, "h1", ["l1"]);
+
+    expect(recordServiceFailure.mock.calls).toEqual([
+      ["realtime", "Realtime answered 401"],
+      ["realtime", "Failed to parse URL"],
+    ]);
   });
 });
 
