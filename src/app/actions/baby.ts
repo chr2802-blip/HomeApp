@@ -24,6 +24,7 @@ import {
   readBabyDetails,
   resumableFeed,
   resumableSleep,
+  pauseSleepDetails,
   switchBreastSide,
   type BreastDetails,
   type BreastSide,
@@ -159,7 +160,11 @@ export async function toggleSleep(formData?: FormData): Promise<void> {
   const to = readIntent(formData, ["asleep", "awake"] as const);
   if (to === (running ? "asleep" : "awake")) return;
   if (running) {
-    await db.babyEvent.update({ where: { id: running.id }, data: { endedAt: now } });
+    // A paused sleep ended when the baby woke — the pause — not at the press.
+    const details = readBabyDetails("SLEEP", running.details).details;
+    const pausedAt = details.pausedAt ? new Date(details.pausedAt) : null;
+    const endedAt = pausedAt && pausedAt < now && pausedAt > running.startedAt ? pausedAt : now;
+    await db.babyEvent.update({ where: { id: running.id }, data: { endedAt, details: { ...details, pausedAt: null } } });
   } else {
     await db.babyEvent.create({
       data: {
@@ -172,6 +177,28 @@ export async function toggleSleep(formData?: FormData): Promise<void> {
       },
     });
   }
+  refresh();
+}
+
+/**
+ * A running sleep paused or carried on from a tile — `to` is "pause" or "run". Paused,
+ * its clock stands still; carried on, the pause is banked as time awake inside it, the
+ * same as "Carry on sleeping" banks the gap after a stop. Only the sleep named, and only
+ * while it still runs, and a press the stored sleep already answers changes nothing.
+ */
+export async function pressSleepPause(formData: FormData): Promise<void> {
+  const user = await requireHomeUser();
+  const id = String(formData.get("id") ?? "");
+  const to = readIntent(formData, ["run", "pause"] as const);
+  if (!id || !to) return;
+  const sleep = await entryInScope(user.homeId, id);
+  if (!sleep || sleep.kind !== "SLEEP" || sleep.endedAt) return;
+  const details = readBabyDetails("SLEEP", sleep.details).details;
+  if ((to === "pause") === (details.pausedAt !== null)) return;
+  await homeDb(user.homeId).babyEvent.updateMany({
+    where: { id: sleep.id, endedAt: null },
+    data: { details: pauseSleepDetails(details, to === "pause", new Date()) },
+  });
   refresh();
 }
 
@@ -248,7 +275,9 @@ export async function saveSleep(_prev: ActionResult, formData: FormData): Promis
     if (running) return fail(say(BABY.alreadyAsleep));
   }
 
-  const data = { startedAt: start.at, endedAt, details: { night, awake }, note: readNote(formData) };
+  // A pause still under way survives an edit that leaves the sleep running.
+  const pausedAt = !endedAt && existing && !existing.endedAt ? readBabyDetails("SLEEP", existing.details).details.pausedAt : null;
+  const data = { startedAt: start.at, endedAt, details: { night, awake, pausedAt }, note: readNote(formData) };
   if (existing) await db.babyEvent.update({ where: { id: existing.id }, data });
   else {
     await db.babyEvent.create({
