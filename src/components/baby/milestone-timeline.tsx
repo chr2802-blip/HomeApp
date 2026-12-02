@@ -1,19 +1,20 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Modal } from "@/components/modal";
 import { DialogForm } from "@/components/form-dialog";
 import { ItemMenu } from "@/components/item-menu";
+import { MenuItem } from "@/components/context-menu";
 import { EmptyState } from "@/components/ui";
-import { PhotoThumb } from "@/components/photo";
+import { PhotoThumb, photoUrl } from "@/components/photo";
 import { PhotoOpener } from "@/components/photo-opener";
 import { sayIn } from "@/lib/copy/say";
 import { MILESTONES } from "@/lib/copy/baby";
 import { DATE } from "@/lib/copy/dates";
 import { readDayInZone } from "@/lib/time";
-import { ageOn, milestoneFace, monthOf } from "@/lib/baby-milestones";
-import { createMilestone, deleteMilestone, updateMilestone } from "@/app/actions/baby-milestones";
+import { MILESTONE_BIG_FIELD, ageOn, milestoneFace, monthOf } from "@/lib/baby-milestones";
+import { createMilestone, deleteMilestone, setMilestoneBig, updateMilestone } from "@/app/actions/baby-milestones";
 import { MilestoneFields, type MilestoneDraft } from "./milestone-fields";
 import { MILESTONE_ADD } from "./milestone-events";
 
@@ -25,6 +26,11 @@ export type MilestoneRow = MilestoneDraft & { id: string };
  * phone does not have; from `md` up the cards take turns either side of a line down the
  * middle. Each card: the face (or picture), what happened, how old the baby was, the note,
  * and the day in a column of its own, as a calendar page.
+ *
+ * A big milestone (`big`) is a card of its own across the whole timeline, line and all:
+ * the picture (or the face, large) across the top, then the day, the title in a larger
+ * serif, the age and the note. "Only the big ones" narrows the timeline to them — a short
+ * story of the baby — and is offered only once there is one; it starts off on every visit.
  */
 export function MilestoneTimeline({
   milestones,
@@ -40,6 +46,9 @@ export function MilestoneTimeline({
   const language = useLanguage();
   const say = sayIn(language);
   const [adding, setAdding] = useState(false);
+  const [onlyBig, setOnlyBig] = useState(false);
+  const anyBig = milestones.some((milestone) => milestone.big);
+  const shown = onlyBig && anyBig ? milestones.filter((milestone) => milestone.big) : milestones;
 
   useEffect(() => {
     const open = () => setAdding(true);
@@ -67,13 +76,30 @@ export function MilestoneTimeline({
           <p className="mt-1">{say(MILESTONES.emptyHint)}</p>
         </EmptyState>
       ) : (
+        <>
+        {anyBig && (
+          <div className="mb-4 flex">
+            <button
+              type="button"
+              aria-pressed={onlyBig}
+              onClick={() => setOnlyBig((on) => !on)}
+              className={`press-button inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium ${
+                onlyBig ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-slate-200 bg-white text-slate-700"
+              }`}
+            >
+              <span aria-hidden>★</span>
+              {say(MILESTONES.onlyBig)}
+            </button>
+          </div>
+        )}
         <ol className="relative pb-4">
           {/* The line itself: left on a phone, down the middle from md up. */}
           <span aria-hidden className="absolute top-2 bottom-0 left-[11px] w-0.5 rounded-full bg-[var(--accent-line)] md:left-1/2 md:-ml-px" />
-          {milestones.map((milestone, at) => {
+          {shown.map((milestone, at) => {
             const month = monthOf(milestone.date);
-            const heading = at === 0 || monthOf(milestones[at - 1]!.date) !== month;
-            const side = index++ % 2 === 0 ? "left" : "right";
+            const heading = at === 0 || monthOf(shown[at - 1]!.date) !== month;
+            // A big card spans the line, so the small ones either side of it start afresh.
+            const side = milestone.big ? "left" : index++ % 2 === 0 ? "left" : "right";
             return (
               <Fragment key={milestone.id}>
                 {heading && (
@@ -95,6 +121,7 @@ export function MilestoneTimeline({
             );
           })}
         </ol>
+        </>
       )}
     </div>
   );
@@ -117,6 +144,63 @@ function MilestoneCard({
   const language = useLanguage();
   const say = sayIn(language);
   const face = milestoneFace(milestone);
+  const menu = (
+    <ItemMenu
+      name="milestoneId"
+      id={milestone.id}
+      label={milestone.title}
+      editTitle={say(MILESTONES.edit)}
+      editAction={updateMilestone}
+      deleteTitle={say(MILESTONES.deleteTitle)}
+      deleteMessage={say(MILESTONES.deleteMessage)}
+      deleteAction={deleteMilestone}
+      extraItems={<BigToggle id={milestone.id} big={milestone.big} />}
+      className="-mt-1 -mr-2"
+    >
+      <MilestoneFields milestone={milestone} today={today} bornOn={bornOn} />
+    </ItemMenu>
+  );
+
+  if (milestone.big) {
+    const day = milestone.date.slice(8, 10).replace(/^0/, "");
+    return (
+      <li data-milestone={milestone.id} data-big className="relative mb-5 pt-1">
+        {/* A star on the line in place of the dot, where the card meets it. */}
+        <span
+          aria-hidden
+          className="absolute top-0 left-0 z-[1] flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-xs text-white shadow-sm ring-4 ring-[var(--band)] md:left-1/2 md:-ml-3"
+        >
+          ★
+        </span>
+        <article className="overflow-hidden rounded-3xl bg-white shadow-md md:mx-auto md:max-w-md">
+          {milestone.photoId ? (
+            // Its own banner rather than `PhotoBanner`, whose rounded corners would show inside the card's.
+            <PhotoOpener photoId={milestone.photoId} alt={milestone.title} className="block h-52 w-full bg-slate-100">
+              {/* eslint-disable-next-line @next/next/no-img-element -- served from a session-checked route */}
+              <img src={photoUrl(milestone.photoId)} alt={milestone.title} loading="lazy" className="h-full w-full object-cover" />
+            </PhotoOpener>
+          ) : (
+            <div aria-hidden className="accent-tint-bg flex h-40 items-center justify-center text-6xl leading-none">
+              {face}
+            </div>
+          )}
+          <div className="p-5">
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-text)]">
+                  <span aria-hidden>★</span> {say(MILESTONES.big)} · {day}. {readDayInZone(milestone.date, DATE.month, language)} {milestone.date.slice(0, 4)}
+                </p>
+                <h3 className="mt-1 font-display text-2xl leading-tight text-slate-900">{milestone.title}</h3>
+                {age && <p className="mt-0.5 text-sm font-medium text-[var(--accent-text)]">{age}</p>}
+              </div>
+              {menu}
+            </div>
+            {milestone.note && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{milestone.note}</p>}
+          </div>
+        </article>
+      </li>
+    );
+  }
 
   return (
     <li data-milestone={milestone.id} className={`relative mb-4 pl-9 md:w-1/2 md:pl-0 ${side === "left" ? "md:pr-8" : "md:ml-auto md:pl-8"}`}>
@@ -144,19 +228,7 @@ function MilestoneCard({
               <h3 className="font-display text-lg leading-snug text-slate-900">{milestone.title}</h3>
               {age && <p className="mt-0.5 text-sm font-medium text-[var(--accent-text)]">{age}</p>}
             </div>
-            <ItemMenu
-              name="milestoneId"
-              id={milestone.id}
-              label={say(MILESTONES.actionsFor, { title: milestone.title })}
-              editTitle={say(MILESTONES.edit)}
-              editAction={updateMilestone}
-              deleteTitle={say(MILESTONES.deleteTitle)}
-              deleteMessage={say(MILESTONES.deleteMessage)}
-              deleteAction={deleteMilestone}
-              className="-mt-1 -mr-2"
-            >
-              <MilestoneFields milestone={milestone} today={today} bornOn={bornOn} />
-            </ItemMenu>
+            {menu}
           </div>
           {milestone.note && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{milestone.note}</p>}
         </div>
@@ -167,5 +239,26 @@ function MilestoneCard({
         </div>
       </article>
     </li>
+  );
+}
+
+/** "Make it a big one" and back, in the card's three dots: says what it should end up as. */
+function BigToggle({ id, big }: { id: string; big: boolean }) {
+  const say = sayIn(useLanguage());
+  const [, start] = useTransition();
+  return (
+    <MenuItem
+      icon="star"
+      onSelect={() =>
+        start(async () => {
+          const form = new FormData();
+          form.set("milestoneId", id);
+          form.set(MILESTONE_BIG_FIELD, big ? "off" : "on");
+          await setMilestoneBig(form);
+        })
+      }
+    >
+      {say(big ? MILESTONES.makeSmall : MILESTONES.makeBig)}
+    </MenuItem>
   );
 }

@@ -17,7 +17,7 @@ export async function MilestonesPanel({
   const milestones = await homeDb(homeId).babyMilestone.findMany({
     where: { babyId: baby.id },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    select: { id: true, date: true, title: true, note: true, emoji: true, photoId: true },
+    select: { id: true, date: true, title: true, note: true, emoji: true, photoId: true, big: true },
   });
   return <MilestoneTimeline milestones={milestones} babyName={baby.name} bornOn={baby.bornOn} today={todayInZone()} />;
 }

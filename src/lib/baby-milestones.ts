@@ -17,6 +17,16 @@ export const MAX_MILESTONE_NOTE_LENGTH = 500;
 /** The field the face picker submits under; empty is "guess from the title". */
 export const MILESTONE_EMOJI_FIELD = "emoji";
 /** The face a milestone nobody chose one for, and that no word in its title suggests. */
+/** The tick box for a big milestone. A hidden "off" goes first under the same name, as `SeasonalField` does. */
+export const MILESTONE_BIG_FIELD = "big";
+
+/** What the form said about `big`: true, false, or undefined where it did not mention it. */
+export function readMilestoneBig(formData: FormData): boolean | undefined {
+  const all = formData.getAll(MILESTONE_BIG_FIELD);
+  if (all.length === 0) return undefined;
+  return all[all.length - 1] === "on";
+}
+
 export const DEFAULT_MILESTONE_FACE = "⭐";
 
 /**

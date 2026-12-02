@@ -536,14 +536,19 @@ async function furnishMilestones(
   const today = todayInZone();
   const [y, m, d] = today.split("-").map(Number) as [number, number, number];
   const yearAgo = new Date(Date.UTC(y - 1, m - 1, d, 12)).toISOString().slice(0, 10);
-  const rows: { date: string; title: string; note?: string; emoji?: string }[] = [
-    { date: shiftDay(born, 38), title: da ? "Første smil" : "First smile", note: da ? "Til far, ved puslebordet. Vi grinede begge to." : "At Dad, on the changing table. We both laughed." },
+  // The first steps carry a picture, so the big card's banner has one to draw; the first
+  // smile is big without one, so the large face shows too.
+  const steps = await prisma.photo.create({
+    data: { homeId, contentType: "image/png", width: 1200, height: 800, bytes: pngBytes(1200, 800), thumbWidth: 600, thumbHeight: 400, thumbBytes: pngBytes(600, 400) },
+  });
+  const rows: { date: string; title: string; note?: string; emoji?: string; big?: boolean; photoId?: string }[] = [
+    { date: shiftDay(born, 38), title: da ? "Første smil" : "First smile", big: true, note: da ? "Til far, ved puslebordet. Vi grinede begge to." : "At Dad, on the changing table. We both laughed." },
     { date: shiftDay(born, 95), title: da ? "Grinede højt" : "Laughed out loud" },
     { date: shiftDay(born, 140), title: da ? "Vendte sig" : "Rolled over" },
     { date: shiftDay(born, 178), title: da ? "Første grød" : "First solid food", note: da ? "Havregrød. Det meste endte på hagesmækken." : "Porridge. Most of it ended up on the bib." },
     { date: yearAgo, title: da ? "Første tand" : "First tooth", note: da ? "Nederst i midten. Endelig!" : "Bottom middle. Finally!" },
     { date: shiftDay(born, 300), title: da ? "Lærte at kravle" : "Started crawling", note: da ? "Baglæns først, så forlæns efter kattens hale." : "Backwards first, then forwards after the cat's tail." },
-    { date: shiftDay(born, 352), title: da ? "Første skridt" : "First steps", emoji: "🎉" },
+    { date: shiftDay(born, 352), title: da ? "Første skridt" : "First steps", emoji: "🎉", big: true, photoId: steps.id, note: da ? "Tre skridt hen til mor i stuen." : "Three steps across the living room to Mum." },
     { date: shiftDay(born, 395), title: da ? "Første ord: \"mor\"" : "First word: \"mama\"" },
   ];
   await prisma.babyMilestone.createMany({

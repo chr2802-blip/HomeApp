@@ -13,6 +13,7 @@ import { MILESTONES, MILESTONE_SUGGESTIONS } from "@/lib/copy/baby";
 import {
   MAX_MILESTONE_NOTE_LENGTH,
   MAX_MILESTONE_TITLE_LENGTH,
+  MILESTONE_BIG_FIELD,
   MILESTONE_EMOJI_CHOICES,
   MILESTONE_EMOJI_FIELD,
   SUGGESTED_MILESTONES,
@@ -25,6 +26,7 @@ export type MilestoneDraft = {
   note: string | null;
   emoji: string | null;
   photoId: string | null;
+  big: boolean;
 };
 
 /**
@@ -56,7 +58,7 @@ export function MilestoneFields({ milestone, today, bornOn }: { milestone?: Mile
         <div className="space-y-1.5">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{say(MILESTONES.ideas)}</p>
           {/* One row, scrolled sideways, so the day and the note stay near the top. */}
-          <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+          <div data-sideways className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
             {SUGGESTED_MILESTONES.map((suggestion) => {
               const words = say(MILESTONE_SUGGESTIONS[suggestion.key]);
               const chosen = title === words;
@@ -113,6 +115,22 @@ export function MilestoneFields({ milestone, today, bornOn }: { milestone?: Mile
         initialEmoji={milestone?.emoji ?? ""}
         initialPhotoId={milestone?.photoId ?? null}
       />
+
+      {/* An unticked box says nothing, so a hidden "off" goes first and a tick's "on" wins. */}
+      <div className="space-y-1">
+        <input type="hidden" name={MILESTONE_BIG_FIELD} value="off" />
+        <label className="press-text flex min-h-8 items-center gap-2 text-sm font-medium text-slate-700">
+          <input
+            type="checkbox"
+            name={MILESTONE_BIG_FIELD}
+            value="on"
+            defaultChecked={milestone?.big ?? false}
+            className="h-4 w-4 rounded border-slate-300 accent-[var(--accent)]"
+          />
+          <span aria-hidden>★</span> {say(MILESTONES.big)}
+        </label>
+        <p className="text-xs text-slate-500">{say(MILESTONES.bigHint)}</p>
+      </div>
     </>
   );
 }
@@ -151,7 +169,9 @@ function FaceOrPhoto({ title, initialEmoji, initialPhotoId }: { title: string; i
   }
 
   return (
-    <fieldset className="space-y-1.5">
+    // min-w-0: a fieldset is as wide as its content by default, and its row of icons
+    // would push the whole sheet sideways on a phone.
+    <fieldset className="min-w-0 space-y-1.5">
       <legend className="text-sm font-medium text-slate-700">{say(MILESTONES.face)}</legend>
       <input type="hidden" name={MILESTONE_EMOJI_FIELD} value={emoji} />
       <input type="hidden" name={PHOTO_FIELD} value={photoId ?? ""} />
@@ -164,7 +184,7 @@ function FaceOrPhoto({ title, initialEmoji, initialPhotoId }: { title: string; i
         disabled={busy}
         onChange={(event) => choose(event.target.files?.[0])}
       />
-      <div className="-mx-5 flex gap-1 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+      <div data-sideways className="-mx-5 flex gap-1 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
         <FaceChoice selected={photoId !== null} onClick={() => input.current?.click()} label={say(MILESTONES.pickPhoto)}>
           {photoId ? (
             // eslint-disable-next-line @next/next/no-img-element -- served from a session-checked route
