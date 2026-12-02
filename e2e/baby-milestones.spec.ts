@@ -21,6 +21,16 @@ test.describe("baby milestones", () => {
 
     await page.getByRole("button", { name: "New milestone" }).click();
     const sheet = page.getByRole("dialog", { name: "New milestone" });
+    // The rows of chips and icons scroll inside themselves; the sheet never scrolls sideways
+    // (a fieldset is as wide as its content unless told otherwise, and took the sheet with it).
+    const overflow = await sheet.evaluate((root) =>
+      [...root.querySelectorAll("*")].filter((el) => {
+        const style = getComputedStyle(el);
+        // A visually hidden input (sr-only) is one pixel wide by design.
+        return el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && style.overflowX !== "visible" && !(el as HTMLElement).dataset.sideways;
+      }).map((el) => `${el.tagName}.${el.className} ${el.scrollWidth}>${el.clientWidth}`),
+    );
+    expect(overflow).toEqual([]);
     await sheet.getByRole("button", { name: "First tooth" }).click();
     await expect(sheet.getByLabel("What happened")).toHaveValue("First tooth");
     await sheet.getByLabel("A few words more").fill("Bottom middle.");
