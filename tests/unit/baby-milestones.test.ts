@@ -63,7 +63,7 @@ describe("a year ago today", () => {
     expect(yearsAgoDays("2028-02-29", 1)).toEqual([{ years: 1, day: "2027-02-28" }]);
   });
   it("counts the years in the line", () => {
-    expect(memoryLine({ title: "Første tand", date: "2025-12-02" }, "2026-12-02", "DA")).toBe("For 1 år siden i dag: Første tand");
+    expect(memoryLine({ title: "Første tand", date: "2025-12-02" }, "2026-12-02", "DA")).toBe("For et år siden i dag: Første tand");
     expect(memoryLine({ title: "First steps", date: "2024-12-02" }, "2026-12-02", "EN")).toBe("2 years ago today: First steps");
   });
 });

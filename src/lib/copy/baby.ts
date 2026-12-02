@@ -245,10 +245,8 @@ export const MILESTONES = {
   /** The timeline's month heading, the year written beside it by the page. */
   monthName: { EN: "MMMM", DA: "MMMM" },
   /** The dashboard's line on a quiet day: something that happened on this date before. */
-  yearsAgo: {
-    EN: { one: "{count} year ago today: {title}", other: "{count} years ago today: {title}" },
-    DA: { one: "For {count} år siden i dag: {title}", other: "For {count} år siden i dag: {title}" },
-  },
+  yearAgo: { EN: "A year ago today: {title}", DA: "For et år siden i dag: {title}" },
+  yearsAgo: { EN: "{count} years ago today: {title}", DA: "For {count} år siden i dag: {title}" },
 } as const satisfies Record<string, Phrase | Plural>;
 
 /** The firsts offered as chips in the add sheet (`SUGGESTED_MILESTONES`). */

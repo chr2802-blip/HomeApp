@@ -178,7 +178,12 @@ export const MEMORY_YEARS = 10;
  */
 export function memoryLine(memory: { title: string; date: string }, today: string, language: HomeLanguage): string {
   const years = Number(today.slice(0, 4)) - Number(memory.date.slice(0, 4));
-  return sayIn(language)(MILESTONES.yearsAgo, { count: years, title: memory.title });
+  const say = sayIn(language);
+  // "A year", not "1 year": the one-year line is its own phrase rather than a plural's
+  // `one`, because a plural's two forms must ask for the same slots.
+  return years === 1
+    ? say(MILESTONES.yearAgo, { title: memory.title })
+    : say(MILESTONES.yearsAgo, { count: String(years), title: memory.title });
 }
 
 /** The month a milestone's day falls in, as the timeline's heading key: `"yyyy-MM"`. */

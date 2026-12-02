@@ -378,27 +378,28 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
         // A feed finished a moment ago puts "carry on" beside that, rather than as a third
         // button beside the sides: three in a row of a tile's width are under 32px each.
         (state.lastAt || resumable) && (
-          <div className="flex items-center gap-1">
+          <div data-tile-feed-since>
+            {/* The button sits on the time's own line, so the line under it keeps the width. */}
+            <div className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">{state.lastAt && <Value>{durationWords(now - Date.parse(state.lastAt), language)}</Value>}</div>
+              {resumable && (
+                <button
+                  type="button"
+                  onClick={() => carryOn(resumable)}
+                  data-tile-feed-resume
+                  aria-label={say(BABY.continueFeed)}
+                  className="press-icon -my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-white"
+                >
+                  <PlayIcon />
+                </button>
+              )}
+            </div>
             {state.lastAt && (
-              <div data-tile-feed-since className="min-w-0 flex-1">
-                <Value>{durationWords(now - Date.parse(state.lastAt), language)}</Value>
-                <Detail>
-                  {state.lastSide
-                    ? say(TILES.feedAgoSide, { side: say(state.lastSide === "LEFT" ? TILES.leftShort : TILES.rightShort) })
-                    : say(TILES.feedAgo)}
-                </Detail>
-              </div>
-            )}
-            {resumable && (
-              <button
-                type="button"
-                onClick={() => carryOn(resumable)}
-                data-tile-feed-resume
-                aria-label={say(BABY.continueFeed)}
-                className="press-icon ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-white"
-              >
-                <PlayIcon />
-              </button>
+              <Detail>
+                {state.lastSide
+                  ? say(TILES.feedAgoSide, { side: say(state.lastSide === "LEFT" ? TILES.leftShort : TILES.rightShort) })
+                  : say(TILES.feedAgo)}
+              </Detail>
             )}
           </div>
         )
