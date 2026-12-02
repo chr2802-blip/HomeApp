@@ -11,7 +11,8 @@ import { sayIn, type Phrase, type Say } from "@/lib/copy/say";
 import { TILES } from "@/lib/copy/tiles";
 import { clockWords, durationWords } from "@/lib/baby-words";
 import { setDashboardTiles } from "@/app/actions/nav";
-import { finishBreastFeed, pressBreastSide, pressSleepPause, toggleSleep } from "@/app/actions/baby";
+import { finishBreastFeed, pressBreastSide, pressSleepPause, resumeFeed, resumeSleep, toggleSleep } from "@/app/actions/baby";
+import { RESUME_WITHIN_MS } from "@/lib/baby";
 import { useFollow } from "./use-follow";
 import { CREATE_PARAM } from "./create-button";
 import { BABY } from "@/lib/copy/baby";
@@ -39,6 +40,8 @@ export type TileView =
       pausedAt: string | null;
       /** When the last sleep ended, while none runs — what "awake for" counts from. */
       awakeSince: string | null;
+      /** A sleep stopped inside `RESUME_WITHIN_MS`, which the tile offers to carry on. */
+      resumable: { id: string; startedAt: string; endedAt: string; awake: number } | null;
     }
   | {
       kind: "feed";
@@ -53,6 +56,8 @@ export type TileView =
       lastAt: string | null;
       /** The side the last breast feed was on, running or not. */
       lastSide: "LEFT" | "RIGHT" | null;
+      /** A breast feed finished inside `RESUME_WITHIN_MS`, which the tile offers to carry on. */
+      resumable: { id: string; endedAt: string; fed: number } | null;
     }
   | { kind: "recipe" }
   | { kind: "list"; id: string; title: string; face: string | null; open: number; total: number };
@@ -162,9 +167,13 @@ function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "s
     awake: view.awake,
     pausedAt: view.pausedAt,
     awakeSince: view.awakeSince,
+    resumable: view.resumable,
   });
   const { since, awakeSince, pausedAt } = state;
   const now = useNow(since !== null && pausedAt === null, awakeSince !== null);
+  // Only inside the window, read against the tile's own clock so the offer goes when it ends.
+  const resumable =
+    !since && state.resumable && now - Date.parse(state.resumable.endedAt) <= RESUME_WITHIN_MS ? state.resumable : null;
   if (!view.baby) {
     return (
       <LinkTile href="/baby">
@@ -176,10 +185,20 @@ function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "s
   }
   const start = () =>
     startTransition(async () => {
-      show({ ...state, since: new Date().toISOString(), awake: 0, pausedAt: null, awakeSince: null });
+      show({ ...state, id: null, since: new Date().toISOString(), awake: 0, pausedAt: null, awakeSince: null, resumable: null });
       const form = new FormData();
       form.set("to", "asleep");
       await toggleSleep(form);
+    });
+  // The sleep just ended picked up again, the gap banked as awake inside it — `/baby`'s
+  // "Carry on sleeping", one press from where the baby was put back down.
+  const carryOn = (sleep: NonNullable<typeof resumable>) =>
+    startTransition(async () => {
+      const gap = Math.max(0, Math.floor((Date.now() - Date.parse(sleep.endedAt)) / 1000));
+      show({ id: sleep.id, since: sleep.startedAt, awake: sleep.awake + gap, pausedAt: null, awakeSince: null, resumable: null });
+      const form = new FormData();
+      form.set("id", sleep.id);
+      await resumeSleep(form);
     });
   if (since) {
     // Running, the tile is the feed tile's twin: pause or end. Paused, the clock stands
@@ -200,7 +219,7 @@ function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "s
       });
     const stop = () =>
       startTransition(async () => {
-        show({ ...state, id: null, since: null, pausedAt: null, awakeSince: pausedAt ?? new Date().toISOString() });
+        show({ ...state, id: null, since: null, pausedAt: null, awakeSince: pausedAt ?? new Date().toISOString(), resumable: null });
         const form = new FormData();
         form.set("to", "awake");
         await toggleSleep(form);
@@ -224,6 +243,31 @@ function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "s
           </button>
           <button type="button" onClick={stop} data-tile-sleep-finish aria-label={say(TILES.finish)} className={`${TILE_PILL} ${TILE_STRONG}`}>
             <StopIcon />
+          </button>
+        </div>
+      </Frame>
+    );
+  }
+  if (resumable && awakeSince) {
+    // Woken a moment ago, the tile asks which, as `/baby` does: carry the sleep on, or a new one.
+    return (
+      <Frame glyph="💤" label={say(TILES.sleepLabel)}>
+        <Link href="/baby" className="press-text block" data-tile-sleep="resumable">
+          <Value>{durationWords(now - Date.parse(awakeSince), language)}</Value>
+          <Detail>{say(TILES.awake)}</Detail>
+        </Link>
+        <div className="mt-1 flex gap-1">
+          <button
+            type="button"
+            onClick={() => carryOn(resumable)}
+            data-tile-sleep-resume
+            aria-label={say(BABY.continueSleep)}
+            className={`${TILE_PILL} ${TILE_STRONG}`}
+          >
+            <PlayIcon />
+          </button>
+          <button type="button" onClick={start} data-tile-sleep-new aria-label={say(BABY.newSleep)} className={`${TILE_PILL} ${TILE_PLAIN}`}>
+            {say(TILES.newOne)}
           </button>
         </div>
       </Frame>
@@ -255,12 +299,15 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
     side: view.side,
     lastAt: view.lastAt,
     lastSide: view.lastSide,
+    resumable: view.resumable,
   });
   // The clock is time actually fed: the banked seconds, plus the side running now. A
   // pause stops it, because a parent reading it wants to know how long the baby has fed.
   const begun = state.id !== null || state.side !== null;
   const now = useNow(state.runningSince !== null, !begun && state.lastAt !== null);
   const clock = state.fed * 1000 + (state.runningSince ? Math.max(0, now - Date.parse(state.runningSince)) : 0);
+  const resumable =
+    !begun && state.resumable && now - Date.parse(state.resumable.endedAt) <= RESUME_WITHIN_MS ? state.resumable : null;
   if (!view.baby) {
     return (
       <LinkTile href="/baby">
@@ -282,6 +329,7 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
         side: pausing ? null : side,
         lastSide: side,
         lastAt: null,
+        resumable: null,
       });
       const form = new FormData();
       form.set("side", side);
@@ -293,10 +341,19 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
   const finish = () =>
     startTransition(async () => {
       if (!state.id) return;
-      show({ id: null, fed: 0, runningSince: null, side: null, lastAt: new Date().toISOString(), lastSide: state.lastSide });
+      show({ id: null, fed: 0, runningSince: null, side: null, lastAt: new Date().toISOString(), lastSide: state.lastSide, resumable: null });
       const form = new FormData();
       form.set("id", state.id);
       await finishBreastFeed(form);
+    });
+  // The feed just finished picked up again, paused with its sides kept — `/baby`'s "Carry
+  // on". The tile then reads as any paused feed: its clock, and a side to go on with.
+  const carryOn = (feed: NonNullable<typeof resumable>) =>
+    startTransition(async () => {
+      show({ ...state, id: feed.id, fed: feed.fed, runningSince: null, side: null, lastAt: null, resumable: null });
+      const form = new FormData();
+      form.set("id", feed.id);
+      await resumeFeed(form);
     });
   const pill = "press-button h-8 min-w-0 flex-1 truncate rounded-full border px-1 text-xs font-semibold";
   const plain = "border-slate-200 bg-white text-slate-700";
@@ -307,7 +364,8 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
       : say(TILES.feedIdle);
   // Running, the two buttons are what can be done to a feed under way: pause it or end it.
   // Paused (or not begun), they are the sides, because carrying on means choosing one; a
-  // paused feed is ended from /baby, which the clock leads to.
+  // paused feed is ended from /baby, which the clock leads to. A feed finished a moment
+  // ago puts "carry on" in front of them; a side pressed instead starts a new one.
   return (
     <Frame glyph="🍼" label={label} live={state.side !== null}>
       {begun ? (
@@ -357,7 +415,19 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
             </button>
           </>
         ) : (
-          (["LEFT", "RIGHT"] as const).map((side) => (
+          <>
+          {resumable && (
+            <button
+              type="button"
+              onClick={() => carryOn(resumable)}
+              data-tile-feed-resume
+              aria-label={say(BABY.continueFeed)}
+              className={`${pill} grid place-items-center border-[var(--accent)] bg-[var(--accent)] text-white`}
+            >
+              <PlayIcon />
+            </button>
+          )}
+          {(["LEFT", "RIGHT"] as const).map((side) => (
             <button
               key={side}
               type="button"
@@ -368,7 +438,8 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
             >
               {say(side === "LEFT" ? TILES.leftShort : TILES.rightShort)}
             </button>
-          ))
+          ))}
+          </>
         )}
       </div>
     </Frame>

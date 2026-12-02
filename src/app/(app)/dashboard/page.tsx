@@ -34,6 +34,8 @@ import {
   lastBreastSide,
   lastFeed,
   readBabyDetails,
+  resumableFeed,
+  resumableSleep,
   sleepState,
   type BreastDetails,
 } from "@/lib/baby";
@@ -224,6 +226,10 @@ export default async function DashboardPage() {
   const breastFeeds = babyEvents.filter((event) => feedMethodOf(event) === "BREAST");
   const lastBreast = lastFeed(breastFeeds, new Date());
   const feedDetails = runningFeed ? (readBabyDetails("FEED", runningFeed.details).details as BreastDetails) : null;
+  // A sleep or feed stopped a moment ago, which the tile offers to carry on as `/baby` does.
+  const wakeful = runningSleep ? null : resumableSleep(babyEvents, new Date());
+  const pausedFeed = runningFeed ? null : resumableFeed(babyEvents, new Date());
+  const pausedFeedDetails = pausedFeed ? (readBabyDetails("FEED", pausedFeed.details).details as BreastDetails) : null;
   const tileViews: Record<string, TileView> = {};
   for (const choice of tiles) {
     if (!choice) continue;
@@ -241,6 +247,14 @@ export default async function DashboardPage() {
         awake: runningSleep ? readBabyDetails("SLEEP", runningSleep.details).details.awake : 0,
         pausedAt: runningSleep ? readBabyDetails("SLEEP", runningSleep.details).details.pausedAt : null,
         awakeSince: sleepNow && !sleepNow.asleep ? sleepNow.since.toISOString() : null,
+        resumable: wakeful?.endedAt
+          ? {
+              id: wakeful.id,
+              startedAt: wakeful.startedAt.toISOString(),
+              endedAt: wakeful.endedAt.toISOString(),
+              awake: readBabyDetails("SLEEP", wakeful.details).details.awake,
+            }
+          : null,
       };
     else if (choice === "feed")
       tileViews[choice] = {
@@ -252,6 +266,10 @@ export default async function DashboardPage() {
         side: feedDetails?.running ?? null,
         lastAt: lastBreast && !lastBreast.running ? lastBreast.at.toISOString() : null,
         lastSide: lastBreastSide(breastFeeds),
+        resumable:
+          pausedFeed?.endedAt && pausedFeedDetails
+            ? { id: pausedFeed.id, endedAt: pausedFeed.endedAt.toISOString(), fed: pausedFeedDetails.left + pausedFeedDetails.right }
+            : null,
       };
   }
   const tileLists: TileList[] = allLists.map((list) => ({ id: list.id, title: list.title, face: faceOf(list) }));

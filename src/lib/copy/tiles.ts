@@ -23,6 +23,7 @@ export const TILES = {
   finish: { EN: "End", DA: "Afslut" },
   paused: { EN: "Paused", DA: "På pause" },
   carryOn: { EN: "Carry on", DA: "Fortsæt" },
+  newOne: { EN: "New", DA: "Ny" },
   leftShort: { EN: "L", DA: "V" },
   rightShort: { EN: "R", DA: "H" },
   noBaby: { EN: "set up the baby log", DA: "opret babyloggen" },

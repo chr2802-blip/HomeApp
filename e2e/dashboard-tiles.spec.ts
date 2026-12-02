@@ -80,6 +80,15 @@ test.describe("the dashboard's tiles", () => {
     await page.getByRole("button", { name: "End" }).click();
     await expect(page.getByRole("button", { name: "Left" })).toBeVisible();
     await expect(page.locator("[data-tile-feed-finish]")).toHaveCount(0);
+
+    // Finished a moment ago, the feed can be carried on, as on /baby: paused, its time kept.
+    await page.getByRole("button", { name: "Carry on", exact: true }).click();
+    await expect(clock).toBeVisible();
+    await expect(page.locator("[data-tile-feed-resume]")).toHaveCount(0);
+    await page.reload();
+    await expect(clock).toBeVisible();
+    await page.getByRole("button", { name: "Left" }).click();
+    await expect(page.getByRole("button", { name: "End" })).toBeEnabled();
   });
 
   test("run a sleep with pause and end, the clock standing still while paused", async ({ page }) => {
@@ -110,7 +119,17 @@ test.describe("the dashboard's tiles", () => {
     await page.getByRole("button", { name: "Carry on" }).click();
     await expect(page.locator("[data-tile-sleep=running]")).toBeVisible();
     await page.getByRole("button", { name: "End" }).click();
-    await expect(page.locator("[data-tile-sleep=idle]")).toBeVisible();
     await expect(page.locator("[data-tile-sleep-finish]")).toHaveCount(0);
+
+    // Woken a moment ago, the tile asks which, as /baby does: carry the sleep on, or a new one.
+    await expect(page.locator("[data-tile-sleep=resumable]")).toBeVisible();
+    await page.getByRole("button", { name: "Carry on sleeping" }).click();
+    await expect(page.locator("[data-tile-sleep=running]")).toBeVisible();
+    await page.reload();
+    await expect(page.locator("[data-tile-sleep=running]")).toBeVisible();
+    await page.getByRole("button", { name: "End" }).click();
+    await page.getByRole("button", { name: "A new sleep" }).click();
+    await expect(page.locator("[data-tile-sleep=running]")).toBeVisible();
+    await expect(page.locator("[data-tile-sleep=running]")).toContainText("0:0");
   });
 });

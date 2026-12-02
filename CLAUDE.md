@@ -1285,7 +1285,10 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
   (`BABY_LOOKBACK_MS` on the dashboard) and otherwise just offering to start. The baby actions
   revalidate `/dashboard` as well as `/baby`, whose tiles follow like the page does.
 - **A timer stopped is carried on, not restarted, for `RESUME_WITHIN_MS` (30 min)** —
-  `resumableFeed` / `resumableSleep`, offered beside "new", never instead of it. A breast
+  `resumableFeed` / `resumableSleep`, offered beside "new", never instead of it — on
+  `/baby` and on the dashboard's tiles alike (▶ beside "New" for a sleep, ▶ before V/H
+  for a feed; the page hands each tile its `resumable`, and the tile drops the offer
+  itself once the window has passed on its own clock). A breast
   feed comes back paused with its sides kept (`resumeFeed`); a sleep comes back with the
   gap banked into `details.awake` (`resumeSleep`), and **a sleep's length is always
   `sleptMs` — its span less `awake`** (the timeline, the tiles and the charts' hours).
