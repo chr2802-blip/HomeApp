@@ -1167,6 +1167,8 @@ model BabyMilestone {
   note        String?
   emoji       String?
   photoId     String?
+  /// One of the big ones: drawn as a large card across the timeline, and what "Only the big ones" keeps.
+  big         Boolean  @default(false)
   /// Who wrote it down. SetNull: a member leaving does not take the baby's first steps with them.
   createdById String?
   createdAt   DateTime @default(now())

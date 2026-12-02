@@ -234,7 +234,6 @@ export const MILESTONES = {
     EN: "The milestone is taken off the timeline for everyone. It cannot be undone.",
     DA: "Milepælen fjernes fra tidslinjen for alle. Det kan ikke fortrydes.",
   },
-  actionsFor: { EN: "Actions for {title}", DA: "Handlinger for {title}" },
   born: { EN: "Born", DA: "Født" },
   bornOn: { EN: "Birthday", DA: "Fødselsdag" },
   bornHint: {
@@ -247,6 +246,11 @@ export const MILESTONES = {
   /** The dashboard's line on a quiet day: something that happened on this date before. */
   yearAgo: { EN: "A year ago today: {title}", DA: "For et år siden i dag: {title}" },
   yearsAgo: { EN: "{count} years ago today: {title}", DA: "For {count} år siden i dag: {title}" },
+  big: { EN: "A big milestone", DA: "Stor milepæl" },
+  bigHint: { EN: "Drawn large on the timeline, with the picture across the card.", DA: "Vises stort på tidslinjen, med billedet hen over kortet." },
+  makeBig: { EN: "Make it a big one", DA: "Gør til stor milepæl" },
+  makeSmall: { EN: "Make it an ordinary one", DA: "Gør til almindelig milepæl" },
+  onlyBig: { EN: "Only the big ones", DA: "Kun de store" },
 } as const satisfies Record<string, Phrase | Plural>;
 
 /** The firsts offered as chips in the add sheet (`SUGGESTED_MILESTONES`). */

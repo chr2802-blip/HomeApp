@@ -98,7 +98,10 @@ top-level `await` must be `.mts`, because `tsx` compiles a `.ts` as CommonJS her
 `DRY_GOODS`. **To screenshot a picture being chosen**, `--photo` does it: there is no image file in the
 repo and no PIL in the container, so it draws one in the page (`canvas.toDataURL`) and
 hands its bytes to `setInputFiles({ name, mimeType, buffer })` — copy that for an e2e spec. A row's three dots are the
-button named "Actions for <name>", clickable once it carries `data-ready`.
+button named "Actions for <name>", clickable once it carries `data-ready` (`"true"` — React
+writes a boolean `data-*` as the word, so `toHaveAttribute("data-ready", "")` never passes).
+`ItemMenu`'s `label` is the thing's *name*: it adds "Actions for" itself, so handing it a
+phrase that already says so reads "Actions for Actions for …".
 
 **Restart `npm run dev` after `prisma generate`.** A dev server already running keeps the
 client it loaded, so a column added to the schema reads as `undefined` — a new boolean is
@@ -1355,6 +1358,9 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
   `Baby.bornOn` (set in the baby's settings), drawn only where known. The log owns the
   page's "+" (portalled over every tab), so on this tab it opens the panel's sheet by
   event (`MILESTONE_ADD`). Suggested firsts carry no "typical age" on purpose.
+  **A milestone can be a big one** (`BabyMilestone.big`, the "Stor milepæl" tick box, or
+  the three dots' `setMilestoneBig`): a card across the whole line, picture on top. "Only
+  the big ones" narrows to them, is drawn only once there is one, and starts off.
 
 ### A list can fill the household's Nemlig basket, after the household has checked it
 
