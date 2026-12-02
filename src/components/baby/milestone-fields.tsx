@@ -13,6 +13,7 @@ import { MILESTONES, MILESTONE_SUGGESTIONS } from "@/lib/copy/baby";
 import {
   MAX_MILESTONE_NOTE_LENGTH,
   MAX_MILESTONE_TITLE_LENGTH,
+  MILESTONE_BIG_FIELD,
   MILESTONE_EMOJI_CHOICES,
   MILESTONE_EMOJI_FIELD,
   SUGGESTED_MILESTONES,
@@ -25,6 +26,7 @@ export type MilestoneDraft = {
   note: string | null;
   emoji: string | null;
   photoId: string | null;
+  big: boolean;
 };
 
 /**
@@ -113,6 +115,22 @@ export function MilestoneFields({ milestone, today, bornOn }: { milestone?: Mile
         initialEmoji={milestone?.emoji ?? ""}
         initialPhotoId={milestone?.photoId ?? null}
       />
+
+      {/* An unticked box says nothing, so a hidden "off" goes first and a tick's "on" wins. */}
+      <div className="space-y-1">
+        <input type="hidden" name={MILESTONE_BIG_FIELD} value="off" />
+        <label className="press-text flex min-h-8 items-center gap-2 text-sm font-medium text-slate-700">
+          <input
+            type="checkbox"
+            name={MILESTONE_BIG_FIELD}
+            value="on"
+            defaultChecked={milestone?.big ?? false}
+            className="h-4 w-4 rounded border-slate-300 accent-[var(--accent)]"
+          />
+          <span aria-hidden>★</span> {say(MILESTONES.big)}
+        </label>
+        <p className="text-xs text-slate-500">{say(MILESTONES.bigHint)}</p>
+      </div>
     </>
   );
 }

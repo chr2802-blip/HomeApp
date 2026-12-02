@@ -15,6 +15,7 @@ import {
   MAX_MILESTONE_NOTE_LENGTH,
   MAX_MILESTONE_TITLE_LENGTH,
   isDay,
+  readMilestoneBig,
   readMilestoneEmoji,
 } from "@/lib/baby-milestones";
 
@@ -63,7 +64,7 @@ async function readMilestone(formData: FormData, homeId: string, language: Param
   const photo = await readPhotoChoice(formData, homeId, language);
   if (!photo.ok) return { ok: false as const, error: photo.error };
   const note = (form.fields.note ?? "").trim().slice(0, MAX_MILESTONE_NOTE_LENGTH) || null;
-  return { ok: true as const, baby, title, date, note, emoji: readMilestoneEmoji(formData), photoId: photo.photoId };
+  return { ok: true as const, baby, title, date, note, emoji: readMilestoneEmoji(formData), big: readMilestoneBig(formData), photoId: photo.photoId };
 }
 
 export async function createMilestone(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -79,6 +80,7 @@ export async function createMilestone(_prev: ActionResult, formData: FormData): 
       note: read.note,
       emoji: read.emoji ?? null,
       photoId: read.photoId ?? null,
+      big: read.big ?? false,
       createdById: user.id,
     },
   });
@@ -102,11 +104,22 @@ export async function updateMilestone(_prev: ActionResult, formData: FormData): 
       note: read.note,
       ...(read.emoji !== undefined && { emoji: read.emoji }),
       ...(read.photoId !== undefined && { photoId: read.photoId }),
+      ...(read.big !== undefined && { big: read.big }),
     },
   });
   await discardReplaced(user.homeId, existing.photoId, read.photoId);
   refresh(user.homeId);
   return ok();
+}
+
+/** The three dots' "make it a big one" and back: says what it should end up as, never "flip". */
+export async function setMilestoneBig(formData: FormData): Promise<void> {
+  const user = await requireHomeUser();
+  const id = String(formData.get("milestoneId") ?? "");
+  const big = readMilestoneBig(formData);
+  if (!id || big === undefined) return;
+  await homeDb(user.homeId).babyMilestone.updateMany({ where: { id }, data: { big } });
+  refresh(user.homeId);
 }
 
 export async function deleteMilestone(formData: FormData): Promise<void> {

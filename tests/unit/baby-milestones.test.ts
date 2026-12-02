@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageOn, ageParts, guessMilestoneFace, memoryLine, milestoneFace, readMilestoneEmoji, yearsAgoDays } from "@/lib/baby-milestones";
+import { ageOn, ageParts, guessMilestoneFace, memoryLine, milestoneFace, readMilestoneBig, readMilestoneEmoji, yearsAgoDays } from "@/lib/baby-milestones";
 
 describe("ageParts", () => {
   it("counts whole months, then weeks and days", () => {
@@ -65,5 +65,18 @@ describe("a year ago today", () => {
   it("counts the years in the line", () => {
     expect(memoryLine({ title: "Første tand", date: "2025-12-02" }, "2026-12-02", "DA")).toBe("For et år siden i dag: Første tand");
     expect(memoryLine({ title: "First steps", date: "2024-12-02" }, "2026-12-02", "EN")).toBe("2 years ago today: First steps");
+  });
+});
+
+describe("readMilestoneBig", () => {
+  const form = (...values: string[]) => {
+    const data = new FormData();
+    for (const value of values) data.append("big", value);
+    return data;
+  };
+  it("reads the last of the hidden off and the ticked on", () => {
+    expect(readMilestoneBig(form())).toBeUndefined();
+    expect(readMilestoneBig(form("off"))).toBe(false);
+    expect(readMilestoneBig(form("off", "on"))).toBe(true);
   });
 });
