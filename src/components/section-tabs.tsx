@@ -35,6 +35,16 @@ export const SECTIONS: { href: string; key: keyof typeof APP.sections }[][] = [
     { href: "/baby?tab=charts", key: "babyCharts" },
     { href: "/baby?tab=milestones", key: "babyMilestones" },
   ],
+  [
+    { href: "/wardrobe", key: "clothes" },
+    { href: "/outfits", key: "outfits" },
+    { href: "/outfit-plan", key: "outfitPlan" },
+  ],
+  [
+    { href: "/knitting", key: "knittingProjects" },
+    { href: "/yarn", key: "yarn" },
+    { href: "/patterns", key: "patterns" },
+  ],
   SETTINGS_TABS.map((tab) => ({ href: tab.href, key: tab.key })),
 ];
 
