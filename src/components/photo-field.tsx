@@ -10,6 +10,22 @@ import { PHOTOS } from "@/lib/copy/photos";
 import { sayIn } from "@/lib/copy/say";
 
 /**
+ * Shrinks a picked file in the browser and uploads both sizes, answering the stored id.
+ * Throws a `PhotoError` with words a person can read when the server refuses it — the
+ * one path every picker here (`PhotoField`, a milestone's icon-or-picture) goes through.
+ */
+export async function uploadPhoto(file: File, language: Parameters<typeof sayIn>[0]): Promise<string> {
+  const prepared = await preparePhoto(file, language);
+  const upload = new FormData();
+  upload.set("photo", prepared.full, "photo.jpg");
+  upload.set("thumb", prepared.thumb, "thumb.jpg");
+  const response = await fetch("/api/photos", { method: "POST", body: upload });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new PhotoError(body.error ?? sayIn(language)(PHOTOS.couldNotSave));
+  return String(body.id);
+}
+
+/**
  * Picking a picture for whatever the surrounding form is about.
  *
  * The picture is shrunk and uploaded the moment it is chosen, and the form itself only
@@ -46,17 +62,7 @@ export function PhotoField({
     setBusy(true);
     setError(null);
     try {
-      const prepared = await preparePhoto(file, language);
-
-      const upload = new FormData();
-      upload.set("photo", prepared.full, "photo.jpg");
-      upload.set("thumb", prepared.thumb, "thumb.jpg");
-
-      const response = await fetch("/api/photos", { method: "POST", body: upload });
-      const body = await response.json().catch(() => ({}));
-
-      if (!response.ok) throw new PhotoError(body.error ?? say(PHOTOS.couldNotSave));
-      setPhotoId(String(body.id));
+      setPhotoId(await uploadPhoto(file, language));
     } catch (cause) {
       // Anything that is not the library's own wording is a failed request rather than
       // a bad file, and saying so is more use than repeating a network error.

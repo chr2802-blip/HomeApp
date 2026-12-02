@@ -189,7 +189,7 @@ export default async function DashboardPage() {
         trackSleep: true,
         trackBreast: true,
         // "A year ago today": a milestone on this date in an earlier year, the latest
-        // year first — drawn under the greeting only on a quiet day (`memoryLine`).
+        // year first — drawn under the greeting that whole day (`memoryLine`).
         milestones: {
           where: { date: { in: yearsAgoDays(today, MEMORY_YEARS).map((ago) => ago.day) } },
           orderBy: [{ date: "desc" }, { createdAt: "asc" }],
@@ -315,10 +315,10 @@ export default async function DashboardPage() {
             <h1 className="mt-0.5 text-2xl">{greeting(firstName, now, user.homeLanguage)}</h1>
             {/* One line under the greeting, never two — the header shares its height with
                 the week's ring, and a second line is height the first screen needs. A
-                streak running is the better thing to say, so it wins; otherwise the day
-                is said in words. */}
+                baby's milestone on this date in an earlier year wins the whole day (it
+                comes once a year); then a streak running; otherwise the day in words. */}
             <p className="mt-1 text-xs text-slate-500">
-              {memory && !dinner?.suggestable && mine.length === 0
+              {memory
                 ? memoryLine(memory, today, user.homeLanguage)
                 : streak.weeks > 0
                 ? streakLine(streak, user.homeLanguage)

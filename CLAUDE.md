@@ -345,7 +345,9 @@ one is a place a new screen inherits the warmth without anybody remembering to a
   situation first (tonight's dinner, else work due, else a quiet day) and only the wording
   rotates, **once a day and the same for everybody** — so it is never cheerful about three
   overdue jobs, and never a different sentence on every refresh. It shares one line with
-  the streak, and the streak wins: the header's height is the dashboard's first screen.
+  the streak, and the streak wins — except on the day a baby milestone turns a year or
+  more (`memoryLine`, `src/lib/baby-milestones.ts`), which wins over both, by the
+  household's choice: the header's height is the dashboard's first screen.
 - **A set of alternative phrasings is keyed, not listed** (`DAY_LINE.calm.first`, not
   `[…]`): `tests/unit/language.test.ts` does not walk arrays, so a phrase in one would
   escape every check that holds the two languages together.
@@ -1345,6 +1347,14 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
   `?to=` (the last day drawn) are the page's whole state.
 - `db:demo` gives the `flat` and `da` homes a fortnight of log, with a nap running if the
   seed runs during one.
+- **Milestones are the third tab** (`?tab=milestones`, `MilestonesPanel`): `BabyMilestone`,
+  a day (`"yyyy-MM-dd"`) with a title, note, and a face — a picture, a chosen icon from
+  `MILESTONE_EMOJI_CHOICES`, or null for "guess from the title" (`milestoneFace`, never a
+  stored guess). **Not a `BabyEvent` kind**: an event is an instant with a length the
+  charts count; a milestone is a day with a story. The age on each card is `ageOn` from
+  `Baby.bornOn` (set in the baby's settings), drawn only where known. The log owns the
+  page's "+" (portalled over every tab), so on this tab it opens the panel's sheet by
+  event (`MILESTONE_ADD`). Suggested firsts carry no "typical age" on purpose.
 
 ### A list can fill the household's Nemlig basket, after the household has checked it
 

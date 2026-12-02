@@ -172,9 +172,9 @@ export const MEMORY_YEARS = 10;
 
 /**
  * The dashboard's line for a milestone that happened on this date in an earlier year.
- * It takes the greeting's one line only on a quiet day — no dinner to name, nothing due
- * for you — and on that day it wins over the streak, because it comes once a year and
- * the streak comes every week.
+ * It takes the greeting's one line for the whole day, over the streak and the day's
+ * dinner and work, by the household's choice (2026-12-02): it comes once a year, and the
+ * dinner and what is due are drawn in "Today" just below anyway.
  */
 export function memoryLine(memory: { title: string; date: string }, today: string, language: HomeLanguage): string {
   const years = Number(today.slice(0, 4)) - Number(memory.date.slice(0, 4));

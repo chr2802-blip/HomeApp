@@ -6,7 +6,8 @@ import { Modal } from "@/components/modal";
 import { DialogForm } from "@/components/form-dialog";
 import { ItemMenu } from "@/components/item-menu";
 import { EmptyState } from "@/components/ui";
-import { PhotoBanner } from "@/components/photo";
+import { PhotoThumb } from "@/components/photo";
+import { PhotoOpener } from "@/components/photo-opener";
 import { sayIn } from "@/lib/copy/say";
 import { MILESTONES } from "@/lib/copy/baby";
 import { DATE } from "@/lib/copy/dates";
@@ -118,7 +119,7 @@ function MilestoneCard({
   const face = milestoneFace(milestone);
 
   return (
-    <li className={`relative mb-4 pl-9 md:w-1/2 md:pl-0 ${side === "left" ? "md:pr-8" : "md:ml-auto md:pl-8"}`}>
+    <li data-milestone={milestone.id} className={`relative mb-4 pl-9 md:w-1/2 md:pl-0 ${side === "left" ? "md:pr-8" : "md:ml-auto md:pl-8"}`}>
       {/* The dot on the line, level with the card's date. */}
       <span
         aria-hidden
@@ -129,9 +130,16 @@ function MilestoneCard({
       <article className="flex overflow-hidden rounded-2xl bg-white shadow-sm">
         <div className="min-w-0 flex-1 p-4">
           <div className="flex items-start gap-3">
-            <span aria-hidden className="accent-tint-bg flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl leading-none">
-              {face}
-            </span>
+            {/* A picture takes the icon's place, and opens across the screen when pressed. */}
+            {milestone.photoId ? (
+              <PhotoOpener photoId={milestone.photoId} alt={milestone.title} className="h-12 w-12 shrink-0 overflow-hidden rounded-xl">
+                <PhotoThumb photoId={milestone.photoId} alt={milestone.title} className="h-full w-full" />
+              </PhotoOpener>
+            ) : (
+              <span aria-hidden className="accent-tint-bg flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl leading-none">
+                {face}
+              </span>
+            )}
             <div className="min-w-0 flex-1">
               <h3 className="font-display text-lg leading-snug text-slate-900">{milestone.title}</h3>
               {age && <p className="mt-0.5 text-sm font-medium text-[var(--accent-text)]">{age}</p>}
@@ -151,7 +159,6 @@ function MilestoneCard({
             </ItemMenu>
           </div>
           {milestone.note && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">{milestone.note}</p>}
-          {milestone.photoId && <PhotoBanner photoId={milestone.photoId} alt={milestone.title} className="mt-3" />}
         </div>
         <div className="flex w-16 shrink-0 flex-col items-center justify-center border-l border-slate-100 px-1 py-3 text-center">
           <span className="text-xs font-medium text-slate-500">{readDayInZone(milestone.date, DATE.month, language)}</span>
