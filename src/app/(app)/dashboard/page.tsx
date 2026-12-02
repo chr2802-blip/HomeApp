@@ -39,6 +39,7 @@ import {
   sleepState,
   type BreastDetails,
 } from "@/lib/baby";
+import { MEMORY_YEARS, memoryLine, yearsAgoDays } from "@/lib/baby-milestones";
 
 /** How far back the tiles look for the last sleep or feed; past this they just offer to start. */
 const BABY_LOOKBACK_MS = 3 * 24 * 3600_000;
@@ -187,6 +188,14 @@ export default async function DashboardPage() {
       select: {
         trackSleep: true,
         trackBreast: true,
+        // "A year ago today": a milestone on this date in an earlier year, the latest
+        // year first — drawn under the greeting only on a quiet day (`memoryLine`).
+        milestones: {
+          where: { date: { in: yearsAgoDays(today, MEMORY_YEARS).map((ago) => ago.day) } },
+          orderBy: [{ date: "desc" }, { createdAt: "asc" }],
+          take: 1,
+          select: { title: true, date: true },
+        },
         events: {
           where: {
             kind: { in: ["SLEEP", "FEED"] },
@@ -218,6 +227,7 @@ export default async function DashboardPage() {
 
   const tiles = readTiles(user.dashboardTiles, new Set(allLists.map((list) => list.id)));
   const babyEvents = baby?.events ?? [];
+  const memory = baby?.milestones[0] ?? null;
   const runningSleep = babyEvents.find((event) => event.kind === "SLEEP" && !event.endedAt);
   const runningFeed = babyEvents.find(
     (event) => event.kind === "FEED" && !event.endedAt && readBabyDetails("FEED", event.details).details.method === "BREAST",
@@ -308,7 +318,9 @@ export default async function DashboardPage() {
                 streak running is the better thing to say, so it wins; otherwise the day
                 is said in words. */}
             <p className="mt-1 text-xs text-slate-500">
-              {streak.weeks > 0
+              {memory && !dinner?.suggestable && mine.length === 0
+                ? memoryLine(memory, today, user.homeLanguage)
+                : streak.weeks > 0
                 ? streakLine(streak, user.homeLanguage)
                 : dayLine(
                     {

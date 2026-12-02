@@ -1,4 +1,4 @@
-import type { Phrase } from "./say";
+import type { Phrase, Plural } from "./say";
 
 /** The baby log: its page, its sheets, and how an entry is read back. */
 export const BABY = {
@@ -201,3 +201,78 @@ export const BABY = {
     DA: "Registreringen fjernes fra logbogen for alle. Det kan ikke fortrydes.",
   },
 } as const satisfies Record<string, Phrase>;
+
+/** The milestones tab: a timeline of firsts, and the sheet that writes one down. */
+export const MILESTONES = {
+  title: { EN: "Milestones", DA: "Milepæle" },
+  emptyTitle: { EN: "No milestones yet", DA: "Ingen milepæle endnu" },
+  emptyHint: {
+    EN: "The first smile, the first tooth, the first steps: write them down here as they happen.",
+    DA: "Det første smil, den første tand, de første skridt: skriv dem ned her, når de sker.",
+  },
+  add: { EN: "New milestone", DA: "Ny milepæl" },
+  edit: { EN: "Edit milestone", DA: "Rediger milepæl" },
+  save: { EN: "Save milestone", DA: "Gem milepæl" },
+  whatHappened: { EN: "What happened", DA: "Hvad skete der" },
+  ideas: { EN: "Ideas", DA: "Idéer" },
+  day: { EN: "Day", DA: "Dag" },
+  note: { EN: "A few words more", DA: "Lidt mere om det" },
+  notePlaceholder: { EN: "Where you were, what it was like…", DA: "Hvor I var, hvordan det var…" },
+  face: { EN: "Icon", DA: "Ikon" },
+  guessFace: { EN: "Pick for me", DA: "Vælg for mig" },
+  photo: { EN: "Picture", DA: "Billede" },
+  titleRequired: { EN: "Write what happened", DA: "Skriv hvad der skete" },
+  badDay: { EN: "Choose the day it happened", DA: "Vælg dagen, det skete" },
+  notYet: { EN: "That day has not come yet.", DA: "Den dag er ikke kommet endnu." },
+  beforeBirth: { EN: "That is before the birthday.", DA: "Det er før fødselsdagen." },
+  deleteTitle: { EN: "Delete milestone", DA: "Slet milepæl" },
+  deleteMessage: {
+    EN: "The milestone is taken off the timeline for everyone. It cannot be undone.",
+    DA: "Milepælen fjernes fra tidslinjen for alle. Det kan ikke fortrydes.",
+  },
+  actionsFor: { EN: "Actions for {title}", DA: "Handlinger for {title}" },
+  born: { EN: "Born", DA: "Født" },
+  bornOn: { EN: "Birthday", DA: "Fødselsdag" },
+  bornHint: {
+    EN: "With a birthday, every milestone says how old the baby was.",
+    DA: "Med en fødselsdag står der ved hver milepæl, hvor gammel babyen var.",
+  },
+  addBirthday: { EN: "Add the birthday to see the age at each milestone", DA: "Tilføj fødselsdagen for at se alderen ved hver milepæl" },
+  /** The timeline's month heading, the year written beside it by the page. */
+  monthName: { EN: "MMMM", DA: "MMMM" },
+  /** The dashboard's line on a quiet day: something that happened on this date before. */
+  yearsAgo: {
+    EN: { one: "{count} year ago today: {title}", other: "{count} years ago today: {title}" },
+    DA: { one: "For {count} år siden i dag: {title}", other: "For {count} år siden i dag: {title}" },
+  },
+} as const satisfies Record<string, Phrase | Plural>;
+
+/** The firsts offered as chips in the add sheet (`SUGGESTED_MILESTONES`). */
+export const MILESTONE_SUGGESTIONS = {
+  smile: { EN: "First smile", DA: "Første smil" },
+  laugh: { EN: "Laughed out loud", DA: "Grinede højt" },
+  rollOver: { EN: "Rolled over", DA: "Vendte sig" },
+  firstFood: { EN: "First solid food", DA: "Første grød" },
+  sitUp: { EN: "Sat up alone", DA: "Sad selv" },
+  tooth: { EN: "First tooth", DA: "Første tand" },
+  crawl: { EN: "Started crawling", DA: "Lærte at kravle" },
+  standUp: { EN: "Stood up", DA: "Rejste sig op" },
+  word: { EN: "First word", DA: "Første ord" },
+  steps: { EN: "First steps", DA: "Første skridt" },
+  sleptThrough: { EN: "Slept through the night", DA: "Sov hele natten" },
+  haircut: { EN: "First haircut", DA: "Første klipning" },
+  nursery: { EN: "First day at nursery", DA: "Første dag i vuggestue" },
+} as const satisfies Record<string, Phrase>;
+
+/** How old the baby was, at the grain a parent says it (`ageOn`). */
+export const MILESTONE_AGE = {
+  newborn: { EN: "Newborn", DA: "Nyfødt" },
+  days: { EN: { one: "{count} day", other: "{count} days" }, DA: { one: "{count} dag", other: "{count} dage" } },
+  weeks: { EN: { one: "{count} week", other: "{count} weeks" }, DA: { one: "{count} uge", other: "{count} uger" } },
+  months: {
+    EN: { one: "{count} month", other: "{count} months" },
+    DA: { one: "{count} måned", other: "{count} måneder" },
+  },
+  years: { EN: { one: "{count} year", other: "{count} years" }, DA: { one: "{count} år", other: "{count} år" } },
+  two: { EN: "{big} and {small}", DA: "{big} og {small}" },
+} as const satisfies Record<string, Phrase | Plural>;

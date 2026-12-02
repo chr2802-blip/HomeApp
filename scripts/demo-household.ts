@@ -501,6 +501,40 @@ async function furnish(
 }
 
 /**
+ * A year and a bit of firsts, so the milestones tab has a timeline with month headings,
+ * ages, a note and a chosen face — and one exactly a year ago today, so the dashboard's
+ * quiet-day line has something to remember.
+ */
+async function furnishMilestones(
+  prisma: PrismaClient,
+  homeId: string,
+  babyId: string,
+  born: string,
+  language: "EN" | "DA",
+  people: { alex: { id: string }; sam: { id: string } },
+) {
+  const da = language === "DA";
+  const today = todayInZone();
+  const [y, m, d] = today.split("-").map(Number) as [number, number, number];
+  const yearAgo = new Date(Date.UTC(y - 1, m - 1, d, 12)).toISOString().slice(0, 10);
+  const rows: { date: string; title: string; note?: string; emoji?: string }[] = [
+    { date: shiftDay(born, 38), title: da ? "Første smil" : "First smile", note: da ? "Til far, ved puslebordet. Vi grinede begge to." : "At Dad, on the changing table. We both laughed." },
+    { date: shiftDay(born, 95), title: da ? "Grinede højt" : "Laughed out loud" },
+    { date: shiftDay(born, 140), title: da ? "Vendte sig" : "Rolled over" },
+    { date: shiftDay(born, 178), title: da ? "Første grød" : "First solid food", note: da ? "Havregrød. Det meste endte på hagesmækken." : "Porridge. Most of it ended up on the bib." },
+    { date: yearAgo, title: da ? "Første tand" : "First tooth", note: da ? "Nederst i midten. Endelig!" : "Bottom middle. Finally!" },
+    { date: shiftDay(born, 300), title: da ? "Lærte at kravle" : "Started crawling", note: da ? "Baglæns først, så forlæns efter kattens hale." : "Backwards first, then forwards after the cat's tail." },
+    { date: shiftDay(born, 352), title: da ? "Første skridt" : "First steps", emoji: "🎉" },
+    { date: shiftDay(born, 395), title: da ? "Første ord: \"mor\"" : "First word: \"mama\"" },
+  ];
+  await prisma.babyMilestone.createMany({
+    data: rows
+      .filter((row) => row.date <= today)
+      .map((row, at) => ({ ...row, homeId, babyId, createdById: (at % 2 ? people.sam : people.alex).id })),
+  });
+}
+
+/**
  * A baby log a fortnight deep, so the timeline, the strip and the charts have something
  * to draw: nights across midnight, three naps, breast, bottle and solids, nappies — and,
  * when the seed runs in the middle of a nap, that nap still running. Jittered by the day
@@ -513,7 +547,9 @@ async function furnishBaby(
   people: { alex: { id: string }; sam: { id: string } },
 ) {
   const now = new Date();
-  const baby = await prisma.baby.create({ data: { homeId, name: "Ella" } });
+  const born = shiftDay(todayInZone(now), -410);
+  const baby = await prisma.baby.create({ data: { homeId, name: "Ella", bornOn: born } });
+  await furnishMilestones(prisma, homeId, baby.id, born, language, people);
   const solids = language === "DA" ? ["Grød", "Banan", "Gulerodsmos", "Pære"] : ["Porridge", "Banana", "Carrot purée", "Pear"];
   const rows: Prisma.BabyEventCreateManyInput[] = [];
   const at = (day: string, hours: number) => new Date(dayStartInstant(day).getTime() + hours * 3_600_000);

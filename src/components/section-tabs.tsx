@@ -33,6 +33,7 @@ export const SECTIONS: { href: string; key: keyof typeof APP.sections }[][] = [
     // while a finger drags towards it: a pager's segments differ only in `?tab=`.
     { href: "/baby", key: "babyLog" },
     { href: "/baby?tab=charts", key: "babyCharts" },
+    { href: "/baby?tab=milestones", key: "babyMilestones" },
   ],
   SETTINGS_TABS.map((tab) => ({ href: tab.href, key: tab.key })),
 ];

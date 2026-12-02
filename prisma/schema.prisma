@@ -108,6 +108,7 @@ model Home {
   /// The household's baby log — see Baby and BabyEvent.
   babies           Baby[]
   babyEvents       BabyEvent[]
+  babyMilestones   BabyMilestone[]
   /// Every picture filed under this home, whatever it is attached to.
   photos           Photo[]          @relation("PhotoHome")
   photo            Photo?           @relation("HomePhoto", fields: [photoId], references: [id], onDelete: SetNull)
@@ -124,10 +125,10 @@ model Home {
  * wearing the same clothes.
  */
 model User {
-  id           String       @id @default(cuid())
-  email        String       @unique
-  name         String
-  passwordHash String
+  id             String       @id @default(cuid())
+  email          String       @unique
+  name           String
+  passwordHash   String
   /**
    * Bumped whenever the account's password changes, and carried in the session cookie.
    * A cookie naming an older version is no longer a session — which is what makes
@@ -135,14 +136,14 @@ model User {
    * sessions somebody else was holding. Without it the cookie is a bearer token good
    * for thirty days whatever the owner does about it afterwards.
    */
-  tokenVersion Int          @default(0)
-  role         PlatformRole @default(USER)
+  tokenVersion   Int          @default(0)
+  role           PlatformRole @default(USER)
   /**
    * The home being looked at now, or null for somebody who is in no home at all. Held
    * loosely: a membership can be revoked while its owner is looking elsewhere, so this
    * is read as a preference and checked against `memberships` rather than trusted.
    */
-  activeHomeId String?
+  activeHomeId   String?
   /**
    * This person's own picture, shown where they are named. It is a Photo like any
    * other, so it is filed under whichever home they were reading when they chose it —
@@ -150,7 +151,7 @@ model User {
    * Photo.users, and it is why the picture route will serve a member's picture to the
    * people who share a home with them wherever it happens to be filed.
    */
-  photoId      String?
+  photoId        String?
   /**
    * The two tabs this person keeps in the tab bar between Home and the menu, in the order
    * they sit there — keys from `PINNABLE_TABS` in `src/lib/nav-tabs.ts`. Read only through
@@ -158,21 +159,21 @@ model User {
    * `DEFAULT_PINS`, so empty is "the defaults" and a tab removed from the app later
    * simply falls out. A person's, not a home's: it is their thumb, in every household.
    */
-  navPins      String[]     @default([])
+  navPins        String[]     @default([])
   /**
    * The three tiles under the dashboard's greeting, in order — kinds from `TILE_KINDS`
    * in `src/lib/dashboard-tiles.ts`, `list:<id>`, or `""` for an empty place. Read only
    * through `readTiles`, which empties a place holding anything it does not know (a list
    * from another home included) and never fills one. A person's, like `navPins`.
    */
-  dashboardTiles String[]   @default([])
+  dashboardTiles String[]     @default([])
   /**
    * The order of the tiles at the top of the baby log — keys from `BABY_TILES` in
    * `src/lib/baby-tiles.ts`. Read only through `readBabyTiles`, which drops what it does
    * not know and appends what is missing. A person's, like `navPins`.
    */
-  babyTiles      String[]   @default([])
-  createdAt    DateTime     @default(now())
+  babyTiles      String[]     @default([])
+  createdAt      DateTime     @default(now())
 
   activeHome        Home?              @relation("ActiveHome", fields: [activeHomeId], references: [id], onDelete: SetNull)
   photo             Photo?             @relation("UserPhoto", fields: [photoId], references: [id], onDelete: SetNull)
@@ -189,6 +190,7 @@ model User {
   recipes           Recipe[]
   inviteLinksMade   InviteLink[]       @relation("InviteLinkCreatedBy")
   babyEvents        BabyEvent[]
+  babyMilestones    BabyMilestone[]
 
   @@index([activeHomeId])
   @@index([photoId])
@@ -980,11 +982,12 @@ model Photo {
    * things holding them in one statement, and Postgres checks Restrict the instant the
    * referenced row goes. SetNull has no such ordering to get wrong.
    */
-  homes       Home[]       @relation("HomePhoto")
+  homes       Home[]          @relation("HomePhoto")
   lists       List[]
   tasks       Task[]
   recipes     Recipe[]
   pantryItems PantryItem[]
+  milestones  BabyMilestone[]
   /**
    * The people using this one as their own picture. A person is not home-scoped and
    * this picture is, so the two disagree: somebody in three homes has their picture
@@ -993,7 +996,7 @@ model Photo {
    * all the same, or the sweep below would count an avatar as an upload nobody
    * finished and delete it an hour after it was chosen.
    */
-  users       User[]       @relation("UserPhoto")
+  users       User[]          @relation("UserPhoto")
 
   @@index([homeId])
   // The sweep for unreferenced uploads asks for one home's oldest pictures.
@@ -1089,6 +1092,12 @@ model Baby {
   /// Shown as the Baby page's title.
   name        String
   /**
+   * The day the baby was born, `"yyyy-MM-dd"` like `MealPlan.date`: a day on the
+   * household's calendar, not an instant. Optional — a milestone's age is drawn only
+   * where it is known (`ageOn` in `src/lib/baby-milestones.ts`).
+   */
+  bornOn      String?
+  /**
    * Which kinds of entry the page offers. Switched off is hidden, never deleted: what
    * was logged before stays in the timeline and the charts. Five columns rather than a
    * list, because each is a plain yes or no and the page asks them one at a time.
@@ -1100,8 +1109,9 @@ model Baby {
   trackDiaper Boolean  @default(true)
   createdAt   DateTime @default(now())
 
-  home   Home        @relation(fields: [homeId], references: [id], onDelete: Cascade)
-  events BabyEvent[]
+  home       Home            @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  events     BabyEvent[]
+  milestones BabyMilestone[]
 
   @@index([homeId])
 }
@@ -1138,5 +1148,37 @@ model BabyEvent {
   // The timeline and the charts ask for one baby's entries between two instants.
   @@index([babyId, startedAt])
   @@index([homeId])
+  @@index([createdById])
+}
+
+/**
+ * Something the baby did for the first time: "learnt to crawl" on a day. Not a
+ * `BabyEvent` kind — an event is an instant with a length, drawn on a 24-hour line and
+ * counted in the charts; a milestone is a day with a story, and neither question is
+ * the other's. `date` is the day in the household's own zone as `"yyyy-MM-dd"`.
+ * `emoji` null is "guess from the title" (`milestoneFace`), never a stored guess.
+ */
+model BabyMilestone {
+  id          String   @id @default(cuid())
+  homeId      String
+  babyId      String
+  date        String
+  title       String
+  note        String?
+  emoji       String?
+  photoId     String?
+  /// Who wrote it down. SetNull: a member leaving does not take the baby's first steps with them.
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  home      Home   @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  baby      Baby   @relation(fields: [babyId], references: [id], onDelete: Cascade)
+  photo     Photo? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  createdBy User?  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  // The timeline asks for one baby's milestones, newest first; the dashboard for a day.
+  @@index([babyId, date])
+  @@index([homeId, date])
+  @@index([photoId])
   @@index([createdById])
 }

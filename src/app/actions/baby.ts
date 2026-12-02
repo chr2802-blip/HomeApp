@@ -9,8 +9,9 @@ import { homeDb } from "@/lib/home-db";
 import { readForm, requiredText } from "@/lib/form";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { sayIn, type Say } from "@/lib/copy/say";
-import { BABY } from "@/lib/copy/baby";
-import { instantFromLocal } from "@/lib/time";
+import { BABY, MILESTONES } from "@/lib/copy/baby";
+import { instantFromLocal, todayInZone } from "@/lib/time";
+import { isDay } from "@/lib/baby-milestones";
 import { prisma } from "@/lib/prisma";
 import { BABY_TILE_FIELD, readBabyTiles } from "@/lib/baby-tiles";
 import {
@@ -135,6 +136,13 @@ export async function updateBaby(_prev: ActionResult, formData: FormData): Promi
   if (!baby) return fail(say(BABY.nameRequired));
 
   const data: Prisma.BabyUpdateInput = { name: form.fields.name };
+  // The birthday: not mentioned is left alone, empty clears it, a day still to come or
+  // not a day at all is refused rather than quietly dropped.
+  if (formData.has("bornOn")) {
+    const bornOn = String(formData.get("bornOn") ?? "").trim();
+    if (bornOn && (!isDay(bornOn) || bornOn > todayInZone())) return fail(say(MILESTONES.badDay));
+    data.bornOn = bornOn || null;
+  }
   for (const track of TRACKS) {
     const value = lastValue(formData, track);
     if (value === "on" || value === "off") data[track] = value === "on";

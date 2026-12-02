@@ -1979,6 +1979,13 @@ clock** (`20261004200000_…` was already there at 17:00 on 2026-10-04), so `pri
 dev --create-only` can name a new one so it sorts *before* migrations already applied.
 Rename the folder so it sorts last before applying it.
 
+**Writing one by hand**: run `prisma migrate diff --from-migrations prisma/migrations
+--to-schema-datamodel prisma/schema.prisma --shadow-database-url <a throwaway db> --script`
+*before* creating the new folder — an empty folder in `prisma/migrations` fails the diff
+(P3015) — then make the folder and write the SQL (with the RLS line) into it. A partial
+`migration.sql` applied by `migrate deploy` leaves the dev database marked failed (P3009):
+`prisma migrate resolve --rolled-back <name>` clears it.
+
 Migrations run inside the production build (`prisma migrate deploy`). A bad migration
 therefore presents as a failed build, on a commit already on `main`, and there is no
 rollback path.

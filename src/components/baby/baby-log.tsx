@@ -14,7 +14,10 @@ import { CreateFab } from "@/components/create-button";
 import { ItemMenu } from "@/components/item-menu";
 import { Input, Label } from "@/components/ui";
 import { sayIn, type Phrase } from "@/lib/copy/say";
-import { BABY } from "@/lib/copy/baby";
+import { BABY, MILESTONES } from "@/lib/copy/baby";
+import { useSearchParams } from "next/navigation";
+import { PAGER_PARAM } from "@/lib/pager";
+import { MILESTONE_ADD, MILESTONES_TAB } from "./milestone-events";
 import { babyColor, type BabyColorKind } from "@/lib/baby-colors";
 import { BABY_TILE_FIELD, moveBabyTile, type BabyTile } from "@/lib/baby-tiles";
 import { readDayInZone, shiftDay } from "@/lib/time";
@@ -74,6 +77,8 @@ export type BabySettings = {
   trackBottle: boolean;
   trackSolid: boolean;
   trackDiaper: boolean;
+  /** The birthday, `"yyyy-MM-dd"`, or null where nobody has said. */
+  bornOn: string | null;
 };
 
 const fromWire = (entry: WireEntry): BabyEntry => ({
@@ -413,10 +418,20 @@ function AddSheets({
   const runningBreast = runningBreastOf(entries);
   const feeds = methods.length > 0 || runningBreast !== null;
   const close = () => onSheet(null);
+  // On the milestones tab the "+" writes a milestone, with no drawer in between.
+  const onMilestones = useSearchParams().get(PAGER_PARAM) === MILESTONES_TAB;
+  const addMilestone = () => {
+    onSheet(null);
+    window.dispatchEvent(new Event(MILESTONE_ADD));
+  };
 
   return (
     <>
-      <CreateFab label={say(BABY.newEntry)} onClick={() => onSheet("choose")} expanded={sheet === "choose"} />
+      <CreateFab
+        label={say(onMilestones ? MILESTONES.add : BABY.newEntry)}
+        onClick={() => (onMilestones ? addMilestone() : onSheet("choose"))}
+        expanded={sheet === "choose"}
+      />
 
       <Modal open={sheet === "choose"} onClose={close} title={say(BABY.newEntry)} size="drawer">
         <div className="flex flex-col gap-2 px-5 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
@@ -438,6 +453,15 @@ function AddSheets({
               {say(BABY.diaper)}
             </ChooseRow>
           )}
+          {/* A milestone is the household's own story, so it wears the home's tint. */}
+          <button
+            type="button"
+            onClick={addMilestone}
+            className="press-button accent-tint-bg flex h-14 items-center gap-3 rounded-2xl px-4 text-base font-semibold text-[var(--accent-text)]"
+          >
+            <span aria-hidden className="text-xl leading-none">⭐</span>
+            {say(MILESTONES.add)}
+          </button>
         </div>
       </Modal>
 
@@ -995,6 +1019,11 @@ function SettingsFields({ baby }: { baby: BabySettings }) {
       <div className="space-y-1">
         <Label htmlFor="baby-name">{say(BABY.name)}</Label>
         <Input id="baby-name" name="name" required maxLength={MAX_BABY_NAME_LENGTH} defaultValue={baby.name} className="h-12 text-base" />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="baby-born">{say(MILESTONES.bornOn)}</Label>
+        <Input id="baby-born" name="bornOn" type="date" defaultValue={baby.bornOn ?? ""} className="h-12 text-base" />
+        <p className="text-xs text-slate-500">{say(MILESTONES.bornHint)}</p>
       </div>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-slate-700">{say(BABY.tracking)}</legend>
