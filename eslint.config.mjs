@@ -64,6 +64,15 @@ const TENANCY = [
       message:
         "Read a recipe's categories and ratings as an include on a homeDb recipe query. prisma.recipeCategoryLink or prisma.recipeRating here would not be scoped to a home at all.",
     },
+    {
+      /*
+       * A wardrobe is a person's own and carries no homeId: homeDb refuses it, and
+       * ownDb(userId) carries the owner into every query instead.
+       */
+      selector: "MemberExpression[object.name='prisma'][property.name=/^(wardrobeItem)$/]",
+      message:
+        "Read somebody's wardrobe through ownDb(user.id), which carries the owner into every query. prisma.wardrobeItem here would show one person another's clothes.",
+    },
 ];
 
 /** Copy written into a screen rather than through `src/lib/copy/` — see the block below. */

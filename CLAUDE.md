@@ -534,6 +534,17 @@ options across blocks — a later block setting `no-restricted-syntax` replaces 
 one for every file both match — so any block that sets it spreads `TENANCY` first.
 `tests/unit/lint-rules.test.ts` lints a line as a page and asks for the error.
 
+**A person's own things go through `ownDb(userId)`** (`src/lib/own-db.ts`), the same
+shape over `ownerId`: a wardrobe is whoever wears it, whichever home is on screen.
+`homeDb` refuses such a model (`refuse: true` in `NO_HOME_ID`), a lint rule rejects
+`prisma.wardrobeItem` in pages and actions, and `tests/unit/own-db.test.ts` fails if a
+model gains an `ownerId` without being listed in `OWNED_MODELS`. A picture on one is
+still a `Photo`, filed under the home on screen when it was chosen, like an avatar — so
+it is discarded through its own home, found by id, not through the one on screen.
+**Every relation that can hold a `Photo` must be in `sweepUnclaimedPhotos`' `where`**,
+or its pictures are deleted an hour after they were chosen;
+`tests/unit/photo-sweep.test.ts` walks the schema for it.
+
 Permission checks live separately in `src/lib/access.ts`; `homeScoped` in
 `src/lib/scoped.ts` fetches a single record and asserts access. `homeDb` does not replace
 those — it removes the chance to ask the wrong question.

@@ -18,6 +18,8 @@ export const APP = {
     lists: { EN: "Lists", DA: "Lister" },
     tasks: { EN: "Tasks", DA: "Opgaver" },
     baby: { EN: "Baby", DA: "Baby" },
+    wardrobe: { EN: "Wardrobe", DA: "Garderobe" },
+    knitting: { EN: "Knitting", DA: "Strik" },
   },
   /** The segments inside a tab — a tab is an area, and these are its pages. */
   sections: {
@@ -28,6 +30,12 @@ export const APP = {
     babyLog: { EN: "Log", DA: "Logbog" },
     babyCharts: { EN: "Charts", DA: "Grafer" },
     babyMilestones: { EN: "Milestones", DA: "Milepæle" },
+    clothes: { EN: "Clothes", DA: "Tøj" },
+    outfits: { EN: "Outfits", DA: "Outfits" },
+    outfitPlan: { EN: "Calendar", DA: "Kalender" },
+    knittingProjects: { EN: "Projects", DA: "Projekter" },
+    yarn: { EN: "Yarn", DA: "Garn" },
+    patterns: { EN: "Patterns", DA: "Opskrifter" },
     // Settings' tabs (`SETTINGS_TABS`): five to a pill, so one short word each.
     home: { EN: "Home", DA: "Hjem" },
     members: { EN: "People", DA: "Personer" },

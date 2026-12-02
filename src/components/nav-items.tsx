@@ -69,6 +69,23 @@ const NAV_ICONS: Record<TabKey, { icon: NavItem["icon"] }> = {
       </svg>
     ),
   },
+  wardrobe: {
+    icon: ({ className }) => (
+      <svg viewBox="0 0 24 24" className={className} {...stroke}>
+        <path d="M12 5.5a1.8 1.8 0 1 1 1.8 1.8c-.8 0-1.8.6-1.8 1.6" />
+        <path d="M12 9 3.2 15.2c-.9.6-.5 2 .6 2h16.4c1.1 0 1.5-1.4.6-2L12 9Z" />
+      </svg>
+    ),
+  },
+  knitting: {
+    icon: ({ className }) => (
+      <svg viewBox="0 0 24 24" className={className} {...stroke}>
+        <circle cx="10" cy="13" r="7" />
+        <path d="M4.5 9.5c3 .5 7.5 3 10 8M6 6.5c3.5 1.5 7 5 8.5 10M10 6c2.5 2 4.5 5.5 5 9" />
+        <path d="m16 5 5-3" />
+      </svg>
+    ),
+  },
 };
 
 /** The menu's own place in the tab bar: three lines, the way every phone says "more". */

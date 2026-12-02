@@ -48,10 +48,16 @@ async function dragWithKeyboard(
     await expect(region).not.toBeEmpty({ timeout: 1000 });
   }).toPass({ timeout: 20_000 });
 
+  // dnd-kit's keyboard sensor attaches its keydown listener a tick after the lift is
+  // announced, so an arrow pressed at once can land before anything is listening and is
+  // simply lost. Offer it again while the announcement has not moved — the same shape as
+  // the lift above, so a press that was taken is never repeated.
   for (let step = 0; step < steps; step++) {
     const before = await region.innerText();
-    await page.keyboard.press(key);
-    await expect(region).not.toHaveText(before, { timeout: 5_000 });
+    await expect(async () => {
+      if ((await region.innerText()) === before) await page.keyboard.press(key);
+      await expect(region).not.toHaveText(before, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
   }
 
   await page.keyboard.press("Space");
