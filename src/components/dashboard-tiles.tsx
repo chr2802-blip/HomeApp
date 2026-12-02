@@ -227,7 +227,7 @@ function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "s
     const slept = Math.max(0, (pausedAt ? Date.parse(pausedAt) : now) - Date.parse(since) - state.awake * 1000);
     return (
       <Frame glyph="💤" label={say(pausedAt ? TILES.paused : TILES.sleeping)} live={!pausedAt}>
-        <Link href="/baby" className="press-text block" data-tile-sleep={pausedAt ? "paused" : "running"}>
+        <Link href="/baby" className="press-text -my-1 block py-1" data-tile-sleep={pausedAt ? "paused" : "running"}>
           <Value>{clockWords(slept)}</Value>
         </Link>
         <div className="mt-1 flex gap-1">
@@ -369,20 +369,38 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
   return (
     <Frame glyph="🍼" label={label} live={state.side !== null}>
       {begun ? (
-        <Link href="/baby" className="press-text block" data-tile-feed-clock>
+        <Link href="/baby" className="press-text -my-1 block py-1" data-tile-feed-clock>
           <Value>{clockWords(clock)}</Value>
         </Link>
       ) : (
         // Not begun, the tile says how long since the last feed and which side it was on —
         // the two things asked before choosing a side.
-        state.lastAt && (
+        // A feed finished a moment ago puts "carry on" beside that, rather than as a third
+        // button beside the sides: three in a row of a tile's width are under 32px each.
+        (state.lastAt || resumable) && (
           <div data-tile-feed-since>
-            <Value>{durationWords(now - Date.parse(state.lastAt), language)}</Value>
-            <Detail>
-              {state.lastSide
-                ? say(TILES.feedAgoSide, { side: say(state.lastSide === "LEFT" ? TILES.leftShort : TILES.rightShort) })
-                : say(TILES.feedAgo)}
-            </Detail>
+            {/* The button sits on the time's own line, so the line under it keeps the width. */}
+            <div className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">{state.lastAt && <Value>{durationWords(now - Date.parse(state.lastAt), language)}</Value>}</div>
+              {resumable && (
+                <button
+                  type="button"
+                  onClick={() => carryOn(resumable)}
+                  data-tile-feed-resume
+                  aria-label={say(BABY.continueFeed)}
+                  className="press-icon -my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-white"
+                >
+                  <PlayIcon />
+                </button>
+              )}
+            </div>
+            {state.lastAt && (
+              <Detail>
+                {state.lastSide
+                  ? say(TILES.feedAgoSide, { side: say(state.lastSide === "LEFT" ? TILES.leftShort : TILES.rightShort) })
+                  : say(TILES.feedAgo)}
+              </Detail>
+            )}
           </div>
         )
       )}
@@ -416,17 +434,6 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
           </>
         ) : (
           <>
-          {resumable && (
-            <button
-              type="button"
-              onClick={() => carryOn(resumable)}
-              data-tile-feed-resume
-              aria-label={say(BABY.continueFeed)}
-              className={`${pill} grid place-items-center border-[var(--accent)] bg-[var(--accent)] text-white`}
-            >
-              <PlayIcon />
-            </button>
-          )}
           {(["LEFT", "RIGHT"] as const).map((side) => (
             <button
               key={side}

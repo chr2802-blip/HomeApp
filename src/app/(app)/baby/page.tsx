@@ -10,6 +10,7 @@ import { BabyLog } from "@/components/baby/baby-log";
 import { SwipePager } from "@/components/swipe-pager";
 import { loadBabyLog } from "./log-data";
 import { ChartsPanel } from "./charts-panel";
+import { MilestonesPanel } from "./milestones-panel";
 import { BABY_TILES } from "@/lib/baby-tiles";
 
 /** What a tile can narrow the list to (`?show=`): a tile, or every feed at once. */
@@ -62,7 +63,7 @@ export default async function BabyPage({
   // The log and the charts side by side, both drawn: the pill and a sideways swipe slide
   // between them without fetching anything (`SwipePager`, `?tab=`).
   return (
-    <SwipePager hrefs={["/baby", "/baby?tab=charts"]}>
+    <SwipePager hrefs={["/baby", "/baby?tab=charts", "/baby?tab=milestones"]}>
       <LogPanel
         log={log}
         baby={{
@@ -72,6 +73,7 @@ export default async function BabyPage({
           trackBottle: baby.trackBottle,
           trackSolid: baby.trackSolid,
           trackDiaper: baby.trackDiaper,
+          bornOn: baby.bornOn,
         }}
         day={day}
         today={today}
@@ -80,6 +82,7 @@ export default async function BabyPage({
         drawnAt={now.getTime()}
       />
       <ChartsPanel homeId={user.homeId} babyId={baby.id} language={user.homeLanguage} params={params} />
+      <MilestonesPanel homeId={user.homeId} baby={baby} />
     </SwipePager>
   );
 }
