@@ -2,7 +2,7 @@
 
 - **Date** — 2026-12-02
 - **Branch** — `ccr-8b23f015-92rdob`
-- **PR** — not yet (first rough version pushed for the household to look at)
+- **PR** — #219, merged; follow-up fix for the sheet scrolling sideways on an iPhone
 - **Reached production** — not yet
 
 ## The idea
@@ -54,3 +54,10 @@ How to write a migration by hand in this repo without the trap above — added.
 - "A year ago today" takes the greeting's line only on a quiet day and then beats the
   streak — pending the household's choice of a row in "Today" instead.
 - On a phone the line runs down the left; it alternates sides only from `md`.
+
+## Follow-up: the sheet scrolled sideways on an iPhone
+
+A `<fieldset>` is `min-width: min-content` by default, so the row of icons inside it widened the
+whole sheet to ~1500px. `min-w-0` on the fieldset fixes it; the e2e spec now asks every element in
+the sheet whether it scrolls sideways (rows meant to scroll carry `data-sideways`). Worth knowing
+for any fieldset holding a sideways-scrolling row.
