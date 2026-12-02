@@ -191,6 +191,7 @@ model User {
   inviteLinksMade   InviteLink[]       @relation("InviteLinkCreatedBy")
   babyEvents        BabyEvent[]
   babyMilestones    BabyMilestone[]
+  wardrobeItems     WardrobeItem[]
 
   @@index([activeHomeId])
   @@index([photoId])
@@ -997,6 +998,7 @@ model Photo {
    * finished and delete it an hour after it was chosen.
    */
   users       User[]          @relation("UserPhoto")
+  wardrobeItems WardrobeItem[]
 
   @@index([homeId])
   // The sweep for unreferenced uploads asks for one home's oldest pictures.
@@ -1181,4 +1183,60 @@ model BabyMilestone {
   @@index([homeId, date])
   @@index([photoId])
   @@index([createdById])
+}
+
+/**
+ * One piece of somebody's wardrobe. It is the person's, not the household's: a wardrobe
+ * belongs to whoever wears it, so it hangs off `ownerId` and carries no `homeId`, and
+ * `homeDb` refuses it (`NO_HOME_ID`). Read and written through `ownDb(userId)`.
+ *
+ * Its picture is a `Photo`, which is home-scoped, so it is filed under whichever home
+ * the owner had open when they chose it — the avatar's precedent. SetNull, so a home
+ * deleted takes the picture and leaves the piece.
+ */
+model WardrobeItem {
+  id        String           @id @default(cuid())
+  ownerId   String
+  name      String
+  kind      WardrobeKind
+  season    WardrobeSeason   @default(ALL_YEAR)
+  occasion  WardrobeOccasion @default(BOTH)
+  /// Whole kroner, as it was paid. Null is "not said".
+  price     Int?
+  /// The day it was bought, "yyyy-MM-dd" like MealPlan.date. Null is "not said".
+  boughtOn  String?
+  /// The shop page it came from, where it was added from a link.
+  sourceUrl String?
+  photoId   String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  photo Photo? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, kind])
+}
+
+/// What a piece of clothing is. A fixed list, by the owner's choice.
+enum WardrobeKind {
+  TOP
+  KNIT
+  BOTTOM
+  DRESS
+  OUTERWEAR
+  SHOES
+  BAG
+  ACCESSORY
+}
+
+enum WardrobeSeason {
+  ALL_YEAR
+  SUMMER
+  WINTER
+}
+
+enum WardrobeOccasion {
+  WORK
+  LEISURE
+  BOTH
 }

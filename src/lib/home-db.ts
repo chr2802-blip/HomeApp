@@ -39,6 +39,7 @@ const NO_HOME_ID: Record<string, { refuse: true; because: string } | { refuse: f
   ListCategory: { refuse: true, because: "reached through its list" },
   RecipeCategoryLink: { refuse: true, because: "reached through its recipe" },
   RecipeRating: { refuse: true, because: "reached through its recipe" },
+  WardrobeItem: { refuse: true, because: "a person's own, not a home's; read it through ownDb(userId)" },
 
   // Nothing to do with any home. Scoping these would be a query error, not a leak.
   Home: { refuse: false },

@@ -271,6 +271,21 @@ const CONTENT: Record<HomeLanguage, Content> = {
  */
 export const demoJoinToken = (key: DemoHomeKey) => `demo-${key}`;
 
+const DEMO_WARDROBE = [
+  { name: "Hvid hørskjorte", kind: "TOP", season: "SUMMER", occasion: "BOTH", price: 449, boughtOn: "2026-05-02" },
+  { name: "Stribet t-shirt", kind: "TOP", season: "ALL_YEAR", occasion: "LEISURE", price: 199, boughtOn: "2025-08-14" },
+  { name: "Grå merinosweater", kind: "KNIT", season: "WINTER", occasion: "WORK", price: 899, boughtOn: "2025-10-20" },
+  { name: "Hjemmestrikket cardigan", kind: "KNIT", season: "ALL_YEAR", occasion: "LEISURE", price: null, boughtOn: null },
+  { name: "Mørke jeans", kind: "BOTTOM", season: "ALL_YEAR", occasion: "BOTH", price: 799, boughtOn: "2025-03-09" },
+  { name: "Plisseret nederdel", kind: "BOTTOM", season: "SUMMER", occasion: "WORK", price: 599, boughtOn: "2026-04-11" },
+  { name: "Blomstret sommerkjole", kind: "DRESS", season: "SUMMER", occasion: "LEISURE", price: 649, boughtOn: "2026-06-01" },
+  { name: "Kamel uldfrakke", kind: "OUTERWEAR", season: "WINTER", occasion: "BOTH", price: 2499, boughtOn: "2024-11-02" },
+  { name: "Hvide sneakers", kind: "SHOES", season: "ALL_YEAR", occasion: "LEISURE", price: 899, boughtOn: "2026-02-18" },
+  { name: "Brune loafers", kind: "SHOES", season: "ALL_YEAR", occasion: "WORK", price: 1199, boughtOn: "2025-09-05" },
+  { name: "Lædertaske", kind: "BAG", season: "ALL_YEAR", occasion: "WORK", price: 1599, boughtOn: "2024-12-20" },
+  { name: "Silketørklæde", kind: "ACCESSORY", season: "ALL_YEAR", occasion: "BOTH", price: 349, boughtOn: null },
+] as const;
+
 export async function seedDemo(prisma: PrismaClient) {
   // Its own, and only its own: the homes by name and the people by address. Deleting a
   // home cascades to everything in it; deleting a person cascades to their memberships.
@@ -319,6 +334,10 @@ export async function seedDemo(prisma: PrismaClient) {
   }
 
   await prisma.user.updateMany({ where: { id: { in: [alex.id, sam.id] } }, data: { activeHomeId: homes.flat } });
+
+  // A wardrobe is a person's own and follows them into every home, so it is seeded once,
+  // for Alex: a piece of each kind, some with price and date, some without.
+  await prisma.wardrobeItem.createMany({ data: DEMO_WARDROBE.map((piece) => ({ ...piece, ownerId: alex.id })) });
   return { people, homes };
 }
 
