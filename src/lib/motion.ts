@@ -17,3 +17,9 @@ export const SNACK_EXIT_MS = 200;
 
 /** A pager's pages sliding the rest of the way after a swipe or a press — `--dur-base`. */
 export const PAGE_TURN_MS = 240;
+
+/** An open chart growing out of its card — `--dur-zoom-in`. */
+export const CHART_ZOOM_IN_MS = 380;
+
+/** An open chart shrinking back into its card, before it is unmounted — `--dur-zoom-out`. */
+export const CHART_ZOOM_OUT_MS = 280;

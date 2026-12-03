@@ -328,6 +328,9 @@ h1,
   --dur-sheet-out: 200ms;
   --dur-menu-in: 160ms;
   --dur-menu-out: 120ms;
+  /* An open chart growing out of its card (and turning, on an upright phone) and back. */
+  --dur-zoom-in: 380ms;
+  --dur-zoom-out: 280ms;
   /* A page arriving from beside the one it replaces, and one opening out of the page above
      it (longer, because it travels further); the page being left dims in --dur-page-out. */
   --ease-page: cubic-bezier(0.33, 1, 0.68, 1);
@@ -1559,6 +1562,7 @@ h1,
 .chart-stage {
   position: absolute;
   inset: 0;
+  transform-origin: top left;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 /* What the open chart draws fills the view (`ChartZoom`'s `zoomed`), and a mark that says

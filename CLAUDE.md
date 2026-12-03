@@ -1394,6 +1394,9 @@ the WHO Child Growth Standards' 3rd–97th percentiles.
   alike). Its own overlay, like `PhotoViewer`, holding a history entry and `lockScroll`.
   **Upright on a phone it is turned a quarter turn** (`.chart-stage` in `globals.css`), so
   the time axis runs along the long edge; the insets it pads are turned with it.
+  **It grows out of its card and shrinks back into it** (`grow`, Web Animations, timed by
+  `--dur-zoom-in`/`-out` and `CHART_ZOOM_*_MS`), turning on the way where it rests turned:
+  the resting transform is read back from `.chart-stage`, never written a second time.
   **The open view draws the chart again to fill the screen**: `Card` in `baby-charts.tsx`
   takes `(big) => …` and calls it twice, and in the big one the rows, bars and trend panels
   are `flex-1` rather than fixed heights. **A mark carrying `data-tip` says what it is when

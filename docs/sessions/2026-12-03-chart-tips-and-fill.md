@@ -18,3 +18,16 @@ the whole height and width.
 **What should have been quicker:** screenshotting a pressed chart mark. `--tap` finds
 things by their text, and a dot has none, so a new step was needed. It is now in
 CLAUDE.md beside `ChartZoom`.
+
+## Later the same day: the chart grows out of its card
+
+**Asked:** when a chart is pressed, it should rotate and grow into full screen.
+
+**Built:** `grow` in `chart-zoom.tsx`. It uses Web Animations to go from the card's box
+to wherever `.chart-stage` rests, and it reads that resting transform back from the
+stylesheet. Closing plays the same animation backwards before unmounting. New tokens are
+`--dur-zoom-in`/`-out`, held to `CHART_ZOOM_*_MS` by `motion.test.ts`.
+
+**What should have been quicker:** catching the first frames. `--slow 0.02` slows the
+page's own arrival so much that `--press` never finds a stable button. `--slow 0.1` with
+`--wait 100` is the earliest frame that works.

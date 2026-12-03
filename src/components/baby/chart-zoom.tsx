@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { holdHistoryEntry } from "@/components/modal";
 import { useLanguage } from "@/components/language-provider";
 import { lockScroll } from "@/lib/scroll-lock";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
+import { CHART_ZOOM_IN_MS, CHART_ZOOM_OUT_MS } from "@/lib/motion";
 import { GROWTH } from "@/lib/copy/baby";
 
 /**
@@ -27,6 +28,11 @@ import { GROWTH } from "@/lib/copy/baby";
  * day, the time, the hours — on the line beside the title, and is lit (`data-tip-on`)
  * while it does. The text is written by whoever drew the mark, so a server-rendered
  * chart needs no script of its own; this listens once, on the whole view.
+ *
+ * **It grows out of the card it was opened from and shrinks back into it** (`grow`),
+ * turning the quarter turn on the way where it is drawn turned. The stage's own resting
+ * transform is read back from the stylesheet rather than written here a second time, so
+ * the animation lands exactly where `.chart-stage` puts it.
  */
 export function ChartZoom({
   title,
@@ -40,10 +46,12 @@ export function ChartZoom({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
   const say = sayIn(useLanguage());
   return (
     <>
       <div
+        ref={card}
         className={`press-card relative cursor-zoom-in rounded-2xl ${className}`}
         onClick={() => setOpen(true)}
         data-chart-zoom={title}
@@ -62,7 +70,7 @@ export function ChartZoom({
         </button>
       </div>
       {open && (
-        <ZoomOverlay title={title} onClose={() => setOpen(false)} closeLabel={say(APP.close)}>
+        <ZoomOverlay title={title} card={card} onClose={() => setOpen(false)} closeLabel={say(APP.close)}>
           {zoomed ?? children}
         </ZoomOverlay>
       )}
@@ -70,21 +78,73 @@ export function ChartZoom({
   );
 }
 
+/**
+ * Plays the stage from the card's box to where the stylesheet rests it, or back. The
+ * stage's transform origin is its top left, so the way in is a move to the card's corner
+ * and a scale to its size, from upright; the way out is the same played backwards.
+ */
+function grow(stage: HTMLElement, backdrop: HTMLElement, from: DOMRect, direction: "in" | "out") {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const rest = getComputedStyle(stage).transform;
+  const turned = rest !== "none";
+  const root = getComputedStyle(document.documentElement);
+  const start = {
+    transform: `translate(${from.left - stage.offsetLeft}px, ${from.top - stage.offsetTop}px) scale(${from.width / stage.offsetWidth}, ${from.height / stage.offsetHeight})${turned ? " rotate(0deg)" : ""}`,
+    borderRadius: "16px",
+  };
+  const end = {
+    transform: `translate(0px, 0px) scale(1, 1)${turned ? " rotate(90deg)" : ""}`,
+    borderRadius: "0px",
+  };
+  const timing = {
+    duration: direction === "in" ? CHART_ZOOM_IN_MS : CHART_ZOOM_OUT_MS,
+    easing: root.getPropertyValue(direction === "in" ? "--ease-sheet" : "--ease-leave").trim() || "ease",
+  };
+  const keyframes = direction === "in" ? [start, end] : [end, start];
+  // The chart's own words come in once it is nearly full size: squeezed into the card's
+  // shape on the way, they would read as a smear.
+  const content = stage.querySelectorAll<HTMLElement>(":scope > *");
+  const fade = direction === "in" ? [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }];
+  content.forEach((child) => child.animate(fade, { ...timing, fill: "forwards" }));
+  backdrop.animate(direction === "in" ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: "forwards" });
+  return stage.animate(keyframes, { ...timing, fill: "forwards" });
+}
+
 function ZoomOverlay({
   title,
+  card,
   onClose,
   closeLabel,
   children,
 }: {
   title: string;
+  card: React.RefObject<HTMLDivElement | null>;
   onClose: () => void;
   closeLabel: string;
   children: React.ReactNode;
 }) {
-  const onCloseRef = useRef(onClose);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  // Shrinks back into the card, then goes; a second press while it shrinks does nothing.
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    const stage = stageRef.current;
+    const from = card.current?.getBoundingClientRect();
+    const playing = stage && backdropRef.current && from ? grow(stage, backdropRef.current, from, "out") : null;
+    if (playing) playing.onfinish = () => onClose();
+    else onClose();
+  };
+  const onCloseRef = useRef(close);
   useEffect(() => {
-    onCloseRef.current = onClose;
+    onCloseRef.current = close;
   });
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const from = card.current?.getBoundingClientRect();
+    if (stage && backdropRef.current && from) grow(stage, backdropRef.current, from, "in");
+  }, [card]);
   const [tip, setTip] = useState<string | null>(null);
   const lit = useRef<Element | null>(null);
   const press = (event: React.MouseEvent) => {
@@ -114,8 +174,9 @@ function ZoomOverlay({
   }, []);
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} className="animate-backdrop-in fixed inset-0 z-[60] bg-white">
-      <div className="chart-stage flex flex-col">
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60]">
+      <div ref={backdropRef} aria-hidden className="absolute inset-0 bg-white" />
+      <div ref={stageRef} className="chart-stage flex flex-col overflow-hidden bg-white shadow-sm">
         <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-1">
           <h2 className="font-display shrink-0 truncate text-lg text-slate-800">{title}</h2>
           <p
@@ -127,7 +188,7 @@ function ZoomOverlay({
           </p>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label={closeLabel}
             className="press-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500"
           >
