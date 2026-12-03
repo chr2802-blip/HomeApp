@@ -4,6 +4,7 @@
   "description": "Lists, recurring tasks and recipes for your home.",
   "start_url": "/dashboard",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#faf6f0",
   "theme_color": "#f3ebdf",
   "icons": [

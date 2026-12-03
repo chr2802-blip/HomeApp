@@ -336,3 +336,10 @@ export const GROWTH = {
   latestOn: { EN: "Latest {day}", DA: "Seneste {day}" },
   deleteAsk: { EN: "Delete the measurement from {day}?", DA: "Slet målingen fra {day}?" },
 } as const satisfies Record<string, Phrase>;
+
+/** What a pressed mark in an open chart says, on the line beside its title. */
+export const CHART_TIP = {
+  day: { EN: "EEE d MMM", DA: "EEE d. MMM" },
+  diapers: { EN: "Nappies: {n}", DA: "Bleer: {n}" },
+  median: { EN: "median {value}", DA: "median {value}" },
+} as const satisfies Record<string, Phrase>;

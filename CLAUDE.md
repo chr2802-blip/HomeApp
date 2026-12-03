@@ -1394,6 +1394,16 @@ the WHO Child Growth Standards' 3rd–97th percentiles.
   alike). Its own overlay, like `PhotoViewer`, holding a history entry and `lockScroll`.
   **Upright on a phone it is turned a quarter turn** (`.chart-stage` in `globals.css`), so
   the time axis runs along the long edge; the insets it pads are turned with it.
+  **The open view draws the chart again to fill the screen**: `Card` in `baby-charts.tsx`
+  takes `(big) => …` and calls it twice, and in the big one the rows, bars and trend panels
+  are `flex-1` rather than fixed heights. **A mark carrying `data-tip` says what it is when
+  pressed in the open view**, on the line beside the title (`[data-chart-tip]`), the text
+  written by whoever drew the mark — so a server-rendered chart needs no script; a dot too
+  small to hit carries `tip-hit`, an SVG point a transparent ring beside it.
+  `npm run screenshot -- … --click '<selector>'` presses one.
+- **The app asks to stay upright** (`"orientation": "portrait"` in the manifest), which only
+  an installed Android app obeys: **an iPhone's home-screen app cannot lock rotation at
+  all**, so a page has to look right on its side — the open chart is drawn upright there.
 - **A new tab on `/baby` is five places**: a `?tab=` and an add event (`growth-events.ts`,
   like `milestone-events.ts`), a panel in `page.tsx`'s `SwipePager`, a row in `SECTIONS`,
   its label in `APP.sections`, and a branch in `AddSheets`' "+" in `baby-log.tsx`.

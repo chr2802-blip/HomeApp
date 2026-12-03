@@ -1561,6 +1561,29 @@ h1,
   inset: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+/* What the open chart draws fills the view (`ChartZoom`'s `zoomed`), and a mark that says
+   what it is when pressed (`data-tip`) is easy to hit and shows which one is speaking. */
+.chart-zoomed > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.chart-zoomed [data-tip] {
+  cursor: pointer;
+}
+.chart-zoomed .tip-hit::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.chart-zoomed [data-tip-on] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.chart-zoomed circle[data-tip-on] {
+  outline: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
 @media (orientation: portrait) and (max-width: 639px) {
   .chart-stage {
     inset: auto;
