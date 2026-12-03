@@ -1387,6 +1387,13 @@ the WHO Child Growth Standards' 3rd–97th percentiles.
 - **`src/lib/who-growth-data.ts` is generated**, every seventh day of the WHO's daily
   tables, interpolated by `lmsAt`. who.int and cdc.gov are refused by a cloud container's
   network; the tables came from the npm package `@pedi-growth/core` (`npm pack`, not installed).
+- **The measurements are one button under the charts** ("Målinger · N"), opening a sheet
+  of rows with their three dots — the charts are what the tab is for.
+- **Every baby chart opens across the screen when pressed** (`ChartZoom`,
+  `src/components/baby/chart-zoom.tsx`, the Grafer tab's `Card` and the growth charts
+  alike). Its own overlay, like `PhotoViewer`, holding a history entry and `lockScroll`.
+  **Upright on a phone it is turned a quarter turn** (`.chart-stage` in `globals.css`), so
+  the time axis runs along the long edge; the insets it pads are turned with it.
 - **A new tab on `/baby` is five places**: a `?tab=` and an add event (`growth-events.ts`,
   like `milestone-events.ts`), a panel in `page.tsx`'s `SwipePager`, a row in `SECTIONS`,
   its label in `APP.sections`, and a branch in `AddSheets`' "+" in `baby-log.tsx`.

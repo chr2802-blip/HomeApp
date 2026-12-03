@@ -16,7 +16,13 @@ them. Inspiration was a screenshot of another app using CDC curves.
 Read how the milestones tab was added (#219 touched exactly the files a new baby tab
 needs — `git show --stat` of it was the map) → found the reference data → schema,
 migration, lib, actions, view → demo rows → screenshot → questions back to the household
-(WHO or Danish curves, which percentile lines, a full-screen chart).
+(WHO or Danish curves, which percentile lines, a full-screen chart). The answer: WHO is
+fine; the list of measurements becomes a button opening a sheet, and every chart — on
+Grafer too — opens across the screen when pressed. Built as `ChartZoom`, turned sideways
+on an upright phone.
+
+A Playwright locator with an unquoted attribute value holding dashes
+(`[data-growth-row=2026-06-01]`) is not a valid CSS selector — quote it.
 
 ## Where the time went
 

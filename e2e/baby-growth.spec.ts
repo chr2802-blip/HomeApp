@@ -56,7 +56,7 @@ test.describe("baby growth", () => {
 
     await page.getByRole("button", { name: /Measurements · 1/ }).click();
     const list = page.getByRole("dialog", { name: "All measurements" });
-    await expect(list.locator("[data-growth-row=2026-06-01]")).toContainText("Weight 8.900 kg");
+    await expect(list.locator('[data-growth-row="2026-06-01"]')).toContainText("Weight 8.900 kg");
   });
 
   test("a weight typed in grams is refused, and the sheet keeps what was typed", async ({ page }) => {
