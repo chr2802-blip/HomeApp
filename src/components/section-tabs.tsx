@@ -34,6 +34,7 @@ export const SECTIONS: { href: string; key: keyof typeof APP.sections }[][] = [
     { href: "/baby", key: "babyLog" },
     { href: "/baby?tab=charts", key: "babyCharts" },
     { href: "/baby?tab=milestones", key: "babyMilestones" },
+    { href: "/baby?tab=growth", key: "babyGrowth" },
   ],
   [
     { href: "/wardrobe", key: "clothes" },

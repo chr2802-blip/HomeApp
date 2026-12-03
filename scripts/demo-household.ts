@@ -559,6 +559,46 @@ async function furnishMilestones(
 }
 
 /**
+ * The health visitor's visits, so the growth tab has three charts with a line on them:
+ * a girl running a little above the middle on weight, near it on length and head, and one
+ * visit (the kitchen scale) with a weight alone.
+ */
+async function furnishGrowth(
+  prisma: PrismaClient,
+  homeId: string,
+  babyId: string,
+  born: string,
+  people: { alex: { id: string }; sam: { id: string } },
+) {
+  const today = todayInZone();
+  // [days old, grams, mm long, mm round the head]
+  const visits: [number, number, number | null, number | null][] = [
+    [0, 3350, 495, 340],
+    [8, 3420, 505, 348],
+    [35, 4600, 549, 372],
+    [60, 5450, 580, 388],
+    [122, 6750, 628, 410],
+    [150, 7100, null, null],
+    [183, 7650, 665, 425],
+    [274, 8550, 711, 440],
+    [365, 9350, 748, 452],
+  ];
+  await prisma.babyGrowth.createMany({
+    data: visits
+      .map(([days, grams, length, head], at) => ({
+        homeId,
+        babyId,
+        date: shiftDay(born, days),
+        weightGrams: grams,
+        lengthMm: length,
+        headMm: head,
+        createdById: (at % 2 ? people.sam : people.alex).id,
+      }))
+      .filter((row) => row.date <= today),
+  });
+}
+
+/**
  * A baby log a fortnight deep, so the timeline, the strip and the charts have something
  * to draw: nights across midnight, three naps, breast, bottle and solids, nappies — and,
  * when the seed runs in the middle of a nap, that nap still running. Jittered by the day
@@ -572,8 +612,9 @@ async function furnishBaby(
 ) {
   const now = new Date();
   const born = shiftDay(todayInZone(now), -410);
-  const baby = await prisma.baby.create({ data: { homeId, name: "Ella", bornOn: born } });
+  const baby = await prisma.baby.create({ data: { homeId, name: "Ella", bornOn: born, sex: "GIRL" } });
   await furnishMilestones(prisma, homeId, baby.id, born, language, people);
+  await furnishGrowth(prisma, homeId, baby.id, born, people);
   const solids = language === "DA" ? ["Grød", "Banan", "Gulerodsmos", "Pære"] : ["Porridge", "Banana", "Carrot purée", "Pear"];
   const rows: Prisma.BabyEventCreateManyInput[] = [];
   const at = (day: string, hours: number) => new Date(dayStartInstant(day).getTime() + hours * 3_600_000);

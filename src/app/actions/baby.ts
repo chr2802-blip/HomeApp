@@ -143,6 +143,12 @@ export async function updateBaby(_prev: ActionResult, formData: FormData): Promi
     if (bornOn && (!isDay(bornOn) || bornOn > todayInZone())) return fail(say(MILESTONES.badDay));
     data.bornOn = bornOn || null;
   }
+  // Boy or girl, for the growth curves: empty is "not said", anything else is ignored.
+  if (formData.has("sex")) {
+    const sex = String(formData.get("sex") ?? "");
+    if (sex === "BOY" || sex === "GIRL") data.sex = sex;
+    else if (sex === "") data.sex = null;
+  }
   for (const track of TRACKS) {
     const value = lastValue(formData, track);
     if (value === "on" || value === "off") data[track] = value === "on";
