@@ -29,10 +29,10 @@ import { GROWTH } from "@/lib/copy/baby";
  * while it does. The text is written by whoever drew the mark, so a server-rendered
  * chart needs no script of its own; this listens once, on the whole view.
  *
- * **It grows out of the card it was opened from and shrinks back into it** (`grow`),
- * turning the quarter turn on the way where it is drawn turned. The stage's own resting
- * transform is read back from the stylesheet rather than written here a second time, so
- * the animation lands exactly where `.chart-stage` puts it.
+ * **The card itself grows and turns into the open view, and shrinks back** (`grow`): a
+ * copy of the pressed card is lifted, and the open view fades in over it at the end.
+ * Whether to turn is read back from `.chart-stage`'s own resting transform, never
+ * decided here a second time.
  */
 export function ChartZoom({
   title,
@@ -79,35 +79,63 @@ export function ChartZoom({
 }
 
 /**
- * Plays the stage from the card's box to where the stylesheet rests it, or back. The
- * stage's transform origin is its top left, so the way in is a move to the card's corner
- * and a scale to its size, from upright; the way out is the same played backwards.
+ * Lifts the card itself to where the open chart rests, or puts it back: a copy of the
+ * card, scaled evenly and turned the quarter turn where the stage rests turned, so what
+ * grows is the very chart that was pressed. Only at the end does the open view, drawn to
+ * fill the screen, fade in over it (and out first, on the way back). The card on the page
+ * is hidden meanwhile, so there is one chart on screen and not two.
  */
-function grow(stage: HTMLElement, backdrop: HTMLElement, from: DOMRect, direction: "in" | "out") {
+function grow(root: HTMLElement, stage: HTMLElement, backdrop: HTMLElement, card: HTMLElement, direction: "in" | "out") {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
-  const rest = getComputedStyle(stage).transform;
-  const turned = rest !== "none";
-  const root = getComputedStyle(document.documentElement);
-  const start = {
-    transform: `translate(${from.left - stage.offsetLeft}px, ${from.top - stage.offsetTop}px) scale(${from.width / stage.offsetWidth}, ${from.height / stage.offsetHeight})${turned ? " rotate(0deg)" : ""}`,
-    borderRadius: "16px",
-  };
-  const end = {
-    transform: `translate(0px, 0px) scale(1, 1)${turned ? " rotate(90deg)" : ""}`,
-    borderRadius: "0px",
-  };
+  const box = card.getBoundingClientRect();
+  const width = root.clientWidth;
+  const height = root.clientHeight;
+  const turned = getComputedStyle(stage).transform !== "none";
+  // Turned, the card's height runs across the screen and its width down it.
+  const scale = turned ? Math.min(width / box.height, height / box.width) : Math.min(width / box.width, height / box.height);
+  const shownW = (turned ? box.height : box.width) * scale;
+  const shownH = (turned ? box.width : box.height) * scale;
+  const left = (width - shownW) / 2 + (turned ? shownW : 0);
+  const top = (height - shownH) / 2;
+  const rest = `translate(0px, 0px) scale(1)${turned ? " rotate(0deg)" : ""}`;
+  const lifted = `translate(${left - box.left}px, ${top - box.top}px) scale(${scale})${turned ? " rotate(90deg)" : ""}`;
+
+  const ghost = card.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute("data-chart-zoom");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.setAttribute("data-chart-ghost", "");
+  ghost.inert = true;
+  Object.assign(ghost.style, {
+    position: "absolute",
+    left: `${box.left}px`,
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    margin: "0",
+    transformOrigin: "top left",
+    pointerEvents: "none",
+  });
+  root.insertBefore(ghost, stage);
+  card.style.visibility = "hidden";
+
+  const root_ = getComputedStyle(document.documentElement);
   const timing = {
     duration: direction === "in" ? CHART_ZOOM_IN_MS : CHART_ZOOM_OUT_MS,
-    easing: root.getPropertyValue(direction === "in" ? "--ease-sheet" : "--ease-leave").trim() || "ease",
+    easing: root_.getPropertyValue(direction === "in" ? "--ease-sheet" : "--ease-leave").trim() || "ease",
+    fill: "forwards" as const,
   };
-  const keyframes = direction === "in" ? [start, end] : [end, start];
-  // The chart's own words come in once it is nearly full size: squeezed into the card's
-  // shape on the way, they would read as a smear.
-  const content = stage.querySelectorAll<HTMLElement>(":scope > *");
-  const fade = direction === "in" ? [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }];
-  content.forEach((child) => child.animate(fade, { ...timing, fill: "forwards" }));
-  backdrop.animate(direction === "in" ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: "forwards" });
-  return stage.animate(keyframes, { ...timing, fill: "forwards" });
+  const into = direction === "in";
+  backdrop.animate(into ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], timing);
+  stage.animate(
+    into ? [{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }],
+    timing,
+  );
+  const lift = ghost.animate(into ? [{ transform: rest }, { transform: lifted }] : [{ transform: lifted }, { transform: rest }], timing);
+  lift.onfinish = () => {
+    ghost.remove();
+    if (!into) card.style.visibility = "";
+  };
+  return lift;
 }
 
 function ZoomOverlay({
@@ -123,6 +151,7 @@ function ZoomOverlay({
   closeLabel: string;
   children: React.ReactNode;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
@@ -131,9 +160,11 @@ function ZoomOverlay({
     if (closing.current) return;
     closing.current = true;
     const stage = stageRef.current;
-    const from = card.current?.getBoundingClientRect();
-    const playing = stage && backdropRef.current && from ? grow(stage, backdropRef.current, from, "out") : null;
-    if (playing) playing.onfinish = () => onClose();
+    const playing =
+      rootRef.current && stage && backdropRef.current && card.current
+        ? grow(rootRef.current, stage, backdropRef.current, card.current, "out")
+        : null;
+    if (playing) playing.addEventListener("finish", () => onClose());
     else onClose();
   };
   const onCloseRef = useRef(close);
@@ -141,9 +172,14 @@ function ZoomOverlay({
     onCloseRef.current = close;
   });
   useLayoutEffect(() => {
-    const stage = stageRef.current;
-    const from = card.current?.getBoundingClientRect();
-    if (stage && backdropRef.current && from) grow(stage, backdropRef.current, from, "in");
+    const shown = card.current;
+    if (rootRef.current && stageRef.current && backdropRef.current && shown) {
+      grow(rootRef.current, stageRef.current, backdropRef.current, shown, "in");
+    }
+    // However the view went, the card on the page is shown again.
+    return () => {
+      if (shown) shown.style.visibility = "";
+    };
   }, [card]);
   const [tip, setTip] = useState<string | null>(null);
   const lit = useRef<Element | null>(null);
@@ -174,9 +210,9 @@ function ZoomOverlay({
   }, []);
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60]">
+    <div ref={rootRef} role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60]">
       <div ref={backdropRef} aria-hidden className="absolute inset-0 bg-white" />
-      <div ref={stageRef} className="chart-stage flex flex-col overflow-hidden bg-white shadow-sm">
+      <div ref={stageRef} className="chart-stage flex flex-col bg-white">
         <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-1">
           <h2 className="font-display shrink-0 truncate text-lg text-slate-800">{title}</h2>
           <p
