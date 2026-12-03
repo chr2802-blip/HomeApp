@@ -50,6 +50,10 @@ test.describe("baby growth", () => {
     await weight.click();
     const zoom = page.getByRole("dialog", { name: "Weight" });
     await expect(zoom.locator("svg[role=img]")).toBeVisible();
+    // A point pressed in the open chart says what it is beside the title.
+    await zoom.locator("circle[data-tip]").last().click();
+    await expect(zoom.locator("[data-chart-tip]")).toContainText("kg");
+    await expect(zoom.locator("[data-chart-tip]")).toContainText("percentile");
     await page.goBack();
     await expect(zoom).toHaveCount(0);
     await expect(page).toHaveURL(/\/baby\?tab=growth$/);

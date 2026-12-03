@@ -20,8 +20,13 @@ import { GROWTH } from "@/lib/copy/baby";
  * the same way, so the back gesture closes it.
  *
  * `children` is the card as the page draws it; `zoomed` what the open view draws, which
- * defaults to the same and is a taller drawing where the chart has one (the growth
- * charts). Both may be server-rendered: they are only placed here.
+ * defaults to the same and is the chart drawn to fill the screen where it has one. Both
+ * may be server-rendered: they are only placed here.
+ *
+ * **A mark in the open chart carrying `data-tip` says what it is when pressed** — the
+ * day, the time, the hours — on the line beside the title, and is lit (`data-tip-on`)
+ * while it does. The text is written by whoever drew the mark, so a server-rendered
+ * chart needs no script of its own; this listens once, on the whole view.
  */
 export function ChartZoom({
   title,
@@ -80,6 +85,21 @@ function ZoomOverlay({
   useEffect(() => {
     onCloseRef.current = onClose;
   });
+  const [tip, setTip] = useState<string | null>(null);
+  const lit = useRef<Element | null>(null);
+  const press = (event: React.MouseEvent) => {
+    const mark = (event.target as Element).closest("[data-tip]");
+    lit.current?.removeAttribute("data-tip-on");
+    // Pressing the lit mark again, or anywhere else, puts the line away.
+    if (!mark || mark === lit.current) {
+      lit.current = null;
+      setTip(null);
+      return;
+    }
+    mark.setAttribute("data-tip-on", "true");
+    lit.current = mark;
+    setTip(mark.getAttribute("data-tip"));
+  };
   useEffect(() => holdHistoryEntry(() => onCloseRef.current()), []);
   useEffect(() => {
     const unlock = lockScroll();
@@ -96,8 +116,15 @@ function ZoomOverlay({
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={title} className="animate-backdrop-in fixed inset-0 z-[60] bg-white">
       <div className="chart-stage flex flex-col">
-        <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-1">
-          <h2 className="font-display truncate text-lg text-slate-800">{title}</h2>
+        <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-1">
+          <h2 className="font-display shrink-0 truncate text-lg text-slate-800">{title}</h2>
+          <p
+            aria-live="polite"
+            data-chart-tip
+            className={`min-w-0 flex-1 truncate rounded-full px-3 py-1 text-sm font-semibold tabular-nums text-slate-800 ${tip ? "bg-[var(--band)]" : ""}`}
+          >
+            {tip}
+          </p>
           <button
             type="button"
             onClick={onClose}
@@ -109,7 +136,9 @@ function ZoomOverlay({
             </svg>
           </button>
         </div>
-        <div className="chart-zoomed min-h-0 flex-1 overflow-auto px-4 pb-4">{children}</div>
+        <div className="chart-zoomed flex min-h-0 flex-1 flex-col overflow-auto px-4 pb-3" onClick={press}>
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

@@ -18,6 +18,8 @@
  * Then, in the order given, what a thumb would do before the shot — each repeatable:
  *   --press "<button name>"     press a button by its accessible name (a sheet, a menu)
  *   --tap "<text>"              press whatever shows that text (a chip, a row, a tab)
+ *   --click "<selector>"        press the last element matching a CSS selector — a mark
+ *                               with no text of its own (a chart's dot: '[data-tip]')
  *   --fill "<label>=<text>"     type into a field, found by its label, else placeholder
  *   --hold "<text>"             press and hold what shows that text (the recipe list's
  *                               choosing), long enough for `LONG_PRESS_MS`
@@ -43,7 +45,7 @@ import { DEMO_HOMES, DEMO_PEOPLE, type DemoHomeKey, type DemoPerson } from "./de
 const COOKIE = "homehub_session";
 const MAX_AGE = 60 * 60 * 24 * 30;
 
-const STEP_KINDS = ["press", "tap", "fill", "hold", "photo"] as const;
+const STEP_KINDS = ["press", "tap", "click", "fill", "hold", "photo"] as const;
 type StepKind = (typeof STEP_KINDS)[number];
 const isStepKind = (name: string): name is StepKind => (STEP_KINDS as readonly string[]).includes(name);
 type Step = { kind: StepKind; value: string };
@@ -60,6 +62,8 @@ async function perform(page: Page, { kind, value }: Step) {
         .click();
     case "tap":
       return page.getByText(value, { exact: true }).last().click();
+    case "click":
+      return page.locator(value).last().click();
     case "fill": {
       const at = value.indexOf("=");
       if (at < 1) throw new Error(`--fill wants "<label>=<text>", not "${value}"`);
@@ -133,6 +137,7 @@ async function main() {
       // What to do before the shot, kept in the order typed (read from `tokens` below).
       press: { type: "string", multiple: true },
       tap: { type: "string", multiple: true },
+      click: { type: "string", multiple: true },
       fill: { type: "string", multiple: true },
       hold: { type: "string", multiple: true },
       photo: { type: "string", multiple: true },

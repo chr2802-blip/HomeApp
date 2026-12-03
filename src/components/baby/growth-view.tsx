@@ -245,6 +245,26 @@ function GrowthChart({
               <title>{`${babyName}: ${measureText(measure, point.stored, comma)} ${unit}`}</title>
             </circle>
           ))}
+          {/* What a press in the open view finds: a ring wider than the point. */}
+          {placed.map((point) => {
+            const p = percentileOf(measure, sex, bornOn, point.date, point.stored);
+            const parts = [
+              readDayInZone(point.date, DATE.dayMonthYear, language),
+              bornOn ? ageOn(bornOn, point.date, language) : null,
+              `${measureText(measure, point.stored, comma)} ${unit}`,
+              p !== null ? say(GROWTH.percentileOf, { p: percentileText(p) }) : null,
+            ];
+            return (
+              <circle
+                key={`hit-${point.date}`}
+                cx={x(point.days)}
+                cy={y(point.value)}
+                r="10"
+                fill="transparent"
+                data-tip={parts.filter(Boolean).join(" · ")}
+              />
+            );
+          })}
         </svg>
       );
       };

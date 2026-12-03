@@ -1,0 +1,20 @@
+# 2026-12-03 — baby charts: tap for details, fill the screen, portrait lock
+
+**Asked:** lock the app's rotation (opening a chart full screen and turning the phone went
+wrong), press points in a chart to see the time and so on, and make every open chart use
+the whole height and width.
+
+**Built:**
+- `"orientation": "portrait"` in the manifest. Only an installed Android app obeys it; an
+  iPhone home-screen app cannot be locked at all. On its side, the open chart now draws
+  upright (`.chart-stage` turns it only while the phone is upright), and that looks right.
+- `ChartZoom` listens for presses on anything carrying `data-tip` and shows its text beside
+  the title. Every mark on Grafer and on Vækst now carries one.
+- `Card` in `baby-charts.tsx` renders its chart through `(big) => …`, so the open view draws
+  the chart again with flex heights and taller trend view boxes, instead of the card's
+  fixed pixel heights.
+- `screenshot.ts --click '<selector>'`, for pressing a mark that has no text of its own.
+
+**What should have been quicker:** screenshotting a pressed chart mark. `--tap` finds
+things by their text, and a dot has none, so a new step was needed. It is now in
+CLAUDE.md beside `ChartZoom`.
