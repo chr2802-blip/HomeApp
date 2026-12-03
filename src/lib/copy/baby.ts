@@ -299,9 +299,9 @@ export const GROWTH = {
     DA: "Udfyld det, der blev målt; resten kan stå tomt.",
   },
   nothingMeasured: { EN: "Write at least one measurement", DA: "Skriv mindst én måling" },
-  badWeight: { EN: "Weight is in kg, e.g. 7,450", DA: "Vægt skrives i kg, fx 7,450" },
-  badLength: { EN: "Length is in cm, e.g. 68,5", DA: "Længde skrives i cm, fx 68,5" },
-  badHead: { EN: "Head circumference is in cm, e.g. 43,2", DA: "Hovedomkreds skrives i cm, fx 43,2" },
+  badWeight: { EN: "Weight is in kg, e.g. 7.45", DA: "Vægt skrives i kg, fx 7,450" },
+  badLength: { EN: "Length is in cm, e.g. 68.5", DA: "Længde skrives i cm, fx 68,5" },
+  badHead: { EN: "Head circumference is in cm, e.g. 43.2", DA: "Hovedomkreds skrives i cm, fx 43,2" },
   emptyTitle: { EN: "No measurements yet", DA: "Ingen målinger endnu" },
   emptyHint: {
     EN: "Write down weight, length and head circumference from the health visitor, and see them against the normal curves.",
@@ -331,5 +331,8 @@ export const GROWTH = {
   axisMonths: { EN: "{n} mo", DA: "{n} md" },
   axisYears: { EN: "{n} yr", DA: "{n} år" },
   delete: { EN: "Delete measurement", DA: "Slet måling" },
+  fullScreen: { EN: "Show {title} across the screen", DA: "Vis {title} på hele skærmen" },
+  allMeasurements: { EN: "All measurements", DA: "Alle målinger" },
+  latestOn: { EN: "Latest {day}", DA: "Seneste {day}" },
   deleteAsk: { EN: "Delete the measurement from {day}?", DA: "Slet målingen fra {day}?" },
 } as const satisfies Record<string, Phrase>;

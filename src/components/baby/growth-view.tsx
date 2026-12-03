@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { BabySex, HomeLanguage } from "@prisma/client";
 import { useLanguage } from "@/components/language-provider";
-import { Modal } from "@/components/modal";
+import { Modal, ModalBody } from "@/components/modal";
 import { DialogForm } from "@/components/form-dialog";
 import { ItemMenu } from "@/components/item-menu";
 import { Card, EmptyState, Input, Label } from "@/components/ui";
@@ -28,6 +28,7 @@ import {
 } from "@/lib/baby-growth";
 import { createGrowth, deleteGrowth, setBabySex, updateGrowth } from "@/app/actions/baby-growth";
 import { GROWTH_ADD } from "./growth-events";
+import { ChartZoom } from "./chart-zoom";
 
 const TITLE = { weight: GROWTH.weight, length: GROWTH.length, head: GROWTH.head } as const;
 const ICON: Record<GrowthMeasure, string> = { weight: "⚖️", length: "📏", head: "👶" };
@@ -92,7 +93,7 @@ export function GrowthView({
             ))}
           </div>
           <p className="px-1 text-xs text-slate-500">{say(GROWTH.source)}</p>
-          <Measurements rows={[...ordered].reverse()} sex={sex} bornOn={bornOn} today={today} language={language} />
+          <MeasurementsButton rows={[...ordered].reverse()} sex={sex} bornOn={bornOn} today={today} language={language} />
         </>
       )}
     </div>
@@ -120,8 +121,6 @@ function SexQuestion({ babyName }: { babyName: string }) {
   );
 }
 
-const W = 320;
-const H = 200;
 const PAD = { left: 34, right: 26, top: 8, bottom: 22 };
 
 /**
@@ -167,10 +166,6 @@ function GrowthChart({
   const step = measure === "weight" ? (span > 800 ? 4 : 2) : span > 800 ? 10 : 5;
   const low = values.length ? Math.floor(Math.min(...values) / step) * step : 0;
   const high = values.length ? Math.ceil(Math.max(...values) / step) * step : step;
-  const innerW = W - PAD.left - PAD.right;
-  const innerH = H - PAD.top - PAD.bottom;
-  const x = (days: number) => PAD.left + (days / span) * innerW;
-  const y = (value: number) => PAD.top + ((high - value) / Math.max(high - low, 1e-6)) * innerH;
   const yTicks: number[] = [];
   for (let v = low; v <= high + 1e-9; v += step) yTicks.push(v);
   const months = span / 30.4375;
@@ -180,36 +175,13 @@ function GrowthChart({
   const xLabel = (m: number) =>
     monthStep === 12 ? say(GROWTH.axisYears, { n: String(m / 12) }) : say(GROWTH.axisMonths, { n: String(Math.round(m)) });
 
-  return (
-    <Card className="!p-4" data-growth-chart={measure}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-800" style={{ fontFamily: "inherit" }}>
-            <span aria-hidden>{ICON[measure]}</span>
-            {say(TITLE[measure])}
-          </h2>
-          {latest && (
-            <p className="mt-0.5 text-sm text-slate-600">
-              <span className="font-semibold tabular-nums text-slate-800">
-                {measureText(measure, latest.stored, comma)} {unit}
-              </span>
-              {bornOn && <> · {ageOn(bornOn, latest.date, language)}</>}
-            </p>
-          )}
-        </div>
-        {latestP !== null && (
-          <div className="shrink-0 text-right">
-            <p className="text-xl font-bold tabular-nums text-[var(--accent-text)]" data-percentile={percentileText(latestP)}>
-              {percentileText(latestP)}
-              <span className="text-sm">%</span>
-            </p>
-            <p className="text-xs text-slate-500">{say(GROWTH.percentile)}</p>
-          </div>
-        )}
-      </div>
-
-      {placed.length > 0 && (
-        <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block w-full" role="img" aria-label={say(TITLE[measure])}>
+  const plot = (W: number, H: number, svgClass: string) => {
+        const innerW = W - PAD.left - PAD.right;
+        const innerH = H - PAD.top - PAD.bottom;
+        const x = (days: number) => PAD.left + (days / span) * innerW;
+        const y = (value: number) => PAD.top + ((high - value) / Math.max(high - low, 1e-6)) * innerH;
+        return (
+        <svg viewBox={`0 0 ${W} ${H}`} className={svgClass} role="img" aria-label={say(TITLE[measure])}>
           {yTicks.map((value) => (
             <g key={value}>
               <line x1={PAD.left} x2={W - PAD.right} y1={y(value)} y2={y(value)} stroke="var(--color-slate-100)" strokeWidth="1" />
@@ -274,8 +246,93 @@ function GrowthChart({
             </circle>
           ))}
         </svg>
-      )}
-    </Card>
+      );
+      };
+  const head = (withTitle: boolean) => (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          {withTitle && (
+            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-800" style={{ fontFamily: "inherit" }}>
+              <span aria-hidden>{ICON[measure]}</span>
+              {say(TITLE[measure])}
+            </h2>
+          )}
+          {latest && (
+            <p className="mt-0.5 text-sm text-slate-600">
+              <span className="font-semibold tabular-nums text-slate-800">
+                {measureText(measure, latest.stored, comma)} {unit}
+              </span>
+              {bornOn && <> · {ageOn(bornOn, latest.date, language)}</>}
+            </p>
+          )}
+        </div>
+        {latestP !== null && (
+          <div className="shrink-0 text-right">
+            <p className="text-xl font-bold tabular-nums text-[var(--accent-text)]" data-percentile={percentileText(latestP)}>
+              {percentileText(latestP)}
+              <span className="text-sm">%</span>
+            </p>
+            <p className="text-xs text-slate-500">{say(GROWTH.percentile)}</p>
+          </div>
+        )}
+      </div>
+
+    </>
+  );
+  return (
+    <ChartZoom
+      title={say(TITLE[measure])}
+      zoomed={
+        <div className="flex h-full flex-col">
+          {head(false)}
+          {placed.length > 0 && plot(720, 300, "mt-2 block min-h-0 w-full flex-1")}
+        </div>
+      }
+    >
+      <Card className="!p-4 !pb-8" data-growth-chart={measure}>
+        {head(true)}
+        {placed.length > 0 && plot(320, 200, "mt-2 block w-full")}
+      </Card>
+    </ChartZoom>
+  );
+}
+
+/**
+ * The measurements as one button under the charts, opening a sheet with every row: the
+ * charts are what the tab is for, and a health visitor's year of visits is a long list.
+ */
+function MeasurementsButton(props: React.ComponentProps<typeof Measurements>) {
+  const say = sayIn(props.language);
+  const [open, setOpen] = useState(false);
+  const latest = props.rows[0];
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="press-card flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm"
+      >
+        <span className="min-w-0">
+          <span className="block font-semibold text-slate-800">
+            {say(GROWTH.measurements)} · {props.rows.length}
+          </span>
+          {latest && (
+            <span className="block truncate text-xs text-slate-500">
+              {say(GROWTH.latestOn, { day: readDayInZone(latest.date, DATE.dayMonthYear, props.language) })}
+            </span>
+          )}
+        </span>
+        <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title={say(GROWTH.allMeasurements)}>
+        <ModalBody className="!p-0">
+          <Measurements {...props} />
+        </ModalBody>
+      </Modal>
+    </>
   );
 }
 
@@ -297,8 +354,7 @@ function Measurements({
   const comma = language === "DA";
   return (
     <section>
-      <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{say(GROWTH.measurements)}</h2>
-      <Card padded={false} className="divide-y divide-slate-100">
+      <div className="divide-y divide-slate-100">
         {rows.map((row) => {
           const dayText = readDayInZone(row.date, DATE.dayMonthYear, language);
           return (
@@ -337,7 +393,7 @@ function Measurements({
             </div>
           );
         })}
-      </Card>
+      </div>
     </section>
   );
 }

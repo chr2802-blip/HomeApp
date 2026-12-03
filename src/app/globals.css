@@ -1551,6 +1551,29 @@ h1,
 }
 
 /* Respect users who ask the system to reduce motion. */
+/* A chart opened across the screen (`ChartZoom`). Upright on a phone it is turned on its
+   side, so its time axis runs along the long edge: the stage is the screen's height wide
+   and its width tall, pinned to the right edge and rotated a quarter turn about its top
+   left corner. Turned, its left edge is the screen's top (the notch) and its right edge
+   the screen's bottom (the home indicator), so those are the insets it pads. */
+.chart-stage {
+  position: absolute;
+  inset: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+@media (orientation: portrait) and (max-width: 639px) {
+  .chart-stage {
+    inset: auto;
+    top: 0;
+    left: 100%;
+    width: 100dvh;
+    height: 100dvw;
+    transform-origin: top left;
+    transform: rotate(90deg);
+    padding: env(safe-area-inset-left) env(safe-area-inset-bottom) env(safe-area-inset-right) env(safe-area-inset-top);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
