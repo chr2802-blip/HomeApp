@@ -109,6 +109,7 @@ model Home {
   babies           Baby[]
   babyEvents       BabyEvent[]
   babyMilestones   BabyMilestone[]
+  babyGrowth       BabyGrowth[]
   /// Every picture filed under this home, whatever it is attached to.
   photos           Photo[]          @relation("PhotoHome")
   photo            Photo?           @relation("HomePhoto", fields: [photoId], references: [id], onDelete: SetNull)
@@ -191,6 +192,7 @@ model User {
   inviteLinksMade   InviteLink[]       @relation("InviteLinkCreatedBy")
   babyEvents        BabyEvent[]
   babyMilestones    BabyMilestone[]
+  babyGrowth        BabyGrowth[]
   wardrobeItems     WardrobeItem[]
 
   @@index([activeHomeId])
@@ -1100,6 +1102,12 @@ model Baby {
    */
   bornOn      String?
   /**
+   * Boy or girl, for the growth curves alone: the WHO's standards differ between the two,
+   * and a percentile read against the wrong one is a wrong number with no error. Null
+   * until somebody says, and the growth tab asks rather than guessing.
+   */
+  sex         BabySex?
+  /**
    * Which kinds of entry the page offers. Switched off is hidden, never deleted: what
    * was logged before stays in the timeline and the charts. Five columns rather than a
    * list, because each is a plain yes or no and the page asks them one at a time.
@@ -1114,8 +1122,44 @@ model Baby {
   home       Home            @relation(fields: [homeId], references: [id], onDelete: Cascade)
   events     BabyEvent[]
   milestones BabyMilestone[]
+  growth     BabyGrowth[]
 
   @@index([homeId])
+}
+
+enum BabySex {
+  BOY
+  GIRL
+}
+
+/**
+ * One time the baby was measured: a day, and any of weight, length and head
+ * circumference — the health visitor usually takes all three, a kitchen scale only the
+ * first. Whole grams and millimetres, so a value read back is exactly the one typed.
+ * The percentile is never stored: it is the WHO's curve at the baby's age that day,
+ * worked out by `src/lib/baby-growth.ts` whenever a page draws one, so a birthday
+ * corrected afterwards moves every point with it.
+ */
+model BabyGrowth {
+  id          String   @id @default(cuid())
+  homeId      String
+  babyId      String
+  /// The day measured, `"yyyy-MM-dd"` on the household's calendar, like `BabyMilestone.date`.
+  date        String
+  weightGrams Int?
+  lengthMm    Int?
+  headMm      Int?
+  /// Who wrote it down. SetNull: a member leaving does not take the measurements with them.
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  home      Home  @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  baby      Baby  @relation(fields: [babyId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([babyId, date])
+  @@index([homeId])
+  @@index([createdById])
 }
 
 /**

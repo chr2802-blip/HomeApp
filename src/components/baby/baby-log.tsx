@@ -1,5 +1,6 @@
 "use client";
 
+import type { BabySex } from "@prisma/client";
 import { Fragment, startTransition, useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
@@ -14,10 +15,11 @@ import { CreateFab } from "@/components/create-button";
 import { ItemMenu } from "@/components/item-menu";
 import { Input, Label } from "@/components/ui";
 import { sayIn, type Phrase } from "@/lib/copy/say";
-import { BABY, MILESTONES } from "@/lib/copy/baby";
+import { BABY, GROWTH, MILESTONES } from "@/lib/copy/baby";
 import { useSearchParams } from "next/navigation";
 import { PAGER_PARAM } from "@/lib/pager";
 import { MILESTONE_ADD, MILESTONES_TAB } from "./milestone-events";
+import { GROWTH_ADD, GROWTH_TAB } from "./growth-events";
 import { babyColor, type BabyColorKind } from "@/lib/baby-colors";
 import { BABY_TILE_FIELD, moveBabyTile, type BabyTile } from "@/lib/baby-tiles";
 import { readDayInZone, shiftDay } from "@/lib/time";
@@ -79,6 +81,7 @@ export type BabySettings = {
   trackDiaper: boolean;
   /** The birthday, `"yyyy-MM-dd"`, or null where nobody has said. */
   bornOn: string | null;
+  sex: BabySex | null;
 };
 
 const fromWire = (entry: WireEntry): BabyEntry => ({
@@ -419,17 +422,24 @@ function AddSheets({
   const feeds = methods.length > 0 || runningBreast !== null;
   const close = () => onSheet(null);
   // On the milestones tab the "+" writes a milestone, with no drawer in between.
-  const onMilestones = useSearchParams().get(PAGER_PARAM) === MILESTONES_TAB;
+  const tab = useSearchParams().get(PAGER_PARAM);
+  const onMilestones = tab === MILESTONES_TAB;
+  // And on the growth tab, a measurement.
+  const onGrowth = tab === GROWTH_TAB;
   const addMilestone = () => {
     onSheet(null);
     window.dispatchEvent(new Event(MILESTONE_ADD));
+  };
+  const addGrowth = () => {
+    onSheet(null);
+    window.dispatchEvent(new Event(GROWTH_ADD));
   };
 
   return (
     <>
       <CreateFab
-        label={say(onMilestones ? MILESTONES.add : BABY.newEntry)}
-        onClick={() => (onMilestones ? addMilestone() : onSheet("choose"))}
+        label={say(onGrowth ? GROWTH.add : onMilestones ? MILESTONES.add : BABY.newEntry)}
+        onClick={() => (onGrowth ? addGrowth() : onMilestones ? addMilestone() : onSheet("choose"))}
         expanded={sheet === "choose"}
       />
 
@@ -461,6 +471,14 @@ function AddSheets({
           >
             <span aria-hidden className="text-xl leading-none">⭐</span>
             {say(MILESTONES.add)}
+          </button>
+          <button
+            type="button"
+            onClick={addGrowth}
+            className="press-button accent-tint-bg flex h-14 items-center gap-3 rounded-2xl px-4 text-base font-semibold text-[var(--accent-text)]"
+          >
+            <span aria-hidden className="text-xl leading-none">📏</span>
+            {say(GROWTH.add)}
           </button>
         </div>
       </Modal>
@@ -1025,6 +1043,21 @@ function SettingsFields({ baby }: { baby: BabySettings }) {
         <Input id="baby-born" name="bornOn" type="date" defaultValue={baby.bornOn ?? ""} className="h-12 text-base" />
         <p className="text-xs text-slate-500">{say(MILESTONES.bornHint)}</p>
       </div>
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-medium text-slate-700">{say(GROWTH.sex)}</legend>
+        <div className="flex gap-2">
+          {([["BOY", GROWTH.boy], ["GIRL", GROWTH.girl], ["", GROWTH.notSaid]] as const).map(([value, label]) => (
+            <label
+              key={value}
+              className="press-button flex h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 has-[:checked]:border-[var(--accent)] has-[:checked]:text-[var(--accent-text)]"
+            >
+              <input type="radio" name="sex" value={value} defaultChecked={(baby.sex ?? "") === value} className="sr-only" />
+              {say(label)}
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500">{say(GROWTH.sexHint)}</p>
+      </fieldset>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-slate-700">{say(BABY.tracking)}</legend>
         <p className="text-xs text-slate-500">{say(BABY.trackingHint)}</p>

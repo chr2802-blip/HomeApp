@@ -4,6 +4,7 @@ import { BABY } from "@/lib/copy/baby";
 import { babyColor } from "@/lib/baby-colors";
 import { readDayInZone } from "@/lib/time";
 import { durationWords } from "@/lib/baby-words";
+import { ChartZoom } from "./chart-zoom";
 import {
   clockOf,
   TREND_NIGHTS,
@@ -53,12 +54,15 @@ function DayLabel({ day, language, dense }: { day: string; language: HomeLanguag
   );
 }
 
+/** A chart's card, opening across the screen when pressed (`ChartZoom`). */
 function Card({ title, label, children }: { title: string; label: string; children: React.ReactNode }) {
   return (
-    <figure className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label={label}>
-      <figcaption className="mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</figcaption>
-      {children}
-    </figure>
+    <ChartZoom title={title} zoomed={<figure aria-label={label}>{children}</figure>}>
+      <figure className="rounded-2xl border border-slate-200 bg-white p-4 pb-8 shadow-sm" aria-label={label}>
+        <figcaption className="mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</figcaption>
+        {children}
+      </figure>
+    </ChartZoom>
   );
 }
 

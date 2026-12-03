@@ -282,3 +282,57 @@ export const MILESTONE_AGE = {
   years: { EN: { one: "{count} year", other: "{count} years" }, DA: { one: "{count} år", other: "{count} år" } },
   two: { EN: "{big} and {small}", DA: "{big} og {small}" },
 } as const satisfies Record<string, Phrase | Plural>;
+
+/** The growth tab: weight, length and head against the WHO's curves. */
+export const GROWTH = {
+  title: { EN: "Growth", DA: "Vækst" },
+  add: { EN: "New measurement", DA: "Ny måling" },
+  edit: { EN: "Edit measurement", DA: "Rediger måling" },
+  save: { EN: "Save measurement", DA: "Gem måling" },
+  day: { EN: "Day measured", DA: "Dag for målingen" },
+  weight: { EN: "Weight", DA: "Vægt" },
+  length: { EN: "Length", DA: "Længde" },
+  head: { EN: "Head circumference", DA: "Hovedomkreds" },
+  headShort: { EN: "Head", DA: "Hoved" },
+  fieldsHint: {
+    EN: "Fill in what was measured; the rest can stay empty.",
+    DA: "Udfyld det, der blev målt; resten kan stå tomt.",
+  },
+  nothingMeasured: { EN: "Write at least one measurement", DA: "Skriv mindst én måling" },
+  badWeight: { EN: "Weight is in kg, e.g. 7.45", DA: "Vægt skrives i kg, fx 7,450" },
+  badLength: { EN: "Length is in cm, e.g. 68.5", DA: "Længde skrives i cm, fx 68,5" },
+  badHead: { EN: "Head circumference is in cm, e.g. 43.2", DA: "Hovedomkreds skrives i cm, fx 43,2" },
+  emptyTitle: { EN: "No measurements yet", DA: "Ingen målinger endnu" },
+  emptyHint: {
+    EN: "Write down weight, length and head circumference from the health visitor, and see them against the normal curves.",
+    DA: "Skriv vægt, længde og hovedomkreds ned fra sundhedsplejersken, og se dem mod normalkurverne.",
+  },
+  percentile: { EN: "Percentile", DA: "Percentil" },
+  percentileOf: { EN: "{p}th percentile", DA: "{p}. percentil" },
+  latestAt: { EN: "At {age}", DA: "Ved {age}" },
+  measurements: { EN: "Measurements", DA: "Målinger" },
+  needsSex: {
+    EN: "The curves are different for boys and girls. Which is {name}?",
+    DA: "Kurverne er forskellige for drenge og piger. Hvad er {name}?",
+  },
+  needsBorn: {
+    EN: "Add {name}'s birthday in the baby settings to see the curves.",
+    DA: "Tilføj {name}s fødselsdag i indstillingerne for at se kurverne.",
+  },
+  sex: { EN: "Boy or girl", DA: "Dreng eller pige" },
+  sexHint: { EN: "Used for the growth curves.", DA: "Bruges til vækstkurverne." },
+  boy: { EN: "Boy", DA: "Dreng" },
+  girl: { EN: "Girl", DA: "Pige" },
+  notSaid: { EN: "Not said", DA: "Ikke valgt" },
+  source: {
+    EN: "Curves: WHO Child Growth Standards, 3rd–97th percentile.",
+    DA: "Kurver: WHO's vækststandarder, 3.–97. percentil.",
+  },
+  axisMonths: { EN: "{n} mo", DA: "{n} md" },
+  axisYears: { EN: "{n} yr", DA: "{n} år" },
+  delete: { EN: "Delete measurement", DA: "Slet måling" },
+  fullScreen: { EN: "Show {title} across the screen", DA: "Vis {title} på hele skærmen" },
+  allMeasurements: { EN: "All measurements", DA: "Alle målinger" },
+  latestOn: { EN: "Latest {day}", DA: "Seneste {day}" },
+  deleteAsk: { EN: "Delete the measurement from {day}?", DA: "Slet målingen fra {day}?" },
+} as const satisfies Record<string, Phrase>;

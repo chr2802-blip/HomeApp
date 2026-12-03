@@ -1373,6 +1373,31 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
   the three dots' `setMilestoneBig`): a card across the whole line, picture on top. "Only
   the big ones" narrows to them, is drawn only once there is one, and starts off.
 
+### A baby's growth is drawn against the WHO's curves, and never stored as a percentile
+
+`/baby?tab=growth` (`GrowthPanel`, `src/components/baby/growth-view.tsx`): weight, length
+and head circumference as `BabyGrowth` rows — a day and any of `weightGrams`, `lengthMm`,
+`headMm`, whole units so a value read back is the one typed — drawn on three charts over
+the WHO Child Growth Standards' 3rd–97th percentiles.
+
+- **The percentile is worked out, never stored** (`percentileOf`, `src/lib/baby-growth.ts`,
+  the LMS method), from `Baby.bornOn` and `Baby.sex`. A corrected birthday moves every point.
+- **`Baby.sex` is for the curves alone**, nullable; the tab asks rather than guessing,
+  because a percentile against the wrong sex is a wrong number with no error.
+- **`src/lib/who-growth-data.ts` is generated**, every seventh day of the WHO's daily
+  tables, interpolated by `lmsAt`. who.int and cdc.gov are refused by a cloud container's
+  network; the tables came from the npm package `@pedi-growth/core` (`npm pack`, not installed).
+- **The measurements are one button under the charts** ("Målinger · N"), opening a sheet
+  of rows with their three dots — the charts are what the tab is for.
+- **Every baby chart opens across the screen when pressed** (`ChartZoom`,
+  `src/components/baby/chart-zoom.tsx`, the Grafer tab's `Card` and the growth charts
+  alike). Its own overlay, like `PhotoViewer`, holding a history entry and `lockScroll`.
+  **Upright on a phone it is turned a quarter turn** (`.chart-stage` in `globals.css`), so
+  the time axis runs along the long edge; the insets it pads are turned with it.
+- **A new tab on `/baby` is five places**: a `?tab=` and an add event (`growth-events.ts`,
+  like `milestone-events.ts`), a panel in `page.tsx`'s `SwipePager`, a row in `SECTIONS`,
+  its label in `APP.sections`, and a branch in `AddSheets`' "+" in `baby-log.tsx`.
+
 ### A list can fill the household's Nemlig basket, after the household has checked it
 
 "Send to Nemlig" on a list searches nemlig.com for every open line, proposes a product for

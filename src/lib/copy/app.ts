@@ -30,6 +30,7 @@ export const APP = {
     babyLog: { EN: "Log", DA: "Logbog" },
     babyCharts: { EN: "Charts", DA: "Grafer" },
     babyMilestones: { EN: "Milestones", DA: "Milepæle" },
+    babyGrowth: { EN: "Growth", DA: "Vækst" },
     clothes: { EN: "Clothes", DA: "Tøj" },
     outfits: { EN: "Outfits", DA: "Outfits" },
     outfitPlan: { EN: "Calendar", DA: "Kalender" },
