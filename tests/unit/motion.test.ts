@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MENU_EXIT_MS, PAGE_TURN_MS, SHEET_EXIT_MS, SNACK_EXIT_MS } from "@/lib/motion";
+import { CHART_ZOOM_IN_MS, CHART_ZOOM_OUT_MS, MENU_EXIT_MS, PAGE_TURN_MS, SHEET_EXIT_MS, SNACK_EXIT_MS } from "@/lib/motion";
 
 /**
  * How the app moves is written once, as tokens at the top of globals.css, and a few
@@ -32,6 +32,11 @@ describe("timers that wait for an exit", () => {
 
   it("a pager's page takes over the scroll when its slide has played", () => {
     expect(token("dur-base")).toBe(PAGE_TURN_MS);
+  });
+
+  it("an open chart grows and shrinks for as long as its tokens say", () => {
+    expect(token("dur-zoom-in")).toBe(CHART_ZOOM_IN_MS);
+    expect(token("dur-zoom-out")).toBe(CHART_ZOOM_OUT_MS);
   });
 });
 

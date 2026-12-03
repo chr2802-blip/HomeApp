@@ -49,9 +49,12 @@ test.describe("baby growth", () => {
     // Pressed, the chart opens across the screen; back closes it and stays on the tab.
     await weight.click();
     const zoom = page.getByRole("dialog", { name: "Weight" });
-    await expect(zoom.locator("svg[role=img]")).toBeVisible();
+    // The card's own copy is lifted while it turns, and goes; the open view stays.
+    const open = zoom.locator(".chart-zoomed");
+    await expect(open.locator("svg[role=img]")).toBeVisible();
+    await expect(zoom.locator("[data-chart-ghost]")).toHaveCount(0);
     // A point pressed in the open chart says what it is beside the title.
-    await zoom.locator("circle[data-tip]").last().click();
+    await open.locator("circle[data-tip]").last().click();
     await expect(zoom.locator("[data-chart-tip]")).toContainText("kg");
     await expect(zoom.locator("[data-chart-tip]")).toContainText("percentile");
     await page.goBack();
