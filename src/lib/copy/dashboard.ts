@@ -27,6 +27,8 @@ export const DASHBOARD = {
     EN: "Everything for today is done. Well played!",
     DA: "Alt for i dag er klaret. Godt gået!",
   },
+  /** The words on the medal that pops up mid-screen. */
+  dayMedal: { EN: "All done today!", DA: "Alt klaret i dag!" },
   /** The "Today" card once its last task has been done — not merely a day with none. */
   todayAllDone: {
     EN: "All of today's jobs are done. The rest of the day is yours.",

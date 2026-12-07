@@ -248,17 +248,39 @@ export async function snoozeTask(formData: FormData) {
  * another phone) is offering yesterday's answer. Never onto a day already past.
  */
 export async function shiftTaskDue(formData: FormData) {
-  const task = await taskInScope(String(formData.get("taskId")));
-  if (isOneOff(task)) return;
+  if (await moveTask(String(formData.get("taskId")), formData.get("fromDay"), formData.get("toDay"))) {
+    refreshTaskViews();
+  }
+}
 
-  const fromDay = String(formData.get("fromDay") ?? "");
-  const toDay = String(formData.get("toDay") ?? "");
+/**
+ * Every move the analysis suggests, in one press — each sent as its own
+ * `taskId|fromDay|toDay` under `move`, and each checked exactly as `shiftTaskDue`
+ * checks one. A task moved meanwhile is skipped, and the rest still move.
+ */
+export async function shiftTasksDue(formData: FormData) {
+  let moved = false;
+  for (const entry of formData.getAll("move")) {
+    const [taskId, fromDay, toDay] = String(entry).split("|");
+    if (!taskId) continue;
+    // One at a time: a handful of rows, and each is checked against its own home.
+    if (await moveTask(taskId, fromDay ?? null, toDay ?? null)) moved = true;
+  }
+  if (moved) refreshTaskViews();
+}
+
+async function moveTask(taskId: string, from: unknown, to: unknown) {
+  const task = await taskInScope(taskId);
+  if (isOneOff(task)) return false;
+
+  const fromDay = String(from ?? "");
+  const toDay = String(to ?? "");
   const dueAt = dueAtOn(toDay);
-  if (!dueAt || toDay < todayInZone()) return;
-  if (formatInZone(task.nextDueAt, "yyyy-MM-dd") !== fromDay) return;
+  if (!dueAt || toDay < todayInZone()) return false;
+  if (formatInZone(task.nextDueAt, "yyyy-MM-dd") !== fromDay) return false;
 
   await homeDb(task.homeId).task.update({ where: { id: task.id }, data: { nextDueAt: dueAt } });
-  refreshTaskViews();
+  return true;
 }
 
 /**

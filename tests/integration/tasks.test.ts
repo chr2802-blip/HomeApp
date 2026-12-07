@@ -7,6 +7,7 @@ import {
   reassignTask,
   reopenTask,
   shiftTaskDue,
+  shiftTasksDue,
   snoozeTask,
   updateTask,
 } from "@/app/actions/tasks";
@@ -681,6 +682,27 @@ describe("shiftTaskDue", () => {
     for (const task of await prisma.task.findMany()) {
       expect(formatInZone(task.nextDueAt, "yyyy-MM-dd")).toBe(day(1));
     }
+  });
+});
+
+describe("shiftTasksDue", () => {
+  const day = (offset: number) => formatInZone(dueAtDaysFrom(offset), "yyyy-MM-dd");
+
+  it("moves every task it is sent, and skips one moved meanwhile", async () => {
+    const a = await seedTask({ homeId: home.id, createdById: member.id, title: "A", intervalDays: 7, nextDueAt: dueAtDaysFrom(1) });
+    const b = await seedTask({ homeId: home.id, createdById: member.id, title: "B", intervalDays: 14, nextDueAt: dueAtDaysFrom(2) });
+    const c = await seedTask({ homeId: home.id, createdById: member.id, title: "C", intervalDays: 7, nextDueAt: dueAtDaysFrom(5) });
+
+    const form = new FormData();
+    form.append("move", `${a.id}|${day(1)}|${day(3)}`);
+    form.append("move", `${b.id}|${day(2)}|${day(9)}`);
+    form.append("move", `${c.id}|${day(4)}|${day(6)}`); // C is no longer due on day 4
+    await shiftTasksDue(form);
+
+    const due = Object.fromEntries(
+      (await prisma.task.findMany()).map((task) => [task.title, formatInZone(task.nextDueAt, "yyyy-MM-dd")]),
+    );
+    expect(due).toEqual({ A: day(3), B: day(9), C: day(5) });
   });
 });
 

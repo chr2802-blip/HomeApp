@@ -20,10 +20,8 @@ import { formatDayInZone, shiftDay } from "./time";
 
 /** How far ahead the analysis looks: four weeks, so a fortnightly job is seen twice. */
 export const BALANCE_DAYS = 28;
-/** How many moves it suggests at most — a short list somebody will actually go through. */
-export const MAX_SHIFTS = 4;
-/** The furthest a job is moved either way, in days: enough to reach any weekday. */
-const MAX_SHIFT_DAYS = 3;
+/** The furthest a job is moved either way, in days — a week, by the household's choice. */
+export const MAX_SHIFT_DAYS = 7;
 
 export type BalanceTask = {
   id: string;
@@ -36,7 +34,8 @@ export type BalanceTask = {
 
 export type BalanceMember = { id: string; name: string };
 
-export type Shift = {
+/** One job's best day: `days` is 0 where it is best left alone. */
+export type Plan = {
   taskId: string;
   title: string;
   fromDay: string;
@@ -64,7 +63,10 @@ export type Balance = {
   after: number[];
   /** Average jobs per weekday, Monday first, as things stand. */
   weekdays: number[];
-  shifts: Shift[];
+  /** Every movable job's best day, the moves first. */
+  plans: Plan[];
+  /** Just the moves out of `plans`. */
+  shifts: Plan[];
   /** Jobs a week per member, for members with any — the unassigned are everyone's. */
   people: { id: string; perWeek: number }[];
   reassign: Reassign | null;
@@ -90,11 +92,6 @@ function occurrences(start: number, interval: number | null, length: number): nu
   return at;
 }
 
-/** Sum of squares: with the number of jobs fixed, the smaller it is, the more even the days. */
-function unevenness(load: number[]) {
-  return load.reduce((sum, count) => sum + count * count, 0);
-}
-
 export function analyseBalance(
   tasks: BalanceTask[],
   members: BalanceMember[],
@@ -115,61 +112,70 @@ export function analyseBalance(
   }
 
   /*
-   * Moves, chosen greedily: each round tries every movable job at every offset and keeps
-   * the one that evens the days out most. Movable is a recurring job, due today or later
+   * The best day for every job at once. Movable is a recurring job, due today or later
    * (an overdue one wants doing, not rescheduling — that is "Not today"), that repeats
-   * less often than daily. A move must keep the job in the window as often as it was, or
-   * pushing a job off the end would read as an improvement it is not.
+   * less often than daily; it may go up to `MAX_SHIFT_DAYS` either way, never before
+   * today and never further than one day short of its own interval, which would only
+   * land it on the same rhythm again. A move must keep the job in the window as often
+   * as it was, or pushing a job off the end would read as an improvement it is not.
+   *
+   * Worked out by turns: each job in turn takes the day that evens the others out most,
+   * and the turns repeat until nobody moves. Every change strictly lowers the sum of
+   * squares, so it always ends; a tie keeps the job where it is, then the nearer day.
    */
+  const movable = placed.filter(
+    ({ task }) => task.intervalDays && task.intervalDays >= 2 && task.dueDay >= today,
+  );
+  const target = new Map(movable.map(({ task, start }) => [task.id, start]));
   const load = [...before];
-  const shifts: Shift[] = [];
-  const moved = new Set<string>();
-  while (shifts.length < MAX_SHIFTS) {
-    let best: { entry: (typeof placed)[number]; to: number; gain: number } | null = null;
-    for (const entry of placed) {
-      const { task, start } = entry;
-      const interval = task.intervalDays;
-      if (!interval || interval < 2 || moved.has(task.id) || task.dueDay < today) continue;
+  for (let pass = 0; pass < 50; pass++) {
+    let changed = false;
+    for (const { task, start } of movable) {
+      const interval = task.intervalDays!;
+      const current = target.get(task.id)!;
+      const here = occurrences(current, interval, length);
+      for (const index of here) load[index]! -= 1;
 
-      const now = occurrences(start, interval, length);
-      const reach = Math.min(MAX_SHIFT_DAYS, Math.floor(interval / 2));
+      const reach = Math.min(MAX_SHIFT_DAYS, interval - 1);
+      let best = current;
+      let bestScore = Infinity;
       for (let offset = -reach; offset <= reach; offset++) {
         const to = start + offset;
-        if (offset === 0 || to < 0) continue;
+        if (to < 0) continue;
         const then = occurrences(to, interval, length);
-        if (then.length !== now.length) continue;
-
-        const trial = [...load];
-        for (const index of now) trial[index]! -= 1;
-        for (const index of then) trial[index]! += 1;
-        const gain = unevenness(load) - unevenness(trial);
-        // Worth suggesting only if each moved visit lands at least two lighter on average
-        // — moving a job from a day of 3 to a day of 2 is churn, not balance.
-        if (gain < 2 * now.length) continue;
-        if (
-          !best ||
-          gain > best.gain ||
-          (gain === best.gain && Math.abs(to - start) < Math.abs(best.to - best.entry.start))
-        ) {
-          best = { entry, to, gain };
+        if (then.length !== here.length) continue;
+        const score = then.reduce((sum, index) => sum + 2 * load[index]! + 1, 0);
+        const better =
+          score < bestScore ||
+          (score === bestScore &&
+            (to === current ||
+              (best !== current && Math.abs(to - start) < Math.abs(best - start))));
+        if (better) {
+          best = to;
+          bestScore = score;
         }
       }
-    }
-    if (!best) break;
 
-    const { task, start } = best.entry;
-    for (const index of occurrences(start, task.intervalDays, length)) load[index]! -= 1;
-    for (const index of occurrences(best.to, task.intervalDays, length)) load[index]! += 1;
-    moved.add(task.id);
-    shifts.push({
-      taskId: task.id,
-      title: task.title,
-      fromDay: days[start]!,
-      toDay: days[best.to]!,
-      days: best.to - start,
-      intervalDays: task.intervalDays!,
-    });
+      for (const index of occurrences(best, interval, length)) load[index]! += 1;
+      if (best !== current) {
+        target.set(task.id, best);
+        changed = true;
+      }
+    }
+    if (!changed) break;
   }
+
+  const plans: Plan[] = movable.map(({ task, start }) => ({
+    taskId: task.id,
+    title: task.title,
+    fromDay: days[start]!,
+    toDay: days[target.get(task.id)!]!,
+    days: target.get(task.id)! - start,
+    intervalDays: task.intervalDays!,
+  }));
+  // The moves first, the nearest day first; then the jobs best left where they are.
+  plans.sort((x, y) => Number(x.days === 0) - Number(y.days === 0) || (x.fromDay < y.fromDay ? -1 : 1));
+  const shifts = plans.filter((plan) => plan.days !== 0);
 
   // Monday first, averaged over however many of each weekday the window holds.
   const weekdayTotals = new Array<number>(7).fill(0);
@@ -195,7 +201,7 @@ export function analyseBalance(
       .reduce((sum, { task }) => sum + (perTask.get(task.id) ?? 0), 0),
   }));
 
-  return { days, before, after: load, weekdays, shifts, people, reassign: suggestReassign(placed.map((p) => p.task), people, perTask) };
+  return { days, before, after: load, weekdays, plans, shifts, people, reassign: suggestReassign(placed.map((p) => p.task), people, perTask) };
 }
 
 /**

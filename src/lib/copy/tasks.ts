@@ -110,9 +110,14 @@ export const TASKS = {
     DA: "Opgaverne er jævnt fordelt. Der er intet, der er værd at flytte.",
   },
   balanceUneven: {
-    EN: "Some days carry a lot. Moving these evens them out — each keeps its rhythm from the new day:",
-    DA: "Nogle dage samler mange opgaver. Flyt disse, så bliver det mere jævnt — hver beholder sin rytme fra den nye dag:",
+    EN: "Some days carry a lot. Here is the best day for every job — each keeps its rhythm from the new day:",
+    DA: "Nogle dage samler mange opgaver. Her er den bedste dag for hver opgave — hver beholder sin rytme fra den nye dag:",
   },
+  balanceMoveAll: {
+    EN: { one: "Move {count} job", other: "Move all {count} jobs" },
+    DA: { one: "Flyt {count} opgave", other: "Flyt alle {count} opgaver" },
+  },
+  balanceStays: { EN: "Stays on {day}", DA: "Bliver på {day}" },
   balanceNothing: {
     EN: "No repeating jobs in the next four weeks, so there is nothing to spread out.",
     DA: "Ingen tilbagevendende opgaver de næste fire uger, så der er intet at fordele.",

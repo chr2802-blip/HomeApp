@@ -43,9 +43,36 @@ describe("analyseBalance", () => {
     const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
     expect(sum(balance.after)).toBe(sum(balance.before));
     for (const shift of balance.shifts) {
-      expect(Math.abs(shift.days)).toBeLessThanOrEqual(3);
+      expect(Math.abs(shift.days)).toBeLessThanOrEqual(7);
       expect(shift.toDay >= MONDAY).toBe(true);
     }
+  });
+
+  it("gives every movable job a best day, spreading a crowded Monday across the week", () => {
+    const tasks = [1, 2, 3, 4, 5, 6, 7].map((n) => task({ title: `Monday ${n}`, dueDay: day(0) }));
+    const balance = analyseBalance(tasks, [], MONDAY);
+
+    // A plan for all seven, and the seven weekly jobs end up one a day.
+    expect(balance.plans).toHaveLength(7);
+    expect(Math.max(...balance.after)).toBe(1);
+    expect(balance.shifts).toHaveLength(6);
+  });
+
+  it("may move a fortnightly job a whole week", () => {
+    // Every day busy except today and a fortnight from now.
+    const busy = Array.from({ length: 28 }, (_, offset) => offset)
+      .filter((offset) => offset !== 0 && offset !== 14)
+      .map((offset) => task({ dueDay: day(offset), intervalDays: null }));
+    const fortnightly = task({ title: "Fortnightly", dueDay: day(7), intervalDays: 14 });
+
+    const { shifts } = analyseBalance([...busy, fortnightly], [], MONDAY);
+    expect(shifts).toEqual([expect.objectContaining({ taskId: fortnightly.id, days: -7, toDay: MONDAY })]);
+  });
+
+  it("keeps a job where it is when moving it gains nothing", () => {
+    const tasks = [0, 1, 2, 3, 4, 5, 6].map((offset) => task({ dueDay: day(offset) }));
+    const { plans } = analyseBalance(tasks, [], MONDAY);
+    expect(plans.every((plan) => plan.days === 0)).toBe(true);
   });
 
   it("never moves a daily job, a one-off or an overdue one", () => {

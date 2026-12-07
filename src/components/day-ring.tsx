@@ -50,7 +50,22 @@ export function DayRing({
     // solid, bounces once as the page arrives and the fraction becomes the house, which
     // is what all those jobs were for. Once — `animate-day-done` does not repeat.
     <div className={`relative h-16 w-16 shrink-0 ${allDone ? "animate-day-done" : ""}`}>
-      {allDone && <DayCelebration homeId={homeId} today={today} message={say(DASHBOARD.dayCheer)} />}
+      {allDone && (
+        <>
+          {/* A ring of light leaves the full ring twice as it lands, then is gone. */}
+          <span aria-hidden="true" className="animate-day-glow absolute inset-0 rounded-full" />
+          <span
+            aria-hidden="true"
+            className="animate-day-glow absolute inset-0 rounded-full [animation-delay:450ms]"
+          />
+          <DayCelebration
+            homeId={homeId}
+            today={today}
+            message={say(DASHBOARD.dayCheer)}
+            title={say(DASHBOARD.dayMedal)}
+          />
+        </>
+      )}
       <span className="sr-only">
         {allDone
           ? say(DASHBOARD.dayAllDone, { done })

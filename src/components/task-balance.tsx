@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Modal, ModalBody } from "@/components/modal";
 import { SubmitButton } from "@/components/submit-button";
 import { useLanguage } from "@/components/language-provider";
-import { reassignTask, shiftTaskDue } from "@/app/actions/tasks";
+import { reassignTask, shiftTaskDue, shiftTasksDue } from "@/app/actions/tasks";
 import type { Balance } from "@/lib/task-balance";
 import type { HomeLanguage } from "@prisma/client";
 import { formatDayInZone, readDayInZone } from "@/lib/time";
@@ -41,7 +41,7 @@ export function TaskBalance({
   const say = sayIn(language);
   const [open, setOpen] = useState(false);
 
-  const { days, before, after, weekdays, shifts, people, reassign } = balance;
+  const { days, before, after, weekdays, plans, shifts, people, reassign } = balance;
   const total = before.reduce((sum, count) => sum + count, 0);
   const peak = Math.max(1, ...before, ...after);
   const busiest = before.indexOf(Math.max(...before));
@@ -121,26 +121,49 @@ export function TaskBalance({
                   {say(shifts.length > 0 ? TASKS.balanceUneven : TASKS.balanceEven)}
                 </p>
                 {shifts.length > 0 && (
-                  <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200">
-                    {shifts.map((shift) => (
-                      <li key={shift.taskId} className="flex items-center gap-3 px-4 py-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">{shift.title}</p>
-                          <p className="text-xs text-slate-500">
-                            {say(TASKS.balanceMove, { from: day(shift.fromDay), to: day(shift.toDay) })}
-                          </p>
-                        </div>
-                        <form action={shiftTaskDue}>
-                          <input type="hidden" name="taskId" value={shift.taskId} />
-                          <input type="hidden" name="fromDay" value={shift.fromDay} />
-                          <input type="hidden" name="toDay" value={shift.toDay} />
-                          <SubmitButton variant="secondary" pendingLabel={say(APP.saving)}>
-                            {say(TASKS.balanceMoveButton)}
-                          </SubmitButton>
-                        </form>
-                      </li>
-                    ))}
-                  </ul>
+                  <>
+                    <form action={shiftTasksDue} className="mt-3">
+                      {shifts.map((shift) => (
+                        <input
+                          key={shift.taskId}
+                          type="hidden"
+                          name="move"
+                          value={`${shift.taskId}|${shift.fromDay}|${shift.toDay}`}
+                        />
+                      ))}
+                      <SubmitButton className="w-full" pendingLabel={say(APP.saving)}>
+                        {say(TASKS.balanceMoveAll, { count: shifts.length })}
+                      </SubmitButton>
+                    </form>
+                    {/* Every repeating job, the moves first: the ones best left alone are
+                        a suggestion too, and saying so is what makes the list the plan. */}
+                    <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200">
+                      {plans.map((plan) => (
+                        <li key={plan.taskId} className="flex min-h-14 items-center gap-3 px-4 py-3">
+                          <div className="min-w-0 flex-1">
+                            <p className={`truncate font-medium ${plan.days === 0 ? "text-slate-500" : ""}`}>
+                              {plan.title}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {plan.days === 0
+                                ? say(TASKS.balanceStays, { day: day(plan.fromDay) })
+                                : say(TASKS.balanceMove, { from: day(plan.fromDay), to: day(plan.toDay) })}
+                            </p>
+                          </div>
+                          {plan.days !== 0 && (
+                            <form action={shiftTaskDue}>
+                              <input type="hidden" name="taskId" value={plan.taskId} />
+                              <input type="hidden" name="fromDay" value={plan.fromDay} />
+                              <input type="hidden" name="toDay" value={plan.toDay} />
+                              <SubmitButton variant="secondary" pendingLabel={say(APP.saving)}>
+                                {say(TASKS.balanceMoveButton)}
+                              </SubmitButton>
+                            </form>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
                 )}
               </section>
             </>

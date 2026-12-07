@@ -599,13 +599,17 @@ the `/tasks` *layout* so the page under it is refreshed too.
 **"Analyse" on `/tasks` is arithmetic, not a model** (`analyseBalance` in
 `src/lib/task-balance.ts`, `TaskBalance` in `src/components/task-balance.tsx`). Every
 recurring task's next four weeks are known exactly from `nextDueAt` and `intervalDays`, so
-the page lays them out per day (overdue counts on today), then greedily picks up to four
-moves of at most ±3 days that even the days out most (sum of squares), and — where one
-member's name is on two or more jobs a week more than another's — one job to hand over.
-Daily, one-off and overdue jobs are never moved, and a move must keep a job in the window
-as often as it was. **Nothing changes until a suggestion is pressed**: `shiftTaskDue`
-(which names the day it moves *from* and does nothing if the task is no longer due then)
-and `reassignTask` change one task each, and the page works the analysis out again.
+the page lays them out per day (overdue counts on today), then gives **every** movable job
+its best day — up to `MAX_SHIFT_DAYS` (7, by the household's choice) either way, worked
+out by turns (each job takes the day that lowers the sum of squares most, repeated until
+nobody moves; a tie keeps it where it is) — and, where one member's name is on two or
+more jobs a week more than another's, one job to hand over. The sheet lists the moves
+first and the jobs best left alone after them ("Stays on …"). Daily, one-off and overdue
+jobs are never moved, never before today, and a move must keep a job in the window as
+often as it was. **Nothing changes until a suggestion is pressed**: `shiftTaskDue` (one
+row's Move, naming the day it moves *from* — nothing happens if the task is no longer
+due then), `shiftTasksDue` ("Move all", the same check per `taskId|from|to`) and
+`reassignTask`; the page then works the analysis out again.
 
 **Who pressed Done is `TaskCompletion`, one row per press**, written by `completeTask` in
 the same transaction as `lastCompletedAt`; `reopenTask` deletes the newest row for that
@@ -823,7 +827,10 @@ the hearts always inserts, never updates.
   never finished, so "done today" and "still owed" are not opposites — **being owed wins**.
   It takes the clock as an argument so a test can say midday and mean midday.
 - **A full day is celebrated once per day per phone** (`DayCelebration`): the ring fills
-  solid with 🎉, confetti (`Celebration`, the lists' own), a buzz and one snack —
+  solid with 🎉 and sends out two rings of light, the lists' `Celebration` plays `big`
+  (twice the confetti, in waves, with 🎉⭐✨ falling among it), an "All done today!"
+  medal pops up mid-screen, a buzz and one snack. It is **portalled to `<body>`** — the
+  ring hops with `scale` and a transformed ancestor traps a fixed child in its box —
   remembered in `localStorage` per home, so the press that finished the day gets it and so
   does the first visit after somebody else finished it, and the tenth visit does not.
 - **Ticking anything refreshes three views, not one** (`refreshListViews`).

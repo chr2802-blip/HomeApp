@@ -467,7 +467,7 @@ test.describe("searching the tasks", () => {
   });
 });
 
-test("Analyse suggests moving weekly jobs off a crowded day, and Move moves one", async ({ page }) => {
+test("Analyse gives every job its best day, and Move all spreads them out", async ({ page }) => {
   // Three weekly jobs, all due today: the same weekday every week.
   for (const title of ["Bins", "Bathroom", "Floors"]) {
     await addTask(page, { title, intervalDays: "7" });
@@ -476,11 +476,12 @@ test("Analyse suggests moving weekly jobs off a crowded day, and Move moves one"
   await page.getByRole("button", { name: "Analyse" }).click();
   const sheet = page.getByRole("dialog", { name: "How the jobs fall" });
   await expect(sheet.getByText(/Busiest day: .* with 3 jobs/)).toBeVisible();
-  const moves = sheet.getByRole("button", { name: "Move", exact: true });
-  await expect(moves).toHaveCount(2);
+  // One stays, two move — and the one staying is said, not left out.
+  await expect(sheet.getByRole("button", { name: "Move", exact: true })).toHaveCount(2);
+  await expect(sheet.getByText(/^Stays on /)).toHaveCount(1);
 
-  await moves.first().click();
-  // Worked out again once the page is: one job has left the day, one move is left.
-  await expect(moves).toHaveCount(1);
-  await expect(sheet.getByText(/Busiest day: .* with 2 jobs/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Move all 2 jobs" }).click();
+  // Worked out again once the page is: one a day, nothing left worth moving.
+  await expect(sheet.getByText(/Busiest day: .* with 1 job$/)).toBeVisible();
+  await expect(sheet.getByText("The jobs are spread evenly. Nothing worth moving.")).toBeVisible();
 });
