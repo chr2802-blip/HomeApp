@@ -209,6 +209,11 @@ export function Modal({
 
   return createPortal(
     <div
+      // A closing sheet is only a picture of one: nothing in it can be pressed, and it
+      // is not the dialog any more — a three-dot drawer handing over to the Edit sheet
+      // leaves exactly one dialog to find while it slides away.
+      inert={closing}
+      aria-hidden={closing || undefined}
       className={`fixed inset-0 z-50 flex sm:items-center sm:justify-center sm:p-4 ${
         drawer ? "items-end" : ""
       }`}

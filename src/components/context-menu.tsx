@@ -1,19 +1,10 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { createPortal } from "react-dom";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Modal } from "@/components/modal";
 import { useLanguage } from "@/components/language-provider";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
-import { MENU_EXIT_MS } from "@/lib/motion";
 
 /**
  * The three dots that hold what is done *to* a thing rather than *with* it — editing
@@ -24,20 +15,15 @@ import { MENU_EXIT_MS } from "@/lib/motion";
  * also means the card itself can stay a single target: on a phone a row carrying a
  * Delete button beside a link is a row where Delete gets hit.
  *
- * The panel is drawn through a portal rather than beside its trigger, because the
- * things it belongs to are cards that clip their own contents — a menu rendered inside
- * one would be cut off at the card's edge. Being outside the card, it is positioned
- * from the trigger's box on the screen, and closes rather than chases when the page
- * scrolls underneath it.
+ * **What they open is a drawer** (`Modal`'s `size="drawer"`), headed by the thing's own
+ * name, by the household's choice (2026-12-07): rows a thumb can hit at the bottom of the
+ * screen, rather than a small panel pinned beside the dots. Being a `Modal`, it closes
+ * on back like every other sheet, and an entry that opens a sheet of its own (Edit)
+ * hands the history entry straight over — the drawer's pop takes the new sheet's entry
+ * off and is swallowed, which leaves exactly one entry standing for whichever is open.
  */
 
 const CloseMenu = createContext<() => void>(() => {});
-
-/** `above` once the panel has been flipped over its trigger, so it grows from there. */
-type Position = { top: number; right: number; above?: boolean };
-
-const GAP = 6;
-const EDGE = 8;
 
 export function ContextMenu({
   label,
@@ -48,8 +34,8 @@ export function ContextMenu({
 }: {
   /**
    * What this menu is called. The three dots have no words of their own, so they are
-   * announced as "Actions for " and this — the list's title, the task's. A menu with a
-   * face of its own is announced as what its face says, and this names the panel.
+   * announced as "Actions for " and this — the list's title, the task's. It also heads
+   * the drawer. A menu with a face of its own is announced as what its face says.
    */
   label: string;
   /**
@@ -62,25 +48,16 @@ export function ContextMenu({
   trigger?: React.ReactNode;
   /**
    * An explicit name for the trigger button, for a `trigger` whose own visible words
-   * would not say which row it belongs to — the pantry's unit picker shows only "g",
-   * and several of those on one page need "Unit for Rice" to tell them apart. Left out,
-   * a `trigger` names itself from its own visible content, the way "Add to list" does.
+   * would not say which row it belongs to. Left out, a `trigger` names itself from its
+   * own visible content, the way "Add to list" does.
    */
   triggerLabel?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  // Still drawn for a moment after closing, so the panel is seen going back into the
-  // dots rather than vanishing. Set during the render that opens it, so the first frame
-  // of the panel is already the first frame of its entrance.
-  const [mounted, setMounted] = useState(false);
-  if (open && !mounted) setMounted(true);
-  const closing = mounted && !open;
-  const [position, setPosition] = useState<Position | null>(null);
   const [ready, setReady] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const say = sayIn(useLanguage());
 
   // Hydration leaves no mark of its own: the trigger's markup is identical before and
@@ -91,91 +68,25 @@ export function ContextMenu({
 
   const close = useCallback(() => setOpen(false), []);
 
-  useEffect(() => {
-    if (!closing) return;
-    const timer = setTimeout(() => setMounted(false), MENU_EXIT_MS);
-    return () => clearTimeout(timer);
-  }, [closing]);
-
-  const place = useCallback(() => {
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-    const box = trigger.getBoundingClientRect();
-    setPosition({ top: box.bottom + GAP, right: Math.max(EDGE, window.innerWidth - box.right) });
-  }, []);
-
-  // Once the panel has a height, flip it above the trigger if it would otherwise run
-  // off the bottom of the screen — which is where a menu on the last card of a page
-  // always opens.
-  useLayoutEffect(() => {
-    if (!open || !position || !panelRef.current || !triggerRef.current) return;
-    const height = panelRef.current.offsetHeight;
-    if (position.top + height <= window.innerHeight - EDGE) return;
-
-    const box = triggerRef.current.getBoundingClientRect();
-    const top = Math.max(EDGE, box.top - GAP - height);
-    if (top !== position.top) setPosition({ ...position, top, above: true });
-  }, [open, position]);
-
+  // The first entry takes focus once the drawer is there, so the menu can be worked
+  // from the keyboard the way it was opened.
   useEffect(() => {
     if (!open) return;
-
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      triggerRef.current?.focus();
-    };
-    // The panel is pinned to a point on the screen, so it has to be re-pinned when the
-    // page moves under it. Dismissing instead would be simpler and wrong: a scroll
-    // started before the press is delivered after it, and would shut the menu the press
-    // had just opened.
-    const onMove = () => place();
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", onMove, true);
-    window.addEventListener("resize", onMove);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("scroll", onMove, true);
-      window.removeEventListener("resize", onMove);
-    };
-  }, [open, place]);
-
-  // The first entry takes focus, so the menu can be worked from the keyboard the way it
-  // was opened. Without preventScroll the browser scrolls the page to the panel — which
-  // sits at the end of the document, far from the card it belongs to — and the scroll
-  // handler above then closes the menu that had only just opened.
-  useEffect(() => {
-    if (!open) return;
-    panelRef.current
-      ?.querySelector<HTMLElement>("[role='menuitem']")
-      ?.focus({ preventScroll: true });
-  }, [open, position]);
+    const frame = requestAnimationFrame(() =>
+      menuRef.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
 
   return (
     <>
       <button
-        ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
         data-ready={ready ? "true" : undefined}
         aria-label={triggerLabel ?? (trigger ? undefined : say(APP.actionsFor, { name: label }))}
-        onClick={() => {
-          if (open) {
-            setOpen(false);
-            return;
-          }
-          place();
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
         className={
           trigger
             ? className
@@ -191,30 +102,16 @@ export function ContextMenu({
         )}
       </button>
 
-      {mounted && position && typeof document !== "undefined"
-        ? createPortal(
-            <div
-              ref={panelRef}
-              role="menu"
-              aria-label={trigger ? label : say(APP.actionsFor, { name: label })}
-              // A closing panel is only a picture of one: nothing in it can be pressed
-              // or focused, and the browser tests' "is the menu gone" waits past it.
-              inert={closing}
-              aria-hidden={closing || undefined}
-              style={{
-                top: position.top,
-                right: position.right,
-                transformOrigin: position.above ? "bottom right" : "top right",
-              }}
-              className={`${
-                closing ? "animate-menu-out" : "animate-menu-in"
-              } fixed z-50 min-w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg`}
-            >
-              <CloseMenu.Provider value={close}>{children}</CloseMenu.Provider>
-            </div>,
-            document.body,
-          )
-        : null}
+      <Modal open={open} onClose={close} title={label} size="drawer">
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label={trigger ? label : say(APP.actionsFor, { name: label })}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
+        >
+          <CloseMenu.Provider value={close}>{children}</CloseMenu.Provider>
+        </div>
+      </Modal>
     </>
   );
 }
@@ -257,7 +154,7 @@ export function MenuItem({
         close();
         onSelect();
       }}
-      className={`press-card flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium ${
+      className={`press-card flex w-full items-center gap-3 px-5 py-3.5 text-left text-base font-medium ${
         tone === "danger"
           ? "text-red-600 hover:bg-red-50"
           : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
@@ -266,7 +163,7 @@ export function MenuItem({
       {icon && (
         <svg
           viewBox="0 0 24 24"
-          className="h-4 w-4 shrink-0"
+          className="h-5 w-5 shrink-0"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.8"
