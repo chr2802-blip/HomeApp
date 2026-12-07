@@ -44,7 +44,9 @@ test("an edit saved from the list closes over the list, where it was", async ({ 
   await expect(sheet).toBeHidden();
 
   await expect(page).toHaveURL(/\/recipes$/);
-  await expect(page.getByText("Recipe 01, renamed")).toBeInViewport();
+  // On the page: the three-dot drawer, headed by the recipe's name, may still be sliding
+  // away after a save as quick as a test's.
+  await expect(page.locator("main").getByText("Recipe 01, renamed")).toBeInViewport();
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThan(80);
 });
 
