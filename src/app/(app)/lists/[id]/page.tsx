@@ -8,7 +8,6 @@ import { ListMenu } from "@/components/list-menu";
 import { AmountsField } from "@/components/amounts-field";
 import { GroupingField } from "@/components/grouping-field";
 import { ListCategoriesButton } from "@/components/list-categories";
-import { FavoriteButton } from "@/components/favorite-button";
 import { AddItemForm } from "@/components/add-item-form";
 import { PhotoField } from "@/components/photo-field";
 import { PhotoThumb } from "@/components/photo";
@@ -60,8 +59,6 @@ export default async function ListDetailPage({ params }: { params: Promise<{ id:
           orderBy: [{ position: "asc" }, { createdAt: "asc" }],
           select: { id: true, name: true, position: true },
         },
-        // Only the caller's own star — favourites are personal.
-        favorites: { where: { userId: user.id }, select: { userId: true } },
       },
     }),
     homeDb(user.homeId).homeMember.count(),
@@ -116,13 +113,6 @@ export default async function ListDetailPage({ params }: { params: Promise<{ id:
           <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight break-words">
             {list.title}
           </h1>
-          {/* After the title rather than before it: the star belongs to the list it
-              names, and reading the name first is what makes that plain. */}
-          <FavoriteButton
-            listId={list.id}
-            title={list.title}
-            favorite={list.favorites.length > 0}
-          />
         </div>
         {/* The list's own headings, kept beside its title rather than in the edit sheet:
             they are changed while the list is in use, and a sheet of fields inside a

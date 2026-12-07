@@ -83,7 +83,6 @@ describe("reading", () => {
    */
   it.each([
     ["listItem", (id: string) => homeDb(id).listItem.count(), "cannot scope ListItem"],
-    ["listFavorite", (id: string) => homeDb(id).listFavorite.count(), "cannot scope ListFavorite"],
     [
       "recipeCategoryLink",
       (id: string) => homeDb(id).recipeCategoryLink.count(),

@@ -9,7 +9,6 @@ import {
   reorderListItems,
   restoreListItem,
   setListItemAmount,
-  toggleListFavorite,
   toggleListItem,
   untickListItems,
   updateList,
@@ -17,12 +16,12 @@ import {
 import {
   createHomeWithMembers,
   createList as seedList,
-  createUser,
   formData,
   signIn,
 } from "../helpers/factories";
 import { captureRedirect, expectRedirect } from "../helpers/expect";
 import { homeStreak } from "@/lib/streak";
+import { byUse, recentListUse } from "@/lib/list-counts";
 import { previousWeekStart, weekStartInZone } from "@/lib/time";
 
 let home: Awaited<ReturnType<typeof createHomeWithMembers>>["home"];
@@ -627,78 +626,47 @@ describe("restoreListItem", () => {
   });
 });
 
-describe("favourites", () => {
-  const starsOf = (userId: string) =>
-    prisma.listFavorite
-      .findMany({ where: { userId }, include: { list: true } })
-      .then((rows) => rows.map((row) => row.list.title));
+describe("most used lists", () => {
+  const MONTHS_AGO = new Date(Date.now() - 60 * 24 * 3600_000);
 
-  it("stars a list for the person who asked", async () => {
+  it("counts a row ticked lately as use, and one left alone for months as none", async () => {
     const list = await seedList({ homeId: home.id, createdById: member.id });
+    const [milk] = await prisma.listItem.createManyAndReturn({
+      data: [
+        { listId: list.id, text: "Milk", updatedAt: MONTHS_AGO },
+        { listId: list.id, text: "Bread", updatedAt: MONTHS_AGO },
+      ],
+    });
+    expect((await recentListUse(home.id, new Date())).get(list.id)).toBe(0);
 
-    await toggleListFavorite(formData({ listId: list.id }));
+    await toggleListItem(formData({ itemId: milk.id }));
 
-    expect(await starsOf(member.id)).toEqual(["Shopping"]);
+    expect((await recentListUse(home.id, new Date())).get(list.id)).toBe(1);
   });
 
-  it("unstars it when asked again", async () => {
-    const list = await seedList({ homeId: home.id, createdById: member.id });
+  it("puts use before size, and size before age", async () => {
+    const big = await seedList({ homeId: home.id, createdById: member.id, title: "Big" });
+    const used = await seedList({ homeId: home.id, createdById: member.id, title: "Used" });
+    const bare = await seedList({ homeId: home.id, createdById: member.id, title: "Bare" });
+    await prisma.listItem.createMany({
+      data: [
+        ...["a", "b", "c"].map((text) => ({ listId: big.id, text, updatedAt: MONTHS_AGO })),
+        { listId: used.id, text: "Milk" },
+      ],
+    });
 
-    await toggleListFavorite(formData({ listId: list.id }));
-    await toggleListFavorite(formData({ listId: list.id }));
+    const lists = await prisma.list.findMany({ include: { _count: { select: { items: true } } } });
+    const ranked = byUse(lists, await recentListUse(home.id, new Date()));
 
-    expect(await prisma.listFavorite.count()).toBe(0);
+    expect(ranked.map((list) => list.id)).toEqual([used.id, big.id, bare.id]);
   });
 
-  it("keeps one person's favourites out of another's, in the same home", async () => {
-    const housemate = await createUser({ homeId: home.id });
-    const shopping = await seedList({ homeId: home.id, createdById: member.id });
-    const jobs = await seedList({ homeId: home.id, createdById: member.id, title: "Jobs" });
+  it("counts only the caller's own home", async () => {
+    const other = await createHomeWithMembers();
+    const theirs = await seedList({ homeId: other.home.id, createdById: other.member.id });
+    await prisma.listItem.create({ data: { listId: theirs.id, text: "Milk" } });
 
-    await toggleListFavorite(formData({ listId: shopping.id }));
-
-    await signIn(housemate);
-    await toggleListFavorite(formData({ listId: jobs.id }));
-
-    expect(await starsOf(member.id)).toEqual(["Shopping"]);
-    expect(await starsOf(housemate.id)).toEqual(["Jobs"]);
-  });
-
-  it("stars for the caller, whatever the form says", async () => {
-    const housemate = await createUser({ homeId: home.id });
-    const list = await seedList({ homeId: home.id, createdById: member.id });
-
-    // A hand-written request naming somebody else only ever stars the sender's own.
-    await toggleListFavorite(formData({ listId: list.id, userId: housemate.id }));
-
-    expect(await starsOf(member.id)).toEqual(["Shopping"]);
-    expect(await starsOf(housemate.id)).toEqual([]);
-  });
-
-  it("goes away with the list", async () => {
-    const list = await seedList({ homeId: home.id, createdById: member.id });
-    await toggleListFavorite(formData({ listId: list.id }));
-
-    await expectRedirect(() => deleteList(formData({ listId: list.id })), "/lists");
-
-    expect(await prisma.listFavorite.count()).toBe(0);
-  });
-
-  it("goes away with the person", async () => {
-    const housemate = await createUser({ homeId: home.id });
-    const list = await seedList({ homeId: home.id, createdById: member.id });
-    await signIn(housemate);
-    await toggleListFavorite(formData({ listId: list.id }));
-
-    await prisma.user.delete({ where: { id: housemate.id } });
-
-    expect(await prisma.listFavorite.count()).toBe(0);
-  });
-
-  it("fails loudly for a list that does not exist", async () => {
-    await expect(toggleListFavorite(formData({ listId: "missing" }))).rejects.toThrow(
-      "List not found",
-    );
+    expect((await recentListUse(home.id, new Date())).has(theirs.id)).toBe(false);
   });
 });
 

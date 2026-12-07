@@ -490,7 +490,7 @@ why. Use `prisma` directly only where crossing homes is the
 point — the reminder job, the super admin's system view — and say so in a comment.
 
 **User is not home-scoped, and `homeDb` refuses it** along with `ListItem`,
-`ListItemSource`, `ListFavorite` and `RecipeCategoryLink`. None of the five carries a
+`ListItemSource` and `RecipeCategoryLink`. None of the four carries a
 `homeId`, so scoping would pass the query straight through — and `homeDb(id).user.findMany()`, which used to
 mean "this home's people", would now hand back every account on the installation. A
 household's roster is `homeDb(id).homeMember.findMany({ include: { user: … } })`, and a
@@ -880,8 +880,13 @@ Almost nobody scrolls a dashboard, so every block is spending the only screen th
   task was ~100px each and three of them pushed everything else off the screen.
 - **The days ahead are drawn only when one of them is planned**, and start tomorrow:
   tonight is already the dinner row.
-- **The lists stop at `DASHBOARD_LISTS` and offer the rest**, two to a row, and the query
-  takes one more than it draws so the section knows without counting every list.
+- **The lists are the household's most used, stop at `DASHBOARD_LISTS` and offer the
+  rest**, two to a row. Most used is `byUse` (`src/lib/list-counts.ts`): rows touched in
+  the last 30 days (`ListItem.updatedAt`), then size, then newest — counted, never stored.
+  There are no favourite lists any more (removed 2026-12, by the household's choice).
+- **A list tile has "+ Tilføj"**, a drawer that adds to the list without leaving the
+  dashboard (`addListItem`, then `router.refresh()`), so all three tiles end in a row of
+  buttons and line up.
 - **The home's picture is a square beside the greeting, not a photo banner** — a photo's
   height is what the numbers and the days ahead needed. Drawn only when there is one.
 - **The opening — date, greeting, ring, the three tiles — hangs from the header as one

@@ -8,7 +8,6 @@ import { Card, EmptyState, Input, Label } from "@/components/ui";
 import { AmountsField } from "@/components/amounts-field";
 import { GroupingField } from "@/components/grouping-field";
 import { Collapsible } from "@/components/collapsible";
-import { FavoriteButton } from "@/components/favorite-button";
 import { ListMenu } from "@/components/list-menu";
 import { PhotoField } from "@/components/photo-field";
 import { PhotoThumb } from "@/components/photo";
@@ -28,14 +27,13 @@ export type ListSummary = {
   emoji: string | null;
   open: number;
   total: number;
-  favorite: boolean;
   /** Whether items carry a quantity — the edit sheet opens on the list's own setting. */
   trackAmounts: boolean;
   /** How open items are drawn — likewise. */
   grouping: ListGrouping;
 };
 
-/** A list with every item ticked off is done — unless it is a favourite, kept in view. */
+/** A list with every item ticked off is done. */
 function isListDone(list: ListSummary) {
   return list.total > 0 && list.open === 0;
 }
@@ -77,9 +75,8 @@ function ListCards({ lists }: { lists: ListSummary[] }) {
               </p>
             </div>
           </Link>
-          {/* Both sit to the right of the title, outside the link: a button inside
-              a link is neither valid nor pressable without following it. */}
-          <FavoriteButton listId={list.id} title={list.title} favorite={list.favorite} />
+          {/* To the right of the title, outside the link: a button inside a link is
+              neither valid nor pressable without following it. */}
           <ListMenu
             listId={list.id}
             title={list.title}
@@ -134,11 +131,9 @@ export function ListDirectory({ lists }: { lists: ListSummary[] }) {
   }
 
   // A finished list folds away like a finished task, for the same reason: it is worth
-  // keeping and not worth the screen it takes above what is still outstanding. A
-  // favourite stays put regardless — it is on the shelf because it is reached for
-  // often, not because there is shopping left on it.
-  const active = matches.filter((list) => list.favorite || !isListDone(list));
-  const done = matches.filter((list) => !list.favorite && isListDone(list));
+  // keeping and not worth the screen it takes above what is still outstanding.
+  const active = matches.filter((list) => !isListDone(list));
+  const done = matches.filter((list) => isListDone(list));
 
   return (
     <>

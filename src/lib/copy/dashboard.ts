@@ -46,19 +46,12 @@ export const DASHBOARD = {
   },
   done: { EN: "Done", DA: "Klaret" },
 
-  favouriteLists: { EN: "Favourite lists", DA: "Favoritlister" },
-  recentLists: { EN: "Recent lists", DA: "Seneste lister" },
+  mostUsedLists: { EN: "Most used lists", DA: "Mest brugte lister" },
   seeAll: { EN: "See all", DA: "Se alle" },
   noListsYet: { EN: "No lists yet.", DA: "Ingen lister endnu." },
   createOne: { EN: "Create one", DA: "Opret en" },
   nothingOnItYet: { EN: "Nothing on it yet", DA: "Ikke noget på den endnu" },
   allDone: { EN: "All done", DA: "Alt klaret" },
-  starAListOn: { EN: "Star a list on the", DA: "Giv en liste en stjerne på" },
-  listsPage: { EN: "lists page", DA: "listesiden" },
-  toKeepItHereInstead: {
-    EN: "to keep it here instead.",
-    DA: "for at beholde den her i stedet.",
-  },
 
   // notification-setup.tsx — shared by the dashboard and the profile page
   taskReminders: { EN: "Task reminders", DA: "Opgavepåmindelser" },
