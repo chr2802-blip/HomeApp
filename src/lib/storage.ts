@@ -102,9 +102,6 @@ function breakdown(scope: Prisma.Sql) {
         JOIN "ListItem" i ON i.id = o."itemId"
         JOIN "List" l ON l.id = i."listId"
       UNION ALL
-      SELECT l."homeId", 'lists', pg_column_size(f.*)
-        FROM "ListFavorite" f JOIN "List" l ON l.id = f."listId"
-      UNION ALL
       SELECT t."homeId", 'tasks', pg_column_size(t.*) FROM "Task" t
       UNION ALL
       SELECT h.id, 'rest', pg_column_size(h.*) FROM "Home" h

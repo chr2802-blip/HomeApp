@@ -106,10 +106,18 @@ starts shut like every other `Collapsible`.
 
 **The lists stop at `DASHBOARD_LISTS` and offer the rest.** Four is two rows on a
 desktop and the last block on the page; a fifth and a sixth are below the fold either
-way, where the Lists tab reaches them in one press. The recent query takes one more
-than it draws, which is how the section knows to show "See all" without counting every
-list in the home to find out. A household's favourites are rarely that many — what this
-stops is the home with a dozen lists pushing everything else off the screen.
+way, where the Lists tab reaches them in one press. What this stops is the home with a
+dozen lists pushing everything else off the screen.
+
+**The four are the household's most used, not anybody's favourites.** Favourite lists
+(a star per person) were removed in 2026-12 by the household's choice: a shortcut
+somebody had to remember to set was a shortcut the dashboard mostly went without, and the
+recent lists it fell back to were the newest, not the ones in use. Now every list is
+ranked by `byUse` (`src/lib/list-counts.ts`): how many of its rows were touched —
+added, ticked, unticked, renamed, `ListItem.updatedAt` — in the last `LIST_USE_DAYS`
+(30), then by how many rows it has, then the newest. It is counted, never stored: the
+rows' own timestamps already answer it. It is the household's ranking, the same on
+every phone.
 
 `e2e/suggested-recipe.spec.ts` holds the result: the dinner section stays under 160px,
 and the week, the dinner, what is due and the lists are all on one 390×680 screen. The

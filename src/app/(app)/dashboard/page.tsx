@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { homeDb } from "@/lib/home-db";
-import { openItemCounts } from "@/lib/list-counts";
+import { byUse, openItemCounts, recentListUse } from "@/lib/list-counts";
 import { ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { completeTask } from "@/app/actions/tasks";
 import { TaskDoneButton } from "@/components/task-done-button";
@@ -48,8 +48,7 @@ const BABY_LOOKBACK_MS = 3 * 24 * 3600_000;
  * How many lists the dashboard draws before it stops and offers the rest.
  *
  * Four is two rows of the two-column tiles, and it is the last block on a page whose
- * first screen is the page — a fifth and a sixth are below the fold either way, where the Lists tab reaches them in one press and this does not. The
- * favourites a household actually keeps are few enough that this rarely bites; what it
+ * first screen is the page — a fifth and a sixth are below the fold either way, where the Lists tab reaches them in one press and this does not. What it
  * stops is the home with a dozen lists pushing everything else off the screen.
  */
 const DASHBOARD_LISTS = 4;
@@ -146,30 +145,18 @@ export default async function DashboardPage() {
   // The six days after today — tonight is already the dinner row in "Today".
   const ahead = weekDays(today).slice(1);
 
-  const [dueTasks, favorites, recent, open, day, streak, dinner, plans, allLists, baby] = await Promise.all([
+  const [dueTasks, homeLists, uses, open, day, streak, dinner, plans, allLists, baby] = await Promise.all([
     db.task.findMany({
       // A one-off already done is not due, however long its date has been in the past.
       where: { nextDueAt: { lte: endOfToday }, ...UNFINISHED },
       orderBy: { nextDueAt: "asc" },
       include: { assignee: { select: { name: true, photoId: true } } },
     }),
-    // The caller's own stars. Favourites are personal, so two people in one home see
-    // different lists here.
-    db.list.findMany({
-      where: { favorites: { some: { userId: user.id } } },
-      orderBy: { title: "asc" },
-      include: LIST_COUNTS,
-    }),
-    db.list.findMany({
-      orderBy: { createdAt: "desc" },
-      // One more than the dashboard draws, which is how it knows to offer the rest
-      // without counting every list in the home to find out.
-      take: DASHBOARD_LISTS + 1,
-      include: LIST_COUNTS,
-    }),
+    // Every list with its total, ranked below by how much the household uses it.
+    db.list.findMany({ include: LIST_COUNTS }),
+    recentListUse(user.homeId, now),
     // How much is left on each of them. Counted for every list in the home rather than
-    // for the four drawn, because which four those are is decided below — after the
-    // favourites have been compared against the recent ones.
+    // for the four drawn, because which four those are is decided below.
     openItemCounts(user.homeId),
     // Both sides of today's work, and which side a task falls on — see lib/day-work.
     dayWorkload(user.homeId, now),
@@ -217,13 +204,10 @@ export default async function DashboardPage() {
   const mine = dueTasks.filter((task) => !task.assigneeId || task.assigneeId === user.id);
   const theirs = dueTasks.filter((task) => task.assigneeId && task.assigneeId !== user.id);
 
-  // Favourites replace the recent lists once there are any. Before that the recent ones
-  // stay, with a line saying how to change it: a dashboard that shows nothing until you
-  // have learnt about a feature teaches nobody anything.
-  const starred = favorites.length > 0;
-  const all = starred ? favorites : recent;
-  const lists = all.slice(0, DASHBOARD_LISTS);
-  const more = all.length > lists.length;
+  // The household's most used lists — see `byUse`.
+  const ranked = byUse(homeLists, uses);
+  const lists = ranked.slice(0, DASHBOARD_LISTS);
+  const more = ranked.length > lists.length;
 
   const tiles = readTiles(user.dashboardTiles, new Set(allLists.map((list) => list.id)));
   const babyEvents = baby?.events ?? [];
@@ -453,7 +437,7 @@ export default async function DashboardPage() {
             there is something it would show that this section does not. */}
         <div className="mb-2 flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-500 uppercase">
-            {starred ? say(DASHBOARD.favouriteLists) : say(DASHBOARD.recentLists)}
+            {say(DASHBOARD.mostUsedLists)}
           </h2>
           {more && (
             <Link href="/lists" className="press-text tap-inline text-xs font-medium text-slate-900 underline">
@@ -506,15 +490,6 @@ export default async function DashboardPage() {
               );
             })}
           </div>
-        )}
-        {!starred && lists.length > 0 && (
-          <p className="mt-3 text-xs text-slate-500">
-            {say(DASHBOARD.starAListOn)}{" "}
-            <Link href="/lists" className="press-text tap-inline font-medium text-slate-900 underline">
-              {say(DASHBOARD.listsPage)}
-            </Link>{" "}
-            {say(DASHBOARD.toKeepItHereInstead)}
-          </p>
         )}
       </section>
     </>
