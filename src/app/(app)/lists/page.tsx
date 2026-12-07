@@ -24,19 +24,12 @@ export default async function ListsPage() {
       orderBy: { createdAt: "desc" },
       include: {
         _count: { select: { items: true } },
-        // Only the caller's own star: favourites are personal, and the page has no use
-        // for anybody else's.
-        favorites: { where: { userId: user.id }, select: { userId: true } },
       },
     }),
     openItemCounts(user.homeId),
   ]);
 
-  // Favourites first, each group keeping the newest-first order. Sorted here rather
-  // than in the query because "is starred by this person" is a property of the
-  // included rows, not a column to order by.
-  const summaries: ListSummary[] = lists
-    .map((list) => ({
+  const summaries: ListSummary[] = lists.map((list) => ({
       id: list.id,
       title: list.title,
       photoId: list.photoId,
@@ -45,9 +38,7 @@ export default async function ListsPage() {
       grouping: list.grouping,
       open: open.get(list.id) ?? 0,
       total: list._count.items,
-      favorite: list.favorites.length > 0,
-    }))
-    .sort((a, b) => Number(b.favorite) - Number(a.favorite));
+    }));
 
   return (
     <>

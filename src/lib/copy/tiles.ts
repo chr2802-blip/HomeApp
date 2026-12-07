@@ -14,6 +14,8 @@ export const TILES = {
   create: { EN: "Create", DA: "Opret" },
   sleepIdleHint: { EN: "tap when asleep", DA: "tryk når der soves" },
   sleeping: { EN: "asleep", DA: "sover" },
+  sleptSince: { EN: "since {time}", DA: "siden kl. {time}" },
+  pausedSince: { EN: "paused at {time}", DA: "pause kl. {time}" },
   awake: { EN: "awake", DA: "vågen" },
   feedAgo: { EN: "ago", DA: "siden" },
   feedAgoSide: { EN: "ago · last {side}", DA: "siden · sidst {side}" },
@@ -35,6 +37,11 @@ export const TILES = {
   },
   listLeft: { EN: "left", DA: "tilbage" },
   listDone: { EN: "all done", DA: "alt klaret" },
+  listAdd: { EN: "Add", DA: "Tilføj" },
+  listAddTo: { EN: "Add to {list}", DA: "Tilføj til {list}" },
+  listAddPlaceholder: { EN: "What's needed?", DA: "Hvad mangler I?" },
+  listAddSave: { EN: "Add to the list", DA: "Sæt på listen" },
+  listAdded: { EN: "Added {name}", DA: "{name} er sat på" },
 
   emptyTitle: { EN: "Empty", DA: "Tomt felt" },
   emptyHint: {

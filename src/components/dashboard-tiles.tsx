@@ -1,11 +1,15 @@
 "use client";
 
-import { startTransition, useEffect, useOptimistic, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { HomeLanguage } from "@prisma/client";
 import { useLanguage } from "./language-provider";
 import { Card } from "./ui";
-import { Modal, ModalBody } from "./modal";
+import { Modal, ModalBody, ModalFooter } from "./modal";
+import { useFormAction } from "./use-form-action";
+import { addListItem } from "@/app/actions/lists";
+import { readInZone } from "@/lib/time";
 import { useLongPress } from "./use-long-press";
 import { sayIn, type Phrase, type Say } from "@/lib/copy/say";
 import { TILES } from "@/lib/copy/tiles";
@@ -16,6 +20,7 @@ import { RESUME_WITHIN_MS } from "@/lib/baby";
 import { useFollow } from "./use-follow";
 import { CREATE_PARAM } from "./create-button";
 import { BABY } from "@/lib/copy/baby";
+import { APP } from "@/lib/copy/app";
 import {
   listTile,
   setTile,
@@ -227,8 +232,13 @@ function SleepTile({ view, say, language }: { view: Extract<TileView, { kind: "s
     const slept = Math.max(0, (pausedAt ? Date.parse(pausedAt) : now) - Date.parse(since) - state.awake * 1000);
     return (
       <Frame glyph="💤" label={say(pausedAt ? TILES.paused : TILES.sleeping)} live={!pausedAt}>
-        <Link href="/baby" className="press-text -my-1 block py-1" data-tile-sleep={pausedAt ? "paused" : "running"}>
+        <Link href="/baby" className="press-text block" data-tile-sleep={pausedAt ? "paused" : "running"}>
           <Value>{clockWords(slept)}</Value>
+          <Detail>
+            {pausedAt
+              ? say(TILES.pausedSince, { time: readInZone(new Date(pausedAt), BABY.timePattern, language) })
+              : say(TILES.sleptSince, { time: readInZone(new Date(since), BABY.timePattern, language) })}
+          </Detail>
         </Link>
         <div className="mt-1 flex gap-1">
           <button
@@ -453,6 +463,96 @@ function FeedTile({ view, say, language }: { view: Extract<TileView, { kind: "fe
   );
 }
 
+/**
+ * A list's tile: how much is left, and a "+" that adds to it from a drawer without going
+ * to the list — the row of three then ends in a button on every kind, so they line up.
+ */
+function ListTile({ view, say }: { view: Extract<TileView, { kind: "list" }>; say: Say }) {
+  const [open, setOpen] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const { state, pending, handleSubmit } = useFormAction(addListItem, {
+    onSuccess: (form) => {
+      setAdded(input.current?.value.trim() || null);
+      form.reset();
+      input.current?.focus();
+      router.refresh();
+    },
+  });
+  const error = state && !state.ok ? state.error : null;
+  const done = view.total > 0 && view.open === 0;
+  return (
+    <>
+      <Frame glyph={view.face ?? "📝"} label={view.title}>
+        <Link href={`/lists/${view.id}`} className="press-text block" data-tile-list={view.id}>
+          <Value>{done ? "✓" : view.open}</Value>
+          <Detail>{say(done ? TILES.listDone : TILES.listLeft)}</Detail>
+        </Link>
+        <div className="mt-1 flex gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setAdded(null);
+              setOpen(true);
+            }}
+            data-tile-list-add
+            aria-label={say(TILES.listAddTo, { list: view.title })}
+            className={`${TILE_PILL} ${TILE_PLAIN}`}
+          >
+            <span aria-hidden="true">+ {say(TILES.listAdd)}</span>
+          </button>
+        </div>
+      </Frame>
+      <Modal open={open} onClose={() => setOpen(false)} size="drawer" title={say(TILES.listAddTo, { list: view.title })}>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+          <input type="hidden" name="listId" value={view.id} />
+          <ModalBody>
+            <input
+              ref={input}
+              name="text"
+              autoFocus
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-label={say(TILES.listAddPlaceholder)}
+              placeholder={say(TILES.listAddPlaceholder)}
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base"
+            />
+            {added && !error && (
+              <p className="mt-2 text-sm text-slate-600" role="status">
+                {say(TILES.listAdded, { name: added })}
+              </p>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            {error && (
+              <p className="mb-2 text-sm text-red-700" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="press-button h-11 flex-1 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700"
+              >
+                {say(APP.close)}
+              </button>
+              <button
+                type="submit"
+                disabled={pending}
+                className="press-button h-11 flex-[2] rounded-full bg-[var(--accent)] text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {say(TILES.listAddSave)}
+              </button>
+            </div>
+          </ModalFooter>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
 function Tile({ view, say, language }: { view: TileView; say: Say; language: HomeLanguage }) {
   switch (view.kind) {
     case "recipe":
@@ -465,23 +565,7 @@ function Tile({ view, say, language }: { view: TileView; say: Say; language: Hom
         </LinkTile>
       );
     case "list":
-      return (
-        <LinkTile href={`/lists/${view.id}`}>
-          <Frame glyph={view.face ?? "📝"} label={view.title}>
-            {view.total > 0 && view.open === 0 ? (
-              <>
-                <Value>✓</Value>
-                <Detail>{say(TILES.listDone)}</Detail>
-              </>
-            ) : (
-              <>
-                <Value>{view.open}</Value>
-                <Detail>{say(TILES.listLeft)}</Detail>
-              </>
-            )}
-          </Frame>
-        </LinkTile>
-      );
+      return <ListTile view={view} say={say} />;
     case "sleep":
       return <SleepTile view={view} say={say} language={language} />;
     case "feed":

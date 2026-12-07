@@ -5,7 +5,6 @@ import { POST as sync } from "@/app/api/lists/sync/route";
 import {
   addListItem,
   renameListItem,
-  toggleListFavorite,
   toggleListItem,
 } from "@/app/actions/lists";
 import { addPantryToList } from "@/app/actions/pantry";
@@ -128,11 +127,6 @@ describe("a change to a list is announced on its home's channel", () => {
       expect.arrayContaining([nudge(list.id), nudge(other.id, second.id)]),
     );
     expect(sent).toHaveLength(2);
-  });
-
-  it("but not a star, which is nobody's business but the person pressing", async () => {
-    await toggleListFavorite(formData({ listId: list.id }));
-    expect(await broadcasts()).toEqual([]);
   });
 });
 

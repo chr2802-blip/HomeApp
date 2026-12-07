@@ -89,7 +89,7 @@ test("is a row on the dashboard, not a picture that fills the first screen", asy
 
   // Which is the point of the number: everything the page is actually for is on the
   // first screen with it — the day's ring, the dinner, what is due, and the lists.
-  for (const heading of ["Today · ", "Tonight's dinner", "Due for you", "Recent lists"]) {
+  for (const heading of ["Today · ", "Tonight's dinner", "Due for you", "Most used lists"]) {
     const found = page.getByText(heading, { exact: false }).first();
     const seen = await found.boundingBox();
     expect(seen!.y, `"${heading}" is below the fold`).toBeLessThan(680);

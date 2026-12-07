@@ -300,7 +300,7 @@ test("the index shows open and total counts", async ({ page }) => {
 
   // But a tick is optimistic: the item folds away the instant it is pressed, before the
   // action has been answered. The page about to be opened counts the *stored* items, so
-  // what has to be waited on is the row — as the favourites do, and for the same reason.
+  // what has to be waited on is the row — the write lands after the optimistic change does.
   await expect.poll(() => prisma().listItem.count({ where: { done: true } })).toBe(1);
 
   await page.goto("/lists");

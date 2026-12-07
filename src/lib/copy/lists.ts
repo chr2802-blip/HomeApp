@@ -168,11 +168,6 @@ export const LISTS = {
   },
   amount: { EN: "Amount", DA: "Mængde" },
 
-  // The favourite star
-  favourite: { EN: "Favourite {name}", DA: "Favoritmarker {name}" },
-  removeFromFavourites: { EN: "Remove from favourites", DA: "Fjern fra favoritter" },
-  addToFavourites: { EN: "Add to favourites", DA: "Tilføj til favoritter" },
-
   // The amount picker
   decrease: { EN: "Decrease {name}", DA: "Formindsk {name}" },
   increase: { EN: "Increase {name}", DA: "Forøg {name}" },

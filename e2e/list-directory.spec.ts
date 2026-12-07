@@ -27,53 +27,41 @@ async function seedListWithItems(title: string, done: number, total: number) {
   return list;
 }
 
-const star = (page: Page, title: string) =>
-  page.getByRole("button", { name: `Favourite ${title}`, exact: true });
-
-/**
- * Presses a star until it takes, then waits for the write to land.
- *
- * Two separate problems, and only the first is about hydration. The button does nothing
- * until React has hydrated it, and nothing in the markup says when that is — the server
- * renders the same button either way — so keep offering the press until the control
- * reports the state it should now be in.
- *
- * But the star fills optimistically: aria-pressed says "true" the instant it is clicked,
- * before the server has been told anything. A test that navigated away on that signal
- * would be racing the action it had just started, and would sometimes arrive at the
- * dashboard before the row existed. So the persisted row is what is actually waited on.
- */
-async function press(page: Page, title: string, expected: "true" | "false") {
-  await expect(async () => {
-    await star(page, title).click();
-    await expect(star(page, title)).toHaveAttribute("aria-pressed", expected, { timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
-
-  await expect
-    .poll(() => prisma().listFavorite.count({ where: { list: { title } } }))
-    .toBe(expected === "true" ? 1 : 0);
-}
-
 /** The list names currently shown on the lists page, top to bottom. */
 const shownLists = (page: Page) => page.locator("p.font-medium").allInnerTexts();
 
-test.describe("favourites", () => {
+test.describe("the dashboard's lists", () => {
   test.beforeEach(async ({ loginAs }) => {
     await loginAs(ACCOUNTS.member);
   });
 
-  test("the dashboard shows recent lists, and says how to change that", async ({ page }) => {
+  test("the dashboard shows the most used lists", async ({ page }) => {
     await seedLists(["Shopping", "Jobs"]);
     await page.goto("/dashboard");
 
-    await expect(page.getByRole("heading", { name: "Recent lists" })).toBeVisible();
-    await expect(page.getByText("to keep it here instead")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Most used lists" })).toBeVisible();
+  });
+
+  test("puts the list used most first, whatever its age", async ({ page }) => {
+    // "Old" is the oldest and has the most rows, but none touched this month; "Busy"
+    // has fewer, all of them lately. Use wins over size and over age.
+    const old = await seedListWithItems("Old", 0, 5);
+    await prisma().listItem.updateMany({
+      where: { listId: old.id },
+      data: { updatedAt: new Date(Date.now() - 60 * 24 * 3600_000) },
+    });
+    await seedListWithItems("Busy", 1, 3);
+    await seedLists(["Empty"]);
+
+    await page.goto("/dashboard");
+    const section = page.locator("section").filter({ hasText: "Most used lists" });
+    await expect(section.locator("p.font-medium")).toHaveText([/Busy/, /Old/, /Empty/]);
   });
 
   test("shows four lists and offers the rest, rather than the whole shelf", async ({ page }) => {
-    // Explicit timestamps rather than six creates in a row: which four the dashboard
-    // keeps is decided by createdAt, and six inserts a millisecond apart is a race to
-    // leave in a test about ordering.
+    // Explicit timestamps rather than six creates in a row: with nothing used, which
+    // four the dashboard keeps is decided by createdAt, and six inserts a millisecond
+    // apart is a race to leave in a test about ordering.
     const home = await prisma().home.findFirstOrThrow({ where: { name: HOME_NAME } });
     const owner = await prisma().user.findFirstOrThrow({ where: { email: ACCOUNTS.member.email } });
     const titles = ["One", "Two", "Three", "Four", "Five", "Six"];
@@ -90,7 +78,7 @@ test.describe("favourites", () => {
 
     await page.goto("/dashboard");
 
-    const section = page.locator("section").filter({ hasText: "Recent lists" });
+    const section = page.locator("section").filter({ hasText: "Most used lists" });
     await expect(section.locator("p.font-medium")).toHaveCount(4);
 
     // The newest four, and a way to the two this section is not showing.
@@ -156,74 +144,6 @@ test.describe("favourites", () => {
     // A link promising the rest of two lists that are both already here.
     await expect(page.getByRole("link", { name: "See all" })).toHaveCount(0);
   });
-
-  test("starring a list puts it on the dashboard in place of the recent ones", async ({ page }) => {
-    await seedLists(["Shopping", "Jobs", "Hardware"]);
-    await page.goto("/lists");
-
-    await press(page, "Jobs", "true");
-    await page.goto("/dashboard");
-
-    await expect(page.getByRole("heading", { name: "Favourite lists" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Recent lists" })).toHaveCount(0);
-    await expect(page.getByText("to keep it here instead")).toHaveCount(0);
-
-    // Only the starred one — the other two are no longer offered here.
-    const section = page.locator("section").filter({ hasText: "Favourite lists" });
-    await expect(section.getByText("Jobs", { exact: true })).toBeVisible();
-    await expect(section.getByText("Shopping", { exact: true })).toHaveCount(0);
-  });
-
-  test("unstarring puts the recent lists back", async ({ page }) => {
-    await seedLists(["Shopping", "Jobs"]);
-    await page.goto("/lists");
-
-    await press(page, "Jobs", "true");
-    await press(page, "Jobs", "false");
-
-    await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: "Recent lists" })).toBeVisible();
-  });
-
-  test("a list can be starred from its own page", async ({ page }) => {
-    await seedLists(["Shopping"]);
-    const list = await prisma().list.findFirstOrThrow({ where: { title: "Shopping" } });
-    await page.goto(`/lists/${list.id}`);
-
-    await press(page, "Shopping", "true");
-
-    await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: "Favourite lists" })).toBeVisible();
-  });
-
-  test("starred lists sort to the top of the lists page", async ({ page }) => {
-    await seedLists(["Oldest", "Middle", "Newest"]);
-    await page.goto("/lists");
-
-    expect(await shownLists(page)).toEqual(["Newest", "Middle", "Oldest"]);
-
-    await press(page, "Oldest", "true");
-    await page.reload();
-
-    expect(await shownLists(page)).toEqual(["Oldest", "Newest", "Middle"]);
-  });
-
-  test("one person's favourites are not another's, in the same home", async ({ page, loginAs }) => {
-    await seedLists(["Shopping", "Jobs"]);
-    await page.goto("/lists");
-    await press(page, "Jobs", "true");
-
-    // The admin shares this home and sees the same lists, but none of them starred.
-    // Sign the member out first: /login sends an account that already has a session
-    // straight back to the dashboard, so the form would never appear.
-    await page.context().clearCookies();
-    await loginAs(ACCOUNTS.admin);
-    await page.goto("/lists");
-    await expect(star(page, "Jobs")).toHaveAttribute("aria-pressed", "false");
-
-    await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: "Recent lists" })).toBeVisible();
-  });
 });
 
 test.describe("searching the lists", () => {
@@ -261,13 +181,6 @@ test.describe("searching the lists", () => {
     await search(page, "sho", ["Weekly shop"]);
     await search(page, "", ["Christmas", "Jobs around the house", "Hardware store", "Weekly shop"]);
   });
-
-  test("a starred list still sorts first among the matches", async ({ page }) => {
-    await press(page, "Hardware store", "true");
-    await page.reload();
-
-    await search(page, "o", ["Hardware store", "Jobs around the house", "Weekly shop"]);
-  });
 });
 
 test.describe("lists with everything ticked off", () => {
@@ -291,19 +204,6 @@ test.describe("lists with everything ticked off", () => {
 
     await section.click();
     expect(await shownLists(page)).toEqual(["Weekly shop", "Errands"]);
-  });
-
-  test("a favourited list stays put even once everything on it is ticked off", async ({ page }) => {
-    const errands = await seedListWithItems("Errands", 1, 1);
-    const owner = await prisma().user.findFirstOrThrow({
-      where: { email: ACCOUNTS.member.email },
-    });
-    await prisma().listFavorite.create({ data: { userId: owner.id, listId: errands.id } });
-
-    await page.goto("/lists");
-
-    expect(await shownLists(page)).toEqual(["Errands"]);
-    await expect(page.getByRole("button", { name: /Done/ })).toHaveCount(0);
   });
 
   test("an empty list is not treated as done", async ({ page }) => {
