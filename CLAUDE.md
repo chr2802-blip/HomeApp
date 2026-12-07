@@ -716,7 +716,7 @@ usual way in. **Never put a bare Delete button on a card.** **It opens a drawer*
 (2026-12-07) — not a panel pinned beside the dots. Choosing an entry that opens a sheet of
 its own hands the history entry over: the drawer's deferred pop takes the new sheet's
 entry and is swallowed, leaving one entry for whichever is open. **A closing `Modal` is
-`inert` and `aria-hidden`**, so the drawer sliding away is never a second `dialog` beside
+`aria-hidden`** (never `inert`: its backdrop must keep catching taps until it is gone), so the drawer sliding away is never a second `dialog` beside
 the Edit sheet it handed over to. The header's home menu is a dropdown, not a context
 menu, and stays one.
 
@@ -1974,7 +1974,7 @@ about which words to throw away.
   the tap. In the tab bar it is one light that glides between the tabs (`.app-pill`),
   measured from the icons; until measured, the lit tab draws its own. No `animate-pulse`: nothing in view loops.
 - **Things leave as well as arrive**: a sheet or drawer slides back down, a snack slides
-  back under the tab bar. A closing sheet is `inert` and `aria-hidden`.
+  back under the tab bar. A closing sheet is `aria-hidden`.
 - **Forms submit through `useFormAction`, not the `action` prop.** React 19 clears an
   uncontrolled form once its action resolves, which on a rejected submission throws away
   everything the person typed. Only a successful add to a list resets.
