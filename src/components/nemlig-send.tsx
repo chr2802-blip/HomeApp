@@ -37,15 +37,12 @@ type Stage =
  *
  * Nothing is added until "Put in the basket" is pressed, and the button says how many.
  */
-export function NemligSend({ listId }: { listId: string }) {
+export function NemligSend({ listId, open, onClose }: { listId: string; open: boolean; onClose: () => void }) {
   const language = useLanguage();
   const say = sayIn(language);
-  const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>({ at: "loading" });
   const [rows, setRows] = useState<Row[]>([]);
-  const [ready, setReady] = useState(false);
   const [, startTransition] = useTransition();
-  useEffect(() => setReady(true), []);
 
   function review() {
     setStage({ at: "loading" });
@@ -66,10 +63,12 @@ export function NemligSend({ listId }: { listId: string }) {
     });
   }
 
-  function start() {
-    setOpen(true);
-    review();
-  }
+  // Opened from the list's three dots: every opening asks Nemlig afresh, because the
+  // list may have changed since the sheet was last shut.
+  useEffect(() => {
+    if (open) review();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on opening
+  }, [open]);
 
   const update = (index: number, change: Partial<Row>) =>
     setRows((current) => current.map((row, at) => (at === index ? { ...row, ...change } : row)));
@@ -96,24 +95,15 @@ export function NemligSend({ listId }: { listId: string }) {
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={say(NEMLIG.send)}
-        title={say(NEMLIG.send)}
-        aria-haspopup="dialog"
-        data-ready={ready ? "true" : undefined}
-        onClick={start}
-        className="press-icon inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-      >
-        <BasketIcon />
-        <span aria-hidden="true">{say(NEMLIG.short)}</span>
-      </button>
-
-      <Modal open={open} onClose={() => setOpen(false)} title={say(NEMLIG.send)}>
+      <Modal open={open} onClose={() => onClose()} title={say(NEMLIG.send)}>
         {stage.at === "loading" || stage.at === "sending" ? (
-          <ModalBody className="flex flex-col items-center justify-center gap-3 text-center text-slate-600">
-            <BasketIcon className="h-10 w-10 text-[var(--accent-text)]" />
-            <p role="status">{say(stage.at === "loading" ? NEMLIG.searching : NEMLIG.adding)}</p>
+          <ModalBody className="flex flex-col items-center justify-center">
+            <NemligWait
+              key={stage.at}
+              say={say}
+              headline={say(stage.at === "loading" ? NEMLIG.searching : NEMLIG.adding)}
+              items={stage.at === "sending" ? going.map((row) => row.proposal.text) : null}
+            />
           </ModalBody>
         ) : stage.at === "error" ? (
           <>
@@ -124,7 +114,7 @@ export function NemligSend({ listId }: { listId: string }) {
             </ModalBody>
             <ModalFooter>
               <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={() => setOpen(false)}>
+                <Button variant="secondary" onClick={() => onClose()}>
                   {say(NEMLIG.done)}
                 </Button>
                 <Button onClick={review}>{say(NEMLIG.tryAgain)}</Button>
@@ -132,7 +122,7 @@ export function NemligSend({ listId }: { listId: string }) {
             </ModalFooter>
           </>
         ) : stage.at === "summary" ? (
-          <Summary say={say} sent={stage.sent} skipped={stage.skipped} onDone={() => setOpen(false)} />
+          <Summary say={say} sent={stage.sent} skipped={stage.skipped} onDone={() => onClose()} />
         ) : rows.length === 0 ? (
           <ModalBody>
             <p className="text-sm text-slate-600">{say(NEMLIG.nothingOpen)}</p>
@@ -403,6 +393,58 @@ function Summary({
         </div>
       </ModalFooter>
     </>
+  );
+}
+
+/**
+ * The wait while Nemlig is asked — searched, or the basket filled. Neither answer can say
+ * how far it has got (one request each), so like `AiOverlay` the bar is paced by a typical
+ * wait and eases towards the end without reaching it, and the line under it moves on: the
+ * search's stages, or the names of what is going in, one at a time. Something visibly
+ * moving is the whole point — a still sheet read as one that had stopped.
+ */
+function NemligWait({ say, headline, items }: { say: Say; headline: string; items: string[] | null }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(() => setElapsed(Date.now() - started), 200);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Searching is a handful of requests whatever the list; filling is one per line.
+  const lines = items ?? [say(NEMLIG.waitLogin), say(NEMLIG.waitSearch), say(NEMLIG.waitMatch)];
+  const expectedMs = items ? Math.max(3000, items.length * 900) : 7000;
+  const at = Math.min(Math.floor(elapsed / (expectedMs / lines.length)), lines.length - 1);
+  const progress = Math.min(0.95, 1 - Math.exp(-elapsed / (expectedMs / 1.9)));
+  const slow = elapsed > expectedMs * 2;
+
+  return (
+    <div role="status" aria-live="polite" className="nemlig-wait flex w-full max-w-xs flex-col items-center text-center">
+      <div aria-hidden="true" className="relative h-28 w-28">
+        <div className="nemlig-glow absolute inset-2 rounded-full" />
+        <span className="nemlig-drop nemlig-drop-1" />
+        <span className="nemlig-drop nemlig-drop-2" />
+        <span className="nemlig-drop nemlig-drop-3" />
+        <div className="nemlig-basket absolute inset-x-0 bottom-3 flex justify-center text-[var(--accent)]">
+          <BasketIcon className="h-16 w-16" />
+        </div>
+      </div>
+      <p className="mt-4 font-semibold text-slate-800">{headline}</p>
+      <p key={at} className="ai-stage mt-3 h-5 max-w-full truncate text-sm text-slate-600" data-stage={at}>
+        {items && lines.length > 0 ? say(NEMLIG.waitAdding, { name: lines[at] }) : lines[at]}
+      </p>
+      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/70">
+        <div className="nemlig-bar h-full rounded-full" style={{ width: `${Math.round(progress * 100)}%` }} />
+      </div>
+      {items && items.length > 1 && (
+        <p className="mt-2 text-xs text-slate-500 tabular-nums">
+          {say(NEMLIG.waitCount, { n: String(at + 1), total: String(items.length) })}
+        </p>
+      )}
+      <p className={`mt-3 h-4 text-xs text-slate-500 transition-opacity duration-(--dur-quick) ${slow ? "opacity-100" : "opacity-0"}`}>
+        {say(NEMLIG.waitSlow)}
+      </p>
+    </div>
   );
 }
 

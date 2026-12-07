@@ -1454,6 +1454,11 @@ has no code for any of those, so nothing built on it can do one by mistake.
   it**: put `NEMLIG_SECRET_KEY` (any 32+ characters) and `NEMLIG_BASE_URL=http://127.0.0.1:3999`
   in `.env`, run `node e2e/helpers/nemlig-stub.mjs 3999` in the background, then
   `npm run db:demo`. The stub's catalogue is Danish, so `--home da` is the useful one.
+- **"Send to Nemlig" is an entry in the list's three dots** (`ListMenu`'s `nemlig`), and
+  `NemligSend` is the sheet alone, opened by it. Its wait (`NemligWait`) is paced like
+  `AiOverlay`, since neither request can say how far it has got. The stub answers too fast
+  to screenshot a wait: put a small proxy in front of it that delays the paths you want
+  (`/basket/i` for the filling) and point `NEMLIG_BASE_URL` at the proxy.
 
 ### The week's meals are a row per day, and the row is the decision
 
