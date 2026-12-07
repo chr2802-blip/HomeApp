@@ -1,9 +1,9 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition, type ComponentProps } from "react";
 import { rateRecipe, resetRecipeRatings } from "@/app/actions/recipes";
 import { useLanguage } from "@/components/language-provider";
-import { ModalBody } from "@/components/modal";
+import { Modal, ModalBody } from "@/components/modal";
 import { SheetButton } from "@/components/sheet-button";
 import { Button } from "@/components/ui";
 import { APP } from "@/lib/copy/app";
@@ -198,6 +198,25 @@ function ResetRatings({ recipeId, count, disabled }: { recipeId: string; count: 
  * sheet behind it. Rating is done after cooking, not every time the page is read, so it
  * no longer takes a card of its own.
  */
+/**
+ * The same hearts as a sheet opened from elsewhere — a recipe card's three dots, whose
+ * panel cannot own a sheet (it unmounts once closed), so the list draws this beside it.
+ */
+export function RecipeRatingSheet({
+  open,
+  onClose,
+  ...props
+}: ComponentProps<typeof RecipeRating> & { open: boolean; onClose: () => void }) {
+  const say = sayIn(useLanguage());
+  return (
+    <Modal open={open} onClose={onClose} title={say(RECIPES.ratingHeading)} size="drawer">
+      <ModalBody>
+        <RecipeRating {...props} />
+      </ModalBody>
+    </Modal>
+  );
+}
+
 export function RecipeRatingButton(props: {
   recipeId: string;
   average: number | null;

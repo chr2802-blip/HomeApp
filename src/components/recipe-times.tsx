@@ -170,6 +170,24 @@ export function CookLink({ recipeId, children }: { recipeId: string; children: R
  * twice takes two stk of each counted pantry entry it uses (`writeRecipesToList`), so
  * what goes on the list and what comes out of the cupboard follow the same "2×".
  */
+/**
+ * A recipe card's "Add to list", opened from its three dots: the same lists, with the
+ * multiplier above them — on the card there is no ingredients heading to keep it beside,
+ * and "how many times" is the question the list's amounts and the pantry both follow.
+ * The caller keys it per opening, so it starts at 1× each time, as the recipe page does.
+ */
+export function RecipeAddToListSheet({
+  servings,
+  open,
+  ...rest
+}: { servings: number | null; open: boolean } & Omit<ComponentProps<typeof RecipeAddToList>, "open">) {
+  return (
+    <TimesProvider servings={servings} initial={1}>
+      <RecipeAddToList {...rest} open={open} sheetTop={<TimesStepper />} />
+    </TimesProvider>
+  );
+}
+
 export function RecipeAddToList({
   recipeId,
   ...menu
