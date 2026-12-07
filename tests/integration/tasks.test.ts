@@ -4,7 +4,9 @@ import {
   completeTask,
   createTask,
   deleteTask,
+  reassignTask,
   reopenTask,
+  shiftTaskDue,
   snoozeTask,
   updateTask,
 } from "@/app/actions/tasks";
@@ -645,5 +647,58 @@ describe("deleteTask", () => {
     await expectRedirect(() => deleteTask(formData({ taskId: task.id })), "/tasks");
 
     expect(await prisma.task.count()).toBe(0);
+  });
+});
+
+describe("shiftTaskDue", () => {
+  const day = (offset: number) => formatInZone(dueAtDaysFrom(offset), "yyyy-MM-dd");
+
+  it("moves a recurring task to the suggested day and keeps its rhythm", async () => {
+    const task = await seedTask({ homeId: home.id, createdById: member.id, intervalDays: 7, nextDueAt: dueAtDaysFrom(2) });
+
+    await shiftTaskDue(formData({ taskId: task.id, fromDay: day(2), toDay: day(4) }));
+
+    const moved = await only();
+    expect(formatInZone(moved.nextDueAt, "yyyy-MM-dd")).toBe(day(4));
+    expect(moved.intervalDays).toBe(7);
+  });
+
+  it("leaves a task alone that is no longer due on the day the sheet was moving it from", async () => {
+    const task = await seedTask({ homeId: home.id, createdById: member.id, intervalDays: 7, nextDueAt: dueAtDaysFrom(3) });
+
+    await shiftTaskDue(formData({ taskId: task.id, fromDay: day(2), toDay: day(4) }));
+
+    expect(formatInZone((await only()).nextDueAt, "yyyy-MM-dd")).toBe(day(3));
+  });
+
+  it("never moves a task onto a day already past, nor a one-off", async () => {
+    const recurring = await seedTask({ homeId: home.id, createdById: member.id, intervalDays: 7, nextDueAt: dueAtDaysFrom(1) });
+    const oneOff = await seedTask({ homeId: home.id, createdById: member.id, intervalDays: null, nextDueAt: dueAtDaysFrom(1) });
+
+    await shiftTaskDue(formData({ taskId: recurring.id, fromDay: day(1), toDay: day(-1) }));
+    await shiftTaskDue(formData({ taskId: oneOff.id, fromDay: day(1), toDay: day(3) }));
+
+    for (const task of await prisma.task.findMany()) {
+      expect(formatInZone(task.nextDueAt, "yyyy-MM-dd")).toBe(day(1));
+    }
+  });
+});
+
+describe("reassignTask", () => {
+  it("hands a task to another member of its home", async () => {
+    const task = await seedTask({ homeId: home.id, createdById: member.id, assigneeId: member.id });
+
+    await reassignTask(formData({ taskId: task.id, assigneeId: admin.id }));
+
+    expect((await only()).assigneeId).toBe(admin.id);
+  });
+
+  it("refuses somebody who is not in the task's home", async () => {
+    const stranger = await createUser();
+    const task = await seedTask({ homeId: home.id, createdById: member.id, assigneeId: member.id });
+
+    await reassignTask(formData({ taskId: task.id, assigneeId: stranger.id }));
+
+    expect((await only()).assigneeId).toBe(member.id);
   });
 });

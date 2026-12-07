@@ -8,7 +8,7 @@ import { DAY_LINE, GREETING } from "@/lib/copy/dashboard";
  * The dashboard's greeting and the line under it — the app speaking like somebody who
  * lives here rather than like a status bar.
  *
- * Both take the clock as an argument, the way `weekWorkload` does, so a test can say
+ * Both take the clock as an argument, the way `dayWorkload` does, so a test can say
  * seven in the morning and mean it, and both read the household's clock rather than the
  * server's: a UTC server greeting a Copenhagen kitchen at 07:30 would say "Still up?".
  */

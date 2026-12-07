@@ -103,7 +103,7 @@ export function readExpiryDate(value: unknown): string | null | false {
 /**
  * Days until an entry goes off, counted by calendar day in the home's zone — negative
  * once it has — or null when it is further off than `EXPIRY_WARNING_DAYS`, or has no
- * date. Takes the clock as an argument, as `weekWorkload` does.
+ * date. Takes the clock as an argument, as `dayWorkload` does.
  */
 export function expiryWarning(expiresOn: string | null, now: Date): number | null {
   const day = expiresOn ? dueAtOn(expiresOn) : null;

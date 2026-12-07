@@ -14,13 +14,23 @@ export const DASHBOARD = {
   nothingToday: { EN: "Nothing needs doing today. Enjoy it.", DA: "Intet skal gøres i dag. Nyd det." },
   comingUp: { EN: "Coming up", DA: "De næste dage" },
   mealPlan: { EN: "Meal plan", DA: "Madplan" },
-  /** Under the fraction in the week's ring. */
+  /** Under the fraction in the day's ring. */
   jobs: { EN: "jobs", DA: "opgaver" },
 
-  weekAllDone: { EN: "This week · all {done} done", DA: "Denne uge · alle {done} klaret" },
-  weekOfTotalDone: {
-    EN: "This week · {done} of {total} jobs done",
-    DA: "Denne uge · {done} af {total} opgaver klaret",
+  dayAllDone: { EN: "Today · all {done} done", DA: "I dag · alle {done} klaret" },
+  dayOfTotalDone: {
+    EN: "Today · {done} of {total} jobs done",
+    DA: "I dag · {done} af {total} opgaver klaret",
+  },
+  /** The snack that arrives with the confetti, once a day. */
+  dayCheer: {
+    EN: "Everything for today is done. Well played!",
+    DA: "Alt for i dag er klaret. Godt gået!",
+  },
+  /** The "Today" card once its last task has been done — not merely a day with none. */
+  todayAllDone: {
+    EN: "All of today's jobs are done. The rest of the day is yours.",
+    DA: "Alle dagens opgaver er klaret. Resten af dagen er jeres.",
   },
 
   tonightsDinner: { EN: "Tonight's dinner", DA: "Aftensmad i aften" },

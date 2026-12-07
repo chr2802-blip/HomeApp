@@ -361,8 +361,8 @@ one is a place a new screen inherits the warmth without anybody remembering to a
   dashboard day — never on a day with work due. `seasonOn` takes the household's day, not
   an instant. The checkbox sends a hidden `"off"` before its `"on"` under the same name,
   because an unticked box says nothing and `updateHome` leaves an unmentioned field alone.
-- **Movement that celebrates happens once**: the tick's pop, the week ring's hop when the
-  week is done, the season's mark swinging in. Nothing in view loops.
+- **Movement that celebrates happens once**: the tick's pop, the day ring's hop when the
+  day is done, the season's mark swinging in. Nothing in view loops.
 
 **[`docs/design/warmth.md`](docs/design/warmth.md) has the reasoning.**
 
@@ -393,7 +393,7 @@ graph says which screens use which copy.
 **`sayIn(language)` is curried the way `homeDb(homeId)` is curried**, in `src/lib/copy/say.ts`.
 A page writes `const say = sayIn(user.homeLanguage)` beside its `const db = homeDb(user.homeId)`
 and stops thinking about it. **A `src/lib` module never reaches for the catalogue — it takes
-the language as an argument**, the same rule `homeDb(homeId)` and `weekWorkload(…, now)`
+the language as an argument**, the same rule `homeDb(homeId)` and `dayWorkload(…, now)`
 already follow: `pantryNote(covered, language)`, `dueLabel(dueAt, language, now)`. This is
 what lets a lib module work identically whether it is called from a server page or, through
 `useLanguage()` in `src/components/language-provider.tsx`, from a client component — there is
@@ -595,6 +595,17 @@ delete and snooze are on `/tasks/[id]`, which is also where the notes, the histo
 the picture at size live. The row carries only what somebody scanning the list decides on. A task deleted from its own
 page lands back on `/tasks` (`deleteTask` redirects), and `refreshTaskViews` revalidates
 the `/tasks` *layout* so the page under it is refreshed too.
+
+**"Analyse" on `/tasks` is arithmetic, not a model** (`analyseBalance` in
+`src/lib/task-balance.ts`, `TaskBalance` in `src/components/task-balance.tsx`). Every
+recurring task's next four weeks are known exactly from `nextDueAt` and `intervalDays`, so
+the page lays them out per day (overdue counts on today), then greedily picks up to four
+moves of at most ±3 days that even the days out most (sum of squares), and — where one
+member's name is on two or more jobs a week more than another's — one job to hand over.
+Daily, one-off and overdue jobs are never moved, and a move must keep a job in the window
+as often as it was. **Nothing changes until a suggestion is pressed**: `shiftTaskDue`
+(which names the day it moves *from* and does nothing if the task is no longer due then)
+and `reassignTask` change one task each, and the page works the analysis out again.
 
 **Who pressed Done is `TaskCompletion`, one row per press**, written by `completeTask` in
 the same transaction as `lastCompletedAt`; `reopenTask` deletes the newest row for that
@@ -805,13 +816,18 @@ the hearts always inserts, never updates.
   `@@id([homeId, week])` bounds the table.
 - `homeStreak` walks back while there is no gap, and **a run counts as alive when it reaches
   this week or the last one.** `streakLine` is a unit test of its own.
-- `weekWorkload` in `src/lib/week.ts` is what the dashboard's bar counts, and **every task
-  falls on exactly one side of it**. A recurring task is never finished, so "done this week"
-  and "still owed" are not opposites — **being owed wins**. Owed means the whole week, bound
-  by the instant next Monday begins. It takes the clock as an argument so a test can say
-  Wednesday and mean Wednesday.
+- **The dashboard's ring is today's work, not the week's** (since 2026-12, by the
+  household's choice): `dayWorkload` in `src/lib/day-work.ts` counts what the "Today" card
+  lists — due by midnight, overdue included — against what was done today and is not due
+  again before it ends. **Every task falls on exactly one side of it**: a recurring task is
+  never finished, so "done today" and "still owed" are not opposites — **being owed wins**.
+  It takes the clock as an argument so a test can say midday and mean midday.
+- **A full day is celebrated once per day per phone** (`DayCelebration`): the ring fills
+  solid with 🎉, confetti (`Celebration`, the lists' own), a buzz and one snack —
+  remembered in `localStorage` per home, so the press that finished the day gets it and so
+  does the first visit after somebody else finished it, and the tenth visit does not.
 - **Ticking anything refreshes three views, not one** (`refreshListViews`).
-- **Nobody's name is on the week or the streak**: a weekly score with names on it turns the
+- **Nobody's name is on the day's ring or the streak**: a weekly score with names on it turns the
   washing-up into a thing worth being seen to do. **The one place names meet counts is
   Settings' Done tab**, by the household's own request, and it is there — for the home's
   admins, one tap off the beaten path — precisely so the dashboard never grows one.
@@ -824,7 +840,7 @@ the dashboard's layout.**
 Almost nobody scrolls a dashboard, so every block is spending the only screen there is.
 
 - **The order of the blocks is what each one asks of you**: the date and greeting with the
-  week's ring beside them, the person's three tiles, then **Today** — the dinner, what is due for you, and what
+  day's ring beside them, the person's three tiles, then **Today** — the dinner, what is due for you, and what
   is due for somebody else (folded, count on the heading) as rows of one card — then the
   days ahead's dinners, then the lists.
 - **The three tiles are each person's own** (`User.dashboardTiles`, `readTiles` in

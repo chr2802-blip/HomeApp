@@ -8,7 +8,7 @@ import { requireHomeUser } from "@/lib/auth";
 import { homeDb } from "@/lib/home-db";
 import { homeScoped } from "@/lib/scoped";
 import { optionalText, readForm, requiredText } from "@/lib/form";
-import { dueAtDaysFrom, dueAtOn } from "@/lib/time";
+import { dueAtDaysFrom, dueAtOn, formatInZone, todayInZone } from "@/lib/time";
 import { readEmojiChoice } from "@/lib/emoji";
 import { discardPhoto, discardReplaced, readPhotoChoice } from "@/lib/photos";
 import {
@@ -235,6 +235,45 @@ export async function snoozeTask(formData: FormData) {
     data: { nextDueAt: snoozedTo(task) },
   });
 
+  refreshTaskViews();
+}
+
+/**
+ * Moves a recurring task's next date — the analysis's "Move" on `/tasks`. The rhythm
+ * goes with it: the interval is untouched, so every later visit moves the same number of
+ * days, which is the whole point of evening the days out.
+ *
+ * The press names the day it was moving the job *from*, and a task no longer due that
+ * day is left alone: a sheet left open while somebody did the job (or moved it on
+ * another phone) is offering yesterday's answer. Never onto a day already past.
+ */
+export async function shiftTaskDue(formData: FormData) {
+  const task = await taskInScope(String(formData.get("taskId")));
+  if (isOneOff(task)) return;
+
+  const fromDay = String(formData.get("fromDay") ?? "");
+  const toDay = String(formData.get("toDay") ?? "");
+  const dueAt = dueAtOn(toDay);
+  if (!dueAt || toDay < todayInZone()) return;
+  if (formatInZone(task.nextDueAt, "yyyy-MM-dd") !== fromDay) return;
+
+  await homeDb(task.homeId).task.update({ where: { id: task.id }, data: { nextDueAt: dueAt } });
+  refreshTaskViews();
+}
+
+/**
+ * Hands a task to another member of its home — the analysis's other suggestion. Read
+ * through `readAssignee`, so somebody outside the task's home is simply not found.
+ */
+export async function reassignTask(formData: FormData) {
+  const task = await taskInScope(String(formData.get("taskId")));
+  const assignee = await readAssignee(formData, task.homeId);
+  if (!assignee.ok || !assignee.assigneeId) return;
+
+  await homeDb(task.homeId).task.update({
+    where: { id: task.id },
+    data: { assigneeId: assignee.assigneeId },
+  });
   refreshTaskViews();
 }
 
