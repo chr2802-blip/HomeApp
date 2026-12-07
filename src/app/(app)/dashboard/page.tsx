@@ -15,8 +15,8 @@ import { dayLine, greeting } from "@/lib/greeting";
 import { DinnerRow } from "@/components/suggested-recipe";
 import { ProgressBar } from "@/components/progress-bar";
 import { homeStreak, streakLine } from "@/lib/streak";
-import { weekWorkload } from "@/lib/week";
-import { WeekRing } from "@/components/week-progress";
+import { dayWorkload } from "@/lib/day-work";
+import { DayRing } from "@/components/day-ring";
 import { Collapsible } from "@/components/collapsible";
 import { tonightsDinner } from "@/lib/recipe-suggestion";
 import { endOfDayInZone, readDayInZone, todayInZone, weekDays } from "@/lib/time";
@@ -146,7 +146,7 @@ export default async function DashboardPage() {
   // The six days after today — tonight is already the dinner row in "Today".
   const ahead = weekDays(today).slice(1);
 
-  const [dueTasks, favorites, recent, open, week, streak, dinner, plans, allLists, baby] = await Promise.all([
+  const [dueTasks, favorites, recent, open, day, streak, dinner, plans, allLists, baby] = await Promise.all([
     db.task.findMany({
       // A one-off already done is not due, however long its date has been in the past.
       where: { nextDueAt: { lte: endOfToday }, ...UNFINISHED },
@@ -171,8 +171,8 @@ export default async function DashboardPage() {
     // for the four drawn, because which four those are is decided below — after the
     // favourites have been compared against the recent ones.
     openItemCounts(user.homeId),
-    // Both sides of the week's work, and which side a task falls on — see lib/week.
-    weekWorkload(user.homeId, now),
+    // Both sides of today's work, and which side a task falls on — see lib/day-work.
+    dayWorkload(user.homeId, now),
     homeStreak(user.homeId),
     tonightsDinner(user.homeId, user.homeLanguage),
     db.mealPlan.findMany({
@@ -293,7 +293,7 @@ export default async function DashboardPage() {
       <CreateMenu />
       <HomeBanner>
         {/*
-          The home's picture, the date, the greeting and the week, in the space a greeting
+          The home's picture, the date, the greeting and the day's ring, in the space a greeting
           alone used to take. The picture used to open the page as a banner across the
           full width; as a square beside the greeting it still says whose home this is
           and costs no height, which is what lets everything below fit on one screen.
@@ -314,7 +314,7 @@ export default async function DashboardPage() {
             </p>
             <h1 className="mt-0.5 text-2xl">{greeting(firstName, now, user.homeLanguage)}</h1>
             {/* One line under the greeting, never two — the header shares its height with
-                the week's ring, and a second line is height the first screen needs. A
+                the day's ring, and a second line is height the first screen needs. A
                 baby's milestone on this date in an earlier year wins the whole day (it
                 comes once a year); then a streak running; otherwise the day in words. */}
             <p className="mt-1 text-xs text-slate-500">
@@ -333,7 +333,7 @@ export default async function DashboardPage() {
                   )}
             </p>
           </div>
-          <WeekRing week={week} language={user.homeLanguage} />
+          <DayRing day={day} homeId={user.homeId} today={today} language={user.homeLanguage} />
         </header>
 
         <DashboardTiles tiles={tiles} views={tileViews} lists={tileLists} drawnAt={now.getTime()} />
@@ -351,8 +351,16 @@ export default async function DashboardPage() {
         <h2 className="mb-2 text-sm font-semibold text-slate-500 uppercase">
           {say(DASHBOARD.today)}
         </h2>
+        {/* A day whose jobs were all done is a different sentence from a day that had
+            none: the first is the household's doing, and worth saying — dinner or not. */}
+        {dueTasks.length === 0 && day.done > 0 && (
+          <p className="mb-2 flex items-center gap-2 text-sm font-medium text-[var(--accent-text)]">
+            <span aria-hidden="true">🎉</span>
+            {say(DASHBOARD.todayAllDone)}
+          </p>
+        )}
         {!dinner && dueTasks.length === 0 ? (
-          <p className="text-sm text-slate-500">{say(DASHBOARD.nothingToday)}</p>
+          day.done > 0 ? null : <p className="text-sm text-slate-500">{say(DASHBOARD.nothingToday)}</p>
         ) : (
           <Card padded={false} className="divide-y divide-slate-100">
             {dinner && <DinnerRow dinner={dinner} language={user.homeLanguage} />}

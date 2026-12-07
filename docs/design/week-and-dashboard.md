@@ -27,7 +27,14 @@ number was true and told nobody anything; a proportion has a top. Nobody's name 
 any of it, which is the same choice the streak makes: a weekly score with names on it
 turns the washing-up into a thing worth being seen to do.
 
-`weekWorkload` in `src/lib/week.ts` is what it counts, and **every task falls on exactly
+**Since 2026-12 the ring counts today, not the week** — `dayWorkload` in
+`src/lib/day-work.ts`, by the household's choice: a week's jobs in the denominator on a
+Monday morning was a ring that could not be finished before Sunday, and the dashboard is
+about today. The same rule carries over with "day" for "week": being owed wins, and the
+bound is the instant tomorrow begins. What follows is the reasoning as it was written for
+the week, and still holds for the day.
+
+`weekWorkload` (now `dayWorkload`) is what it counts, and **every task falls on exactly
 one side of it**. That is the whole difficulty: a recurring task is never finished, so
 "completed this week" and "still owed" are not opposites the way they are for a one-off.
 Emptying the bins on Monday when they come round again on Wednesday is a job done and a
@@ -45,8 +52,8 @@ week is inside it, because a job nobody has done since March is owed today whate
 it first came due in. Counting every task in the home instead would put the annual
 boiler service in the denominator of a shopping week.
 
-`weekWorkload` takes the clock as an argument so `tests/integration/week.test.ts` can
-say Wednesday and mean Wednesday. Every case there is a recurring task, because the
+`dayWorkload` takes the clock as an argument so `tests/integration/day-work.test.ts` can
+say midday and mean midday. Every case there is a recurring task, because the
 one-off is the easy half.
 
 Ticking anything refreshes three views, not one (`refreshListViews`): the list's page,

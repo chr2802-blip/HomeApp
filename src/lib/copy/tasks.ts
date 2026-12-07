@@ -93,4 +93,58 @@ export const TASKS = {
     EN: "That due date is not a real date.",
     DA: "Den forfaldsdato er ikke en rigtig dato.",
   },
+
+  // The balance analysis on /tasks (`TaskBalance`)
+  balanceButton: { EN: "Analyse", DA: "Analysér" },
+  balanceTitle: { EN: "How the jobs fall", DA: "Sådan falder opgaverne" },
+  balanceWindow: {
+    EN: "The next four weeks · {average} jobs a day on average",
+    DA: "De næste fire uger · {average} opgaver om dagen i snit",
+  },
+  balanceBusiest: {
+    EN: { one: "Busiest day: {day}, with {count} job", other: "Busiest day: {day}, with {count} jobs" },
+    DA: { one: "Travleste dag: {day} med {count} opgave", other: "Travleste dag: {day} med {count} opgaver" },
+  },
+  balanceEven: {
+    EN: "The jobs are spread evenly. Nothing worth moving.",
+    DA: "Opgaverne er jævnt fordelt. Der er intet, der er værd at flytte.",
+  },
+  balanceUneven: {
+    EN: "Some days carry a lot. Here is the best day for every job — each keeps its rhythm from the new day:",
+    DA: "Nogle dage samler mange opgaver. Her er den bedste dag for hver opgave — hver beholder sin rytme fra den nye dag:",
+  },
+  balanceMoveAll: {
+    EN: { one: "Move {count} job", other: "Move all {count} jobs" },
+    DA: { one: "Flyt {count} opgave", other: "Flyt alle {count} opgaver" },
+  },
+  balanceStays: { EN: "Stays on {day}", DA: "Bliver på {day}" },
+  balanceNothing: {
+    EN: "No repeating jobs in the next four weeks, so there is nothing to spread out.",
+    DA: "Ingen tilbagevendende opgaver de næste fire uger, så der er intet at fordele.",
+  },
+  balanceNow: { EN: "Now", DA: "Nu" },
+  balanceAfter: { EN: "With the moves", DA: "Med flytningerne" },
+  balanceChart: {
+    EN: "Jobs per day over the next four weeks",
+    DA: "Opgaver pr. dag de næste fire uger",
+  },
+  balanceWeekdays: { EN: "On average per weekday", DA: "I snit pr. ugedag" },
+  balanceMove: { EN: "{from} → {to}", DA: "{from} → {to}" },
+  balanceMoveButton: { EN: "Move", DA: "Flyt" },
+  balanceMoved: { EN: "Moved", DA: "Flyttet" },
+  balancePeople: { EN: "Who has what", DA: "Hvem har hvad" },
+  balancePerWeek: { EN: "about {count} a week", DA: "ca. {count} om ugen" },
+  balanceShared: {
+    EN: "Jobs with no name on them are everybody's, and are not counted here.",
+    DA: "Opgaver uden navn deles af alle og tælles ikke med her.",
+  },
+  balanceReassign: {
+    EN: "{from} has the most. Hand “{task}” to {to}?",
+    DA: "{from} har flest. Skal {to} overtage “{task}”?",
+  },
+  balanceReassignButton: { EN: "Give to {name}", DA: "Giv til {name}" },
+  balanceNoNames: {
+    EN: "No job has a person's name on it — the household shares them all.",
+    DA: "Ingen opgaver har en persons navn på — husstanden deler dem alle.",
+  },
 } as const satisfies Record<string, Phrase | Plural>;

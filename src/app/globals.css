@@ -1037,12 +1037,12 @@ h1,
 }
 
 /*
- * A whole week of jobs done: the dashboard's ring hops once as the page arrives, a
+ * A whole day of jobs done: the dashboard's ring hops once as the page arrives, a
  * little later than the page itself so it is seen landing rather than lost inside the
  * page's own entrance. Once, and never on a loop — a thing that keeps bouncing is a
  * thing asking for attention, and this one is only saying well done.
  */
-@keyframes week-done {
+@keyframes day-done {
   0%,
   40% {
     scale: 1;
@@ -1062,8 +1062,90 @@ h1,
   }
 }
 
-.animate-week-done {
-  animation: week-done 900ms var(--ease-spring) both;
+.animate-day-done {
+  animation: day-done 900ms var(--ease-spring) both;
+}
+
+/*
+ * The mark inside the full ring arrives a beat after the ring has landed — grows out of
+ * nothing, overshoots, settles. Once, like the hop.
+ */
+@keyframes day-done-mark {
+  0%,
+  50% {
+    opacity: 0;
+    scale: 0.3;
+    rotate: -30deg;
+  }
+  75% {
+    opacity: 1;
+    scale: 1.25;
+    rotate: 10deg;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+/*
+ * A ring of the home's colour spreading out from the full ring and fading — played twice,
+ * a beat apart, and never again.
+ */
+@keyframes day-glow {
+  0%,
+  35% {
+    opacity: 0;
+    scale: 1;
+    box-shadow: 0 0 0 0 var(--accent);
+  }
+  45% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.9;
+    box-shadow: 0 0 0 6px var(--accent);
+  }
+}
+
+.animate-day-glow {
+  animation: day-glow 1400ms var(--ease-arrive) both;
+}
+
+/*
+ * The day's medal mid-screen: it pops up past full size, settles, holds while the confetti
+ * falls, and shrinks away. Once.
+ */
+@keyframes day-medal {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  12% {
+    opacity: 1;
+    scale: 1.12;
+  }
+  20% {
+    scale: 1;
+  }
+  80% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+.animate-day-medal {
+  animation: day-medal 2600ms var(--ease-spring) both;
+}
+
+.animate-day-done-mark {
+  animation: day-done-mark 1100ms var(--ease-spring) both;
 }
 
 /*
