@@ -13,8 +13,11 @@ import { QUICK_RECIPE_MINUTES, STAY_FIELD, timeLabel } from "@/lib/recipes";
 import { useLanguage } from "@/components/language-provider";
 import { sayIn } from "@/lib/copy/say";
 import { RECIPES } from "@/lib/copy/recipes";
+import { APP } from "@/lib/copy/app";
 import { formatAverage } from "@/lib/rating";
-import { HeartIcon } from "@/components/recipe-rating";
+import { HeartIcon, RecipeRatingSheet } from "@/components/recipe-rating";
+import { RecipeAddToListSheet } from "@/components/recipe-times";
+import { addRecipeIngredients } from "@/app/actions/lists";
 import { RecipeSelectionBar } from "@/components/recipe-selection-bar";
 import { MenuItem } from "@/components/context-menu";
 import type { ListChoice } from "@/components/add-to-list-menu";
@@ -35,6 +38,10 @@ export type RecipeSummary = {
   videoUrl: string | null;
   /** Every rating's average and how many there are; null for a recipe nobody has rated. */
   rating: { average: number; count: number } | null;
+  /** What this person gave it last time, for the hearts in the card's rating sheet. */
+  lastHearts: number | null;
+  /** How many people the stored amounts feed — the add sheet's multiplier says so. */
+  servings: number | null;
   totalTimeMinutes: number | null;
   /** `isInFormat` its stored breakdown: whether a save of it unchanged would need the AI. */
   inFormat: boolean;
@@ -75,11 +82,14 @@ export function RecipeDirectory({
   recipes,
   categories,
   lists,
+  canReset,
 }: {
   recipes: RecipeSummary[];
   categories: RecipeCategorySummary[];
   /** The lists that track amounts, for putting chosen recipes on one. */
   lists: ListChoice[];
+  /** Whether this person runs the home, and so may clear a recipe's ratings. */
+  canReset: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState<string>(ALL);
@@ -88,6 +98,14 @@ export function RecipeDirectory({
   // several" in its three dots), then a tap adds or removes one. Null is not choosing:
   // the cards are links again, each with its own three dots.
   const [chosen, setChosen] = useState<Set<string> | null>(null);
+  // A card's rating or "Add to list", opened from its three dots — the recipe page's
+  // two controls, drawn here once rather than per card because a menu entry cannot own
+  // a sheet. `recipe` outlives `open` so the sheet keeps its contents while it closes;
+  // `opening` counts openings, so the multiplier starts at 1× every time.
+  const [sheet, setSheet] = useState<{ kind: "rate" | "add"; recipe: RecipeSummary; open: boolean; opening: number } | null>(null);
+  const openSheet = (kind: "rate" | "add", recipe: RecipeSummary) =>
+    setSheet((current) => ({ kind, recipe, open: true, opening: (current?.opening ?? 0) + 1 }));
+  const closeSheet = () => setSheet((current) => current && { ...current, open: false });
   const language = useLanguage();
   const say = sayIn(language);
 
@@ -379,6 +397,14 @@ export function RecipeDirectory({
                         deleteMessage={say(RECIPES.deleteRecipeMessage, { title: recipe.title })}
                         extraItems={
                           <>
+                            <MenuItem icon="heart" onSelect={() => openSheet("rate", recipe)}>
+                              {say(RECIPES.ratingHeading)}
+                            </MenuItem>
+                            {recipe.ingredients.trim() !== "" && (
+                              <MenuItem icon="cart" onSelect={() => openSheet("add", recipe)}>
+                                {say(APP.addToList.label)}
+                              </MenuItem>
+                            )}
                             <AddToMealPlanMenuItem recipeId={recipe.id} />
                             <MenuItem icon="check" onSelect={() => hold(recipe.id)}>
                               {say(RECIPES.bulkChoose)}
@@ -406,6 +432,29 @@ export function RecipeDirectory({
           categories={categories}
           lists={lists}
           onDone={() => setChosen(null)}
+        />
+      )}
+      {sheet && (
+        <RecipeRatingSheet
+          key={`rate-${sheet.recipe.id}`}
+          open={sheet.open && sheet.kind === "rate"}
+          onClose={closeSheet}
+          recipeId={sheet.recipe.id}
+          average={sheet.recipe.rating?.average ?? null}
+          count={sheet.recipe.rating?.count ?? 0}
+          lastHearts={sheet.recipe.lastHearts}
+          canReset={canReset}
+        />
+      )}
+      {sheet && (
+        <RecipeAddToListSheet
+          key={`add-${sheet.opening}`}
+          open={sheet.open && sheet.kind === "add"}
+          onClose={closeSheet}
+          servings={sheet.recipe.servings}
+          action={addRecipeIngredients}
+          recipeId={sheet.recipe.id}
+          lists={lists}
         />
       )}
     </>

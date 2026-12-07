@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { ContextMenu, MenuItem } from "@/components/context-menu";
 import { Modal, ModalBody, ModalFooter } from "@/components/modal";
 import { SheetButton } from "@/components/sheet-button";
@@ -54,6 +54,10 @@ type Decision = { list: ListChoice; lines: AmbiguousLine[]; keep: Set<string> };
  * and the rating, opening the lists in a sheet, because a labelled button there was one
  * more thing competing with the recipe itself. The press and what it reports are the
  * same either way.
+ *
+ * Given `open`, the sheet has no trigger of its own: something else opens it — a recipe
+ * card's three dots, whose panel cannot own a sheet — and `sheetTop` is drawn above the
+ * lists (the card's multiplier, which the recipe page keeps beside the ingredients).
  */
 export function AddToListMenu({
   lists,
@@ -63,6 +67,9 @@ export function AddToListMenu({
   triggerClassName,
   onAdded,
   disabled = false,
+  open,
+  onClose,
+  sheetTop,
 }: {
   lists: ListChoice[];
   action: (formData: FormData) => Promise<ActionResult | PantryDecision>;
@@ -73,6 +80,10 @@ export function AddToListMenu({
   /** Told once something has been added — the recipe list leaves choosing then. */
   onAdded?: () => void;
   disabled?: boolean;
+  /** Opened from elsewhere rather than by a trigger of its own (with `sheet`). */
+  open?: boolean;
+  onClose?: () => void;
+  sheetTop?: ReactNode;
 }) {
   const [pending, startAdding] = useTransition();
   const [decision, setDecision] = useState<Decision | null>(null);
@@ -137,9 +148,42 @@ export function AddToListMenu({
     submit(list, keep);
   }
 
+  const sheetBody = (close: () => void) => (
+    <ModalBody className="!px-0 !py-2">
+      {sheetTop && <div className="px-5 pt-1">{sheetTop}</div>}
+      {lists.length === 0 ? (
+        <p className="px-5 py-2.5 text-sm text-slate-500">{say(APP.addToList.noLists)}</p>
+      ) : (
+        <ul>
+          {lists.map((list) => (
+            <li key={list.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  add(list);
+                }}
+                className="press-card flex w-full items-center gap-3 px-5 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <span className="min-w-0 flex-1 truncate">{list.title}</span>
+                <span className="shrink-0 text-xs font-normal text-slate-400 tabular-nums">
+                  {say(APP.addToList.open, { count: list.open })}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ModalBody>
+  );
+
   return (
     <div className={sheet ? "contents" : "flex flex-col items-end gap-1"}>
-      {sheet ? (
+      {sheet && open !== undefined ? (
+        <Modal open={open} onClose={() => onClose?.()} title={say(APP.addToList.label)} size="drawer">
+          {sheetBody(() => onClose?.())}
+        </Modal>
+      ) : sheet ? (
         <SheetButton
           label={say(APP.addToList.label)}
           icon={<CartIcon />}
@@ -148,33 +192,7 @@ export function AddToListMenu({
           className={triggerClassName}
           showLabel={triggerClassName !== undefined}
         >
-          {(close) => (
-            <ModalBody className="!px-0 !py-2">
-              {lists.length === 0 ? (
-                <p className="px-5 py-2.5 text-sm text-slate-500">{say(APP.addToList.noLists)}</p>
-              ) : (
-                <ul>
-                  {lists.map((list) => (
-                    <li key={list.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          close();
-                          add(list);
-                        }}
-                        className="press-card flex w-full items-center gap-3 px-5 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                      >
-                        <span className="min-w-0 flex-1 truncate">{list.title}</span>
-                        <span className="shrink-0 text-xs font-normal text-slate-400 tabular-nums">
-                          {say(APP.addToList.open, { count: list.open })}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </ModalBody>
-          )}
+          {(close) => sheetBody(close)}
         </SheetButton>
       ) : (
         <ContextMenu
