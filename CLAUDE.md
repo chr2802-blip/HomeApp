@@ -711,9 +711,14 @@ though it saved. Actions that only act on an id (toggle, delete, complete) keep 
 
 Every stored thing — a list, a recipe, a task, a home, a member, a category — carries its
 edit and delete in a `ContextMenu`, opened by a button of three dots; `ItemMenu` is the
-usual way in. **Never put a bare Delete button on a card.** The panel is drawn through a
-portal and positioned from the trigger's box, because the cards clip their own contents,
-and it follows the page when that scrolls rather than closing.
+usual way in. **Never put a bare Delete button on a card.** **It opens a drawer**
+(`Modal size="drawer"`, headed by the thing's name), by the household's choice
+(2026-12-07) — not a panel pinned beside the dots. Choosing an entry that opens a sheet of
+its own hands the history entry over: the drawer's deferred pop takes the new sheet's
+entry and is swallowed, leaving one entry for whichever is open. **A closing `Modal` is
+`aria-hidden`** (never `inert`: its backdrop must keep catching taps until it is gone), so the drawer sliding away is never a second `dialog` beside
+the Edit sheet it handed over to. The header's home menu is a dropdown, not a context
+menu, and stays one.
 
 **An entry in `extraItems` cannot own a sheet**: the panel unmounts once it has closed and
 takes the sheet with it a moment after it opened. Draw the sheet beside `ItemMenu`, the way
@@ -738,8 +743,8 @@ takes the sheet with it a moment after it opened. Draw the sheet beside `ItemMen
 ### The recipe list chooses many recipes by press and hold
 
 Holding a card (`useLongPress`, `src/components/use-long-press.ts`) starts choosing with
-it — "Choose several" in its three dots does the same, for anybody who cannot hold; then a
-tap adds or removes one. `RecipeSelectionBar` floats above the tab bar with Delete,
+it, and is the only way in — "Choose several" in the three dots was removed by the
+household's choice (2026-12-07); then a tap adds or removes one. `RecipeSelectionBar` floats above the tab bar with Delete,
 Categories, Add to list and Cancel, and `data-choosing` stands the page's "+" down while
 it is there. Filing only ever **adds** headings (`addRecipesToCategories`), so no recipe
 can end up under none; deleting asks first (`deleteRecipes`); a list gets each recipe once
@@ -1973,9 +1978,8 @@ about which words to throw away.
   through `usePendingHref` and its link's `onNavigate`, so exactly one is lit and it moves on
   the tap. In the tab bar it is one light that glides between the tabs (`.app-pill`),
   measured from the icons; until measured, the lit tab draws its own. No `animate-pulse`: nothing in view loops.
-- **Things leave as well as arrive**: the three-dot menu grows out of its dots and shrinks
-  back (`menu-in`/`menu-out`, origin flipped when the panel opens above), a snack slides
-  back under the tab bar. A closing menu is `inert` and `aria-hidden`.
+- **Things leave as well as arrive**: a sheet or drawer slides back down, a snack slides
+  back under the tab bar. A closing sheet is `aria-hidden`.
 - **Forms submit through `useFormAction`, not the `action` prop.** React 19 clears an
   uncontrolled form once its action resolves, which on a rejected submission throws away
   everything the person typed. Only a successful add to a list resets.

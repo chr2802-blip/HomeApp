@@ -203,7 +203,9 @@ test.describe("a press on its way somewhere", () => {
 });
 
 test.describe("the three-dot menu", () => {
-  test("grows out of its button and is seen going back into it", async ({ page }) => {
+  test("rises as a drawer and is seen sliding away", async ({ page }) => {
+    // A phone: from `sm` up the same sheet is a centred panel instead.
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/lists");
     await openDialog(page, "New list");
     await page.getByLabel("List name").fill("Weekly shop");
@@ -217,11 +219,11 @@ test.describe("the three-dot menu", () => {
     await forget(page);
     await dots.click();
     await expect(page.getByRole("menu")).toBeVisible();
-    await expectPlayed(page, "menu-in");
+    await expectPlayed(page, "sheet-in", "backdrop-in");
 
     await forget(page);
     await page.keyboard.press("Escape");
-    await expectPlayed(page, "menu-out");
+    await expectPlayed(page, "sheet-out", "backdrop-out");
     await expect(page.locator("[role='menu']")).toHaveCount(0);
   });
 });

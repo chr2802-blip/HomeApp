@@ -94,8 +94,8 @@ export function RecipeDirectory({
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState<string>(ALL);
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
-  // Choosing many recipes at once — started by pressing and holding a card (or "Choose
-  // several" in its three dots), then a tap adds or removes one. Null is not choosing:
+  // Choosing many recipes at once — started by pressing and holding a card, then a tap
+  // adds or removes one. Null is not choosing:
   // the cards are links again, each with its own three dots.
   const [chosen, setChosen] = useState<Set<string> | null>(null);
   // A card's rating or "Add to list", opened from its three dots — the recipe page's
@@ -406,9 +406,6 @@ export function RecipeDirectory({
                               </MenuItem>
                             )}
                             <AddToMealPlanMenuItem recipeId={recipe.id} />
-                            <MenuItem icon="check" onSelect={() => hold(recipe.id)}>
-                              {say(RECIPES.bulkChoose)}
-                            </MenuItem>
                           </>
                         }
                         className="absolute top-2 right-2 bg-white/80 backdrop-blur-sm"

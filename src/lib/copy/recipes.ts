@@ -261,7 +261,6 @@ export const RECIPES = {
     DA: "Disse trin er endnu ikke forberedt til madlavning — de vises uden deres ingredienser. At forberede dem rydder op i trinnene og finder ud af, hvad hvert af dem skal bruge.",
   },
   prepareSteps: { EN: "Prepare these steps", DA: "Forbered disse trin" },
-  bulkChoose: { EN: "Choose several", DA: "Vælg flere" },
   bulkSelected: { EN: "{count} chosen", DA: "{count} valgt" },
   bulkAddCategory: { EN: "Categories", DA: "Kategorier" },
   bulkDeleteMessage: {
