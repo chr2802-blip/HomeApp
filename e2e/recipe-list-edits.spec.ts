@@ -157,3 +157,46 @@ test("files several recipes under a heading in one press", async ({ page }) => {
     [CATEGORIES[0], CATEGORIES[0], CATEGORIES[1], CATEGORIES[1]].sort(),
   );
 });
+
+test("a card's three dots put the recipe on a list, at the multiplier chosen there", async ({ page }) => {
+  const recipe = await seedRecipe("Pasta");
+  const db = prisma();
+  await db.recipe.update({ where: { id: recipe.id }, data: { ingredients: "200 g pasta\n2 æg" } });
+  // Five uses of pasta in the cupboard: made twice, the recipe takes two of them.
+  const pasta = await db.pantryItem.create({
+    data: { homeId: recipe.homeId, name: "Pasta", key: "pasta", quantity: 5 },
+  });
+  const list = await db.list.create({
+    data: { homeId: recipe.homeId, createdById: recipe.createdById, title: "Groceries", trackAmounts: true },
+  });
+  await page.goto("/recipes");
+
+  await openMenu(page, { label: "Pasta" });
+  await page.getByRole("menuitem", { name: "Add to list" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add to list" });
+  await expect(sheet.getByTestId("times")).toHaveText("1×");
+  await sheet.getByRole("button", { name: "Make more" }).click();
+  await expect(sheet.getByTestId("times")).toHaveText("2×");
+  await sheet.getByRole("button", { name: /Groceries/ }).click();
+  await expect(page.getByText("Added to Groceries.", { exact: false })).toBeVisible();
+
+  const items = await db.listItem.findMany({ where: { listId: list.id }, select: { text: true } });
+  expect(items.map((item) => item.text)).toEqual(["Æg"]);
+  expect((await db.pantryItem.findUniqueOrThrow({ where: { id: pasta.id } })).quantity).toBe(3);
+
+  // Opened again, it starts at 1× rather than where it was left.
+  await openMenu(page, { label: "Pasta" });
+  await page.getByRole("menuitem", { name: "Add to list" }).click();
+  await expect(page.getByRole("dialog", { name: "Add to list" }).getByTestId("times")).toHaveText("1×");
+});
+
+test("a card's three dots rate the recipe", async ({ page }) => {
+  await seedRecipe("Stew");
+  await page.goto("/recipes");
+
+  await openMenu(page, { label: "Stew" });
+  await page.getByRole("menuitem", { name: "Rating" }).click();
+  const sheet = page.getByRole("dialog", { name: "Rating" });
+  await sheet.getByRole("button", { name: "Give 4 hearts" }).click();
+  await expect(page.locator("main .grid > *").filter({ hasText: "Stew" })).toContainText("4");
+});

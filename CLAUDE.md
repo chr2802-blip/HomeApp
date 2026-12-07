@@ -747,6 +747,13 @@ through `writeRecipesToList` (`addRecipesIngredients`), pantry and all. Every ac
 leaves choosing once it has worked. An edit from a card's three dots sends `STAY_FIELD`,
 so the save closes over the list instead of redirecting to the recipe.
 
+**A card's three dots also hold the recipe page's own controls**: "Rating" and "Add to
+list" (the latter with the multiplier above the lists, starting at 1× on every opening).
+Their sheets are drawn once by `RecipeDirectory`, not per card and never inside the menu
+(`RecipeRatingSheet`, `RecipeAddToListSheet`; `AddToListMenu` takes `open` for a sheet with
+no trigger of its own). The multiplier changes only what the pantry gives up, never the
+list's text, so a test of it asks the pantry.
+
 ### A recipe's rating is every rating ever given, averaged
 
 `RecipeRating` is one row per time somebody rated a recipe, 1 to 5 hearts (`MIN_HEARTS`,

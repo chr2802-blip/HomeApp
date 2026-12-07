@@ -8,6 +8,7 @@ import { sayIn } from "@/lib/copy/say";
 import { RECIPES } from "@/lib/copy/recipes";
 import { isInFormat } from "@/lib/cook";
 import { ratingSummaries } from "@/lib/rating-summaries";
+import { canAdministerCurrentHome } from "@/lib/access";
 
 /**
  * An import runs as a server action from this page, and it is the one thing in this app
@@ -43,7 +44,15 @@ export default async function RecipesPage() {
         videoUrl: true,
         totalTimeMinutes: true,
         cookSteps: true,
+        servings: true,
         categories: { select: { categoryId: true } },
+        // This person's newest rating only — what the card's rating sheet shows filled.
+        ratings: {
+          where: { userId: user.id },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { hearts: true },
+        },
       },
     }),
     // Each card's average, added up by Postgres rather than every rating row fetched.
@@ -71,6 +80,8 @@ export default async function RecipesPage() {
     instructions: recipe.instructions,
     videoUrl: recipe.videoUrl,
     rating: ratings.get(recipe.id) ?? null,
+    lastHearts: recipe.ratings[0]?.hearts ?? null,
+    servings: recipe.servings,
     totalTimeMinutes: recipe.totalTimeMinutes,
     inFormat: isInFormat(recipe.cookSteps),
   }));
@@ -87,6 +98,7 @@ export default async function RecipesPage() {
         recipes={summaries}
         categories={categories}
         lists={lists.map((list) => ({ id: list.id, title: list.title, open: list._count.items }))}
+        canReset={canAdministerCurrentHome(user)}
       />
     </>
   );
