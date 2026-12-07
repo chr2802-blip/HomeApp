@@ -4,8 +4,6 @@ import type { NemligFailure } from "../nemlig";
 /** "Send to Nemlig" on a list, and the Nemlig card on `/settings`. */
 export const NEMLIG = {
   send: { EN: "Send to Nemlig", DA: "Send til Nemlig" },
-  /** Beside the basket icon on the list's page. */
-  short: { EN: "Nemlig", DA: "Nemlig" },
 
   searching: { EN: "Finding your items on Nemlig…", DA: "Finder jeres varer hos Nemlig…" },
   nothingOpen: {
@@ -47,6 +45,17 @@ export const NEMLIG = {
   } satisfies Plural,
   nothingChosen: { EN: "Nothing chosen to add", DA: "Intet valgt" },
   adding: { EN: "Filling your Nemlig basket…", DA: "Fylder jeres Nemlig-kurv…" },
+  /** The waits' stage lines, one after another while the request is out. */
+  waitLogin: { EN: "Signing in to Nemlig", DA: "Logger ind hos Nemlig" },
+  waitSearch: { EN: "Searching for each item", DA: "Søger efter hver vare" },
+  waitMatch: { EN: "Picking the best match", DA: "Vælger det bedste match" },
+  /** While the basket is filled: the item going in now, by name. */
+  waitAdding: { EN: "Adding {name}", DA: "Lægger {name} i kurven" },
+  waitCount: { EN: "{n} of {total}", DA: "{n} ud af {total}" },
+  waitSlow: {
+    EN: "Nemlig is taking its time — still working.",
+    DA: "Nemlig er lidt langsom i dag — vi arbejder stadig.",
+  },
 
   addedHeading: { EN: "Added · {count}", DA: "Lagt i kurven · {count}" },
   skippedHeading: { EN: "Skipped · {count}", DA: "Sprunget over · {count}" },

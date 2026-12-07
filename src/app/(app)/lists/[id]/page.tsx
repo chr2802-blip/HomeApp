@@ -18,7 +18,6 @@ import { sayIn } from "@/lib/copy/say";
 import { LISTS } from "@/lib/copy/lists";
 import { listVersion } from "@/lib/list-version";
 import { rememberedAisles } from "@/lib/aisle-memory";
-import { NemligSend } from "@/components/nemlig-send";
 import { canSealSecrets } from "@/lib/secret-box";
 
 /**
@@ -125,10 +124,6 @@ export default async function ListDetailPage({ params }: { params: Promise<{ id:
             favorite={list.favorites.length > 0}
           />
         </div>
-        {/* Only in a home with a Nemlig login. Every list, not only those tracking
-            amounts — that is off by default, and plenty of shopping lists never turned
-            it on; an item without an amount goes in the basket once. */}
-        {nemlig > 0 && <NemligSend listId={list.id} />}
         {/* The list's own headings, kept beside its title rather than in the edit sheet:
             they are changed while the list is in use, and a sheet of fields inside a
             sheet of fields is two back presses away from the list. */}
@@ -139,6 +134,11 @@ export default async function ListDetailPage({ params }: { params: Promise<{ id:
           listId={list.id}
           title={list.title}
           items={list.items.length}
+          // "Send to Nemlig" is in the three dots, only in a home with a Nemlig login.
+          // Every list, not only those tracking amounts — that is off by default, and
+          // plenty of shopping lists never turned it on; an item without an amount goes
+          // in the basket once.
+          nemlig={nemlig > 0}
           editTitle={say(LISTS.editList)}
           editAction={updateList}
           deleteAction={deleteList}

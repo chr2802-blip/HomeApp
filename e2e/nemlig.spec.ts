@@ -46,7 +46,11 @@ test("a list goes into the household's Nemlig basket after it has been checked",
   // No login yet: the list offers nothing.
   await page.goto(`/lists/${list.id}`);
   await expect(page.getByRole("heading", { name: "Weekly shop" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send to Nemlig" })).toHaveCount(0);
+  const dots = page.getByRole("button", { name: "Actions for Weekly shop" });
+  await expect(dots).toHaveAttribute("data-ready", "true");
+  await dots.click();
+  await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Send to Nemlig" })).toHaveCount(0);
 
   // A wrong password is said on the spot, and nothing is kept.
   await page.goto("/settings");
@@ -60,9 +64,10 @@ test("a list goes into the household's Nemlig basket after it has been checked",
   await expect(page.getByText("Connected as ada@example.com")).toBeVisible();
 
   await page.goto(`/lists/${list.id}`);
-  const send = page.getByRole("button", { name: "Send to Nemlig" });
-  await expect(send).toHaveAttribute("data-ready", "true");
-  await send.click();
+  // In the list's three dots, beside Duplicate.
+  await expect(dots).toHaveAttribute("data-ready", "true");
+  await dots.click();
+  await page.getByRole("menuitem", { name: "Send to Nemlig" }).click();
 
   const sheet = page.getByRole("dialog");
   const row = (text: string) => sheet.locator(`[data-nemlig-row="${text}"]`);
@@ -99,7 +104,9 @@ test("a list goes into the household's Nemlig basket after it has been checked",
 
   // The milk chosen is the household's usual from now on.
   await sheet.getByRole("button", { name: "Done" }).click();
-  await send.click();
+  await expect(sheet).toHaveCount(0);
+  await dots.click();
+  await page.getByRole("menuitem", { name: "Send to Nemlig" }).click();
   await expect(row("Mælk")).toContainText("Økologisk sødmælk");
   await expect(row("Mælk")).toContainText("Your usual");
 });
