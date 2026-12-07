@@ -7,7 +7,9 @@ import {
 } from "@/app/actions/tasks";
 import { Card, EmptyState, Input, Label, PageHeader, Textarea } from "@/components/ui";
 import { FINISHED, UNFINISHED, isFinished } from "@/lib/tasks";
-import { todayInZone } from "@/lib/time";
+import { formatInZone, todayInZone } from "@/lib/time";
+import { analyseBalance } from "@/lib/task-balance";
+import { TaskBalance } from "@/components/task-balance";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
 import { TASKS } from "@/lib/copy/tasks";
@@ -152,12 +154,36 @@ export default async function TasksPage() {
   const members = memberships.map((membership) => membership.user);
   const say = sayIn(user.homeLanguage);
 
+  // How the jobs fall over the coming weeks — worked out here, on every visit, because
+  // it is arithmetic on rows already fetched; the button only shows it. Offered once
+  // there is anything that repeats, since one-offs alone have no rhythm to even out.
+  const balance = todo.some((task) => task.intervalDays)
+    ? analyseBalance(
+        todo.map((task) => ({
+          id: task.id,
+          title: task.title,
+          intervalDays: task.intervalDays,
+          dueDay: formatInZone(task.nextDueAt, "yyyy-MM-dd"),
+          assigneeId: task.assigneeId,
+        })),
+        members,
+        today,
+      )
+    : null;
+
   return (
     <>
       <PageHeader
         title={say(TASKS.title)}
         description={say(TASKS.description)}
         action={
+          <div className="flex items-center gap-2">
+          {balance && (
+            <TaskBalance
+              balance={balance}
+              names={Object.fromEntries(members.map((member) => [member.id, member.name]))}
+            />
+          )}
           <FormDialog
             triggerLabel={say(TASKS.newTask)}
             triggerShape="fab"
@@ -185,6 +211,7 @@ export default async function TasksPage() {
             <EmojiField language={user.homeLanguage} />
             <PhotoField hint={say(TASKS.photoHint)} />
           </FormDialog>
+          </div>
         }
       />
 

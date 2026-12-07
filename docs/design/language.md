@@ -79,7 +79,7 @@ shape was never written down — it was assumed, in the code that did the gluing
 ## Why a `src/lib` module takes the language rather than reaching for it
 
 `homeDb(homeId)` already carries the home into a query so a page cannot forget it.
-`weekWorkload(…, now)` already takes the clock as an argument so a test can say
+`dayWorkload(…, now)` already takes the clock as an argument so a test can say
 Wednesday and mean Wednesday. `sayIn(language)` and every pure function built on it —
 `pantryNote(covered, language)`, `dueLabel(dueAt, language, now)` — follow the identical
 shape, and for the identical reason: the alternative is an ambient value some global

@@ -4,7 +4,10 @@ import {
   completeTask,
   createTask,
   deleteTask,
+  reassignTask,
   reopenTask,
+  shiftTaskDue,
+  shiftTasksDue,
   snoozeTask,
   updateTask,
 } from "@/app/actions/tasks";
@@ -645,5 +648,79 @@ describe("deleteTask", () => {
     await expectRedirect(() => deleteTask(formData({ taskId: task.id })), "/tasks");
 
     expect(await prisma.task.count()).toBe(0);
+  });
+});
+
+describe("shiftTaskDue", () => {
+  const day = (offset: number) => formatInZone(dueAtDaysFrom(offset), "yyyy-MM-dd");
+
+  it("moves a recurring task to the suggested day and keeps its rhythm", async () => {
+    const task = await seedTask({ homeId: home.id, createdById: member.id, intervalDays: 7, nextDueAt: dueAtDaysFrom(2) });
+
+    await shiftTaskDue(formData({ taskId: task.id, fromDay: day(2), toDay: day(4) }));
+
+    const moved = await only();
+    expect(formatInZone(moved.nextDueAt, "yyyy-MM-dd")).toBe(day(4));
+    expect(moved.intervalDays).toBe(7);
+  });
+
+  it("leaves a task alone that is no longer due on the day the sheet was moving it from", async () => {
+    const task = await seedTask({ homeId: home.id, createdById: member.id, intervalDays: 7, nextDueAt: dueAtDaysFrom(3) });
+
+    await shiftTaskDue(formData({ taskId: task.id, fromDay: day(2), toDay: day(4) }));
+
+    expect(formatInZone((await only()).nextDueAt, "yyyy-MM-dd")).toBe(day(3));
+  });
+
+  it("never moves a task onto a day already past, nor a one-off", async () => {
+    const recurring = await seedTask({ homeId: home.id, createdById: member.id, intervalDays: 7, nextDueAt: dueAtDaysFrom(1) });
+    const oneOff = await seedTask({ homeId: home.id, createdById: member.id, intervalDays: null, nextDueAt: dueAtDaysFrom(1) });
+
+    await shiftTaskDue(formData({ taskId: recurring.id, fromDay: day(1), toDay: day(-1) }));
+    await shiftTaskDue(formData({ taskId: oneOff.id, fromDay: day(1), toDay: day(3) }));
+
+    for (const task of await prisma.task.findMany()) {
+      expect(formatInZone(task.nextDueAt, "yyyy-MM-dd")).toBe(day(1));
+    }
+  });
+});
+
+describe("shiftTasksDue", () => {
+  const day = (offset: number) => formatInZone(dueAtDaysFrom(offset), "yyyy-MM-dd");
+
+  it("moves every task it is sent, and skips one moved meanwhile", async () => {
+    const a = await seedTask({ homeId: home.id, createdById: member.id, title: "A", intervalDays: 7, nextDueAt: dueAtDaysFrom(1) });
+    const b = await seedTask({ homeId: home.id, createdById: member.id, title: "B", intervalDays: 14, nextDueAt: dueAtDaysFrom(2) });
+    const c = await seedTask({ homeId: home.id, createdById: member.id, title: "C", intervalDays: 7, nextDueAt: dueAtDaysFrom(5) });
+
+    const form = new FormData();
+    form.append("move", `${a.id}|${day(1)}|${day(3)}`);
+    form.append("move", `${b.id}|${day(2)}|${day(9)}`);
+    form.append("move", `${c.id}|${day(4)}|${day(6)}`); // C is no longer due on day 4
+    await shiftTasksDue(form);
+
+    const due = Object.fromEntries(
+      (await prisma.task.findMany()).map((task) => [task.title, formatInZone(task.nextDueAt, "yyyy-MM-dd")]),
+    );
+    expect(due).toEqual({ A: day(3), B: day(9), C: day(5) });
+  });
+});
+
+describe("reassignTask", () => {
+  it("hands a task to another member of its home", async () => {
+    const task = await seedTask({ homeId: home.id, createdById: member.id, assigneeId: member.id });
+
+    await reassignTask(formData({ taskId: task.id, assigneeId: admin.id }));
+
+    expect((await only()).assigneeId).toBe(admin.id);
+  });
+
+  it("refuses somebody who is not in the task's home", async () => {
+    const stranger = await createUser();
+    const task = await seedTask({ homeId: home.id, createdById: member.id, assigneeId: member.id });
+
+    await reassignTask(formData({ taskId: task.id, assigneeId: stranger.id }));
+
+    expect((await only()).assigneeId).toBe(member.id);
   });
 });

@@ -50,21 +50,66 @@ const PIECES = [
   { left: 68, x: -14, rotate: -340, duration: 1500, delay: 220 },
 ];
 
-/** How long the last piece is still falling, so the overlay knows when it is done. */
-const LIFETIME = Math.max(...PIECES.map((piece) => piece.duration + piece.delay)) + 100;
+/**
+ * The bigger burst, for a whole day's jobs done (`DayCelebration`): the sixteen above and
+ * forty more, in two longer waves, with a few marks falling among them. Still written as
+ * arithmetic on the index rather than random, for the same reason.
+ */
+const BIG_PIECES = [
+  ...PIECES,
+  ...Array.from({ length: 40 }, (_, index) => ({
+    left: ((index * 37) % 94) + 3,
+    x: ((index * 53) % 140) - 70,
+    rotate: ((index * 97) % 900) - 450,
+    duration: 1700 + ((index * 71) % 1000),
+    delay: 250 + ((index * 43) % 900),
+  })),
+];
+const MARKS = ["🎉", "⭐", "✨", "🏡", "🎉", "✨", "⭐", "🎊"].map((mark, index) => ({
+  mark,
+  left: 8 + index * 12,
+  x: index % 2 ? 30 : -30,
+  rotate: index % 2 ? 200 : -200,
+  duration: 2200 + index * 120,
+  delay: 150 + index * 110,
+}));
 
-export function Celebration({ onDone }: { onDone: () => void }) {
+/** How long the last piece is still falling, so the overlay knows when it is done. */
+const lifetime = (pieces: { duration: number; delay: number }[]) =>
+  Math.max(...pieces.map((piece) => piece.duration + piece.delay)) + 100;
+const LIFETIME = lifetime(PIECES);
+const BIG_LIFETIME = lifetime([...BIG_PIECES, ...MARKS]);
+
+export function Celebration({ onDone, big = false }: { onDone: () => void; big?: boolean }) {
   useEffect(() => {
     // Cleared by hand rather than left to the last animation's `animationend`: a piece
     // that never gets to run — a backgrounded tab, reduced motion collapsing every
     // duration to nothing — would leave the overlay on the page for ever.
-    const timer = setTimeout(onDone, LIFETIME);
+    const timer = setTimeout(onDone, big ? BIG_LIFETIME : LIFETIME);
     return () => clearTimeout(timer);
-  }, [onDone]);
+  }, [onDone, big]);
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-      {PIECES.map((piece, index) => (
+      {big &&
+        MARKS.map((piece, index) => (
+          <span
+            key={`mark-${index}`}
+            className="animate-confetti absolute -top-8 block text-2xl"
+            style={
+              {
+                left: `${piece.left}%`,
+                animationDuration: `${piece.duration}ms`,
+                animationDelay: `${piece.delay}ms`,
+                "--confetti-x": `${piece.x}px`,
+                "--confetti-rotate": `${piece.rotate}deg`,
+              } as React.CSSProperties
+            }
+          >
+            {piece.mark}
+          </span>
+        ))}
+      {(big ? BIG_PIECES : PIECES).map((piece, index) => (
         <span
           key={index}
           className="animate-confetti absolute -top-4 block h-2.5 w-1.5 rounded-[1px]"
