@@ -130,8 +130,8 @@ export async function openMenu(page: Page, options: { within?: Locator; label?: 
 }
 
 /**
- * Opens the header's home menu — the home's picture and name, which hold this home's
- * settings, your profile and the way into your other homes.
+ * Opens the header's home menu — the side menu behind the button at the right of the
+ * header, which holds this home's settings, your profile, your other homes and logging out.
  */
 export async function openHomeMenu(page: Page) {
   const trigger = page.getByRole("button", { name: /— home menu$/ });

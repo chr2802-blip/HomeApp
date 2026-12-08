@@ -926,6 +926,34 @@ h1,
   animation-duration: var(--dur-sheet-out);
 }
 
+/* The header's side menu: in from the right edge, where its button is, at every width —
+   it is a column of places to go, not a sheet over the page. */
+@keyframes side-in {
+  from {
+    translate: 100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes side-out {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+
+.animate-side-in {
+  animation: side-in var(--dur-sheet-in) var(--ease-sheet) both;
+}
+
+.animate-side-out {
+  animation: side-out var(--dur-sheet-out) var(--ease-leave) both;
+}
+
 /* From the width at which the sheet stops being the screen and becomes a panel — the
    same breakpoint `Modal` uses for its `sm:` classes, read from the theme so the two
    cannot drift apart. */

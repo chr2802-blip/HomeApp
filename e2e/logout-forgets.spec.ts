@@ -1,4 +1,4 @@
-import { ACCOUNTS, expect, test } from "./helpers/fixtures";
+import { ACCOUNTS, expect, test, openHomeMenu } from "./helpers/fixtures";
 import { HOME_NAME, prisma } from "./helpers/database";
 import { pngBytes } from "../tests/helpers/images";
 
@@ -76,6 +76,8 @@ test("logging out takes the household's pictures out of this browser", async ({
   await expect.poll(async () => (await photoEntries(page)).photos.length).toBeGreaterThan(0);
   const before = await photoEntries(page);
   expect(before.photos.some((path) => path.includes(photo.id))).toBe(true);
+
+  await openHomeMenu(page);
 
   await page.getByRole("button", { name: "Log out" }).click();
   await page.waitForURL(/\/login/);

@@ -1,4 +1,4 @@
-import { ACCOUNTS, expect, test } from "./helpers/fixtures";
+import { ACCOUNTS, expect, test, openHomeMenu } from "./helpers/fixtures";
 import { HOME_NAME, prisma } from "./helpers/database";
 import type { Page } from "@playwright/test";
 
@@ -149,6 +149,8 @@ test("a tick pressed with a connection is not queued at all", async ({ page }) =
 test("logging out takes this browser's copy of the household with it", async ({ page }) => {
   const list = await seedList("Weekend shop", ["Milk"]);
   await openWithWorker(page, list.id);
+
+  await openHomeMenu(page);
 
   await page.getByRole("button", { name: "Log out" }).click();
   await page.waitForURL(/\/login$/);

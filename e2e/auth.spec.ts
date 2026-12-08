@@ -1,4 +1,4 @@
-import { ACCOUNTS, expect, logInThroughForm, test } from "./helpers/fixtures";
+import { ACCOUNTS, expect, logInThroughForm, test, openHomeMenu } from "./helpers/fixtures";
 import { HOME_NAME, prisma } from "./helpers/database";
 
 test.describe("signing in", () => {
@@ -39,6 +39,8 @@ test.describe("signing in", () => {
   test("logging out ends the session", { tag: "@smoke" }, async ({ page, loginAs }) => {
     await loginAs(ACCOUNTS.member);
 
+    await openHomeMenu(page);
+
     await page.getByRole("button", { name: "Log out" }).click();
     await expect(page).toHaveURL(/\/login$/);
 
@@ -67,6 +69,7 @@ test.describe("joining with an invitation link", () => {
     const url = await field.inputValue();
 
     // The newcomer arrives as a fresh visitor: nobody signed in, and no account yet.
+    await openHomeMenu(page);
     await page.getByRole("button", { name: "Log out" }).click();
     await page.waitForURL(/\/login$/);
 
