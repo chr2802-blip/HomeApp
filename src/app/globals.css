@@ -54,8 +54,9 @@
  * iOS paints its status bar with, which is why `html` carries the band. The meta tag is
  * what a browser tints its chrome with, and what an installed app on Android tints its
  * status bar with at launch. And the manifest's `theme_color`, read once when the app is
- * installed, is the splash screen's colour. All four now carry the same literal, so none
- * of them can be a seam.
+ * installed, is the splash screen's colour — and, on Android, the colour of the system's
+ * own gesture bar under the tab bar, so it carries the tab bar's white rather than the
+ * band (2026-12-08). The other three carry the same literal, so none of them is a seam.
  *
  * The band is a pale, neutral tint — not a tint of any theme's accent, because it is no
  * longer that theme's colour to make. The strip at the top holds the phone's own clock
