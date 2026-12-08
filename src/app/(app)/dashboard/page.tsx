@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { homeDb } from "@/lib/home-db";
-import { byUse, openItemCounts, recentListUse } from "@/lib/list-counts";
+import { openItemCounts } from "@/lib/list-counts";
 import { ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { completeTask } from "@/app/actions/tasks";
 import { TaskDoneButton } from "@/components/task-done-button";
@@ -13,7 +13,6 @@ import { PhotoThumb } from "@/components/photo";
 import { faceOf } from "@/lib/emoji";
 import { dayLine, greeting } from "@/lib/greeting";
 import { DinnerRow } from "@/components/suggested-recipe";
-import { ProgressBar } from "@/components/progress-bar";
 import { homeStreak, streakLine } from "@/lib/streak";
 import { dayWorkload } from "@/lib/day-work";
 import { DayRing } from "@/components/day-ring";
@@ -22,10 +21,9 @@ import { tonightsDinner } from "@/lib/recipe-suggestion";
 import { endOfDayInZone, readDayInZone, todayInZone, weekDays } from "@/lib/time";
 import { sayIn } from "@/lib/copy/say";
 import { DASHBOARD } from "@/lib/copy/dashboard";
-import { APP } from "@/lib/copy/app";
 import { DATE } from "@/lib/copy/dates";
-import { MEALS } from "@/lib/copy/meals";
 import { CreateMenu } from "@/components/create-button";
+import { ComingUpMeals, type MealDay } from "@/components/coming-up-meals";
 import { HomeBanner } from "@/components/home-banner";
 import { DashboardTiles, type TileList, type TileView } from "@/components/dashboard-tiles";
 import { readTiles, tileListId } from "@/lib/dashboard-tiles";
@@ -43,37 +41,6 @@ import { MEMORY_YEARS, memoryLine, yearsAgoDays } from "@/lib/baby-milestones";
 
 /** How far back the tiles look for the last sleep or feed; past this they just offer to start. */
 const BABY_LOOKBACK_MS = 3 * 24 * 3600_000;
-
-/**
- * How many lists the dashboard draws before it stops and offers the rest.
- *
- * Four is two rows of the two-column tiles, and it is the last block on a page whose
- * first screen is the page — a fifth and a sixth are below the fold either way, where the Lists tab reaches them in one press and this does not. What it
- * stops is the home with a dozen lists pushing everything else off the screen.
- */
-const DASHBOARD_LISTS = 4;
-
-/**
- * What a list card says about a list: how much of it is still to do.
- *
- * Only the open items are counted. A shopping list keeps everything ticked off as next
- * week's vocabulary, so the total climbs for ever and says the same thing about a list
- * that is finished as about one nobody has started. The total is still fetched, but
- * only to tell an empty list from a finished one — "All done" on a list that has never
- * had anything on it would be a lie told cheerfully.
- *
- * The open half is not here: it is counted for the whole home in one query by
- * `openItemCounts`, because a relation can only be counted one way per query and this
- * one is already carrying the total.
- */
-const LIST_COUNTS = { _count: { select: { items: true } } } as const;
-
-function itemsLine(total: number, open: number, language: HomeLanguage) {
-  const say = sayIn(language);
-  if (total === 0) return say(DASHBOARD.nothingOnItYet);
-  if (open === 0) return say(DASHBOARD.allDone);
-  return say(APP.addToList.open, { count: open });
-}
 
 /**
  * One due task, as a row of the "Today" card — the same `TaskRow` as `/tasks`, so
@@ -145,18 +112,14 @@ export default async function DashboardPage() {
   // The six days after today — tonight is already the dinner row in "Today".
   const ahead = weekDays(today).slice(1);
 
-  const [dueTasks, homeLists, uses, open, day, streak, dinner, plans, allLists, baby] = await Promise.all([
+  const [dueTasks, open, day, streak, dinner, plans, allLists, baby] = await Promise.all([
     db.task.findMany({
       // A one-off already done is not due, however long its date has been in the past.
       where: { nextDueAt: { lte: endOfToday }, ...UNFINISHED },
       orderBy: { nextDueAt: "asc" },
       include: { assignee: { select: { name: true, photoId: true } } },
     }),
-    // Every list with its total, ranked below by how much the household uses it.
-    db.list.findMany({ include: LIST_COUNTS }),
-    recentListUse(user.homeId, now),
-    // How much is left on each of them. Counted for every list in the home rather than
-    // for the four drawn, because which four those are is decided below.
+    // How much is left on each list, for a list tile.
     openItemCounts(user.homeId),
     // Both sides of today's work, and which side a task falls on — see lib/day-work.
     dayWorkload(user.homeId, now),
@@ -164,7 +127,7 @@ export default async function DashboardPage() {
     tonightsDinner(user.homeId, user.homeLanguage),
     db.mealPlan.findMany({
       where: { date: { in: ahead } },
-      select: { date: true, leftoverOf: true, recipe: { select: { title: true } } },
+      select: { date: true, leftoverOf: true, recipe: { select: { id: true, title: true, photoId: true } } },
     }),
     // Every list, for the tiles: a list can be one, and the chooser offers them all.
     db.list.findMany({ orderBy: { title: "asc" }, select: { id: true, title: true, emoji: true, _count: { select: { items: true } } } }),
@@ -203,11 +166,6 @@ export default async function DashboardPage() {
    */
   const mine = dueTasks.filter((task) => !task.assigneeId || task.assigneeId === user.id);
   const theirs = dueTasks.filter((task) => task.assigneeId && task.assigneeId !== user.id);
-
-  // The household's most used lists — see `byUse`.
-  const ranked = byUse(homeLists, uses);
-  const lists = ranked.slice(0, DASHBOARD_LISTS);
-  const more = ranked.length > lists.length;
 
   const tiles = readTiles(user.dashboardTiles, new Set(allLists.map((list) => list.id)));
   const babyEvents = baby?.events ?? [];
@@ -268,6 +226,17 @@ export default async function DashboardPage() {
   }
   const tileLists: TileList[] = allLists.map((list) => ({ id: list.id, title: list.title, face: faceOf(list) }));
   const planned = new Map(plans.map((plan) => [plan.date, plan]));
+  const mealDays: MealDay[] = ahead.map((day) => {
+    const plan = planned.get(day);
+    return {
+      day,
+      kind: plan?.recipe ? "recipe" : plan?.leftoverOf ? "leftovers" : plan ? "out" : "none",
+      title: plan?.recipe?.title ?? null,
+      recipeId: plan?.recipe?.id ?? null,
+      photoId: plan?.recipe?.photoId ?? null,
+      face: plan?.recipe ? faceOf({ emoji: null, title: plan.recipe.title }) : null,
+    };
+  });
   const firstName = user.name.split(" ")[0]!;
 
   return (
@@ -399,99 +368,10 @@ export default async function DashboardPage() {
               {say(DASHBOARD.mealPlan)}
             </Link>
           </div>
-          {/* Scrolls sideways out to the screen's edges rather than squeezing six days
-              into one row, where every title would be two letters wide. */}
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-            {ahead.map((day) => {
-              const plan = planned.get(day);
-              const what = plan?.recipe
-                ? plan.recipe.title
-                : plan?.leftoverOf
-                  ? say(MEALS.leftovers)
-                  : plan
-                    ? say(MEALS.eatingOut)
-                    : say(MEALS.nothingPlanned);
-              return (
-                <Link
-                  key={day}
-                  href="/meals"
-                  className="press-card relative w-[84px] shrink-0 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-center"
-                >
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase">
-                    {readDayInZone(day, DATE.weekdayShort, user.homeLanguage)}
-                  </p>
-                  <p
-                    className={`mt-1 line-clamp-2 text-xs leading-tight ${plan ? "text-slate-800" : "text-slate-300"}`}
-                  >
-                    {what}
-                  </p>
-                </Link>
-              );
-            })}
-          </div>
+          <ComingUpMeals days={mealDays} language={user.homeLanguage} />
         </section>
       )}
 
-      <section className="mt-4">
-        {/* The heading and the way out of it on one row: the link only appears when
-            there is something it would show that this section does not. */}
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold text-slate-500 uppercase">
-            {say(DASHBOARD.mostUsedLists)}
-          </h2>
-          {more && (
-            <Link href="/lists" className="press-text tap-inline text-xs font-medium text-slate-900 underline">
-              {say(DASHBOARD.seeAll)}
-            </Link>
-          )}
-        </div>
-        {lists.length === 0 ? (
-          <EmptyState icon="📝">
-            {say(DASHBOARD.noListsYet)}{" "}
-            <Link href="/lists" className="press-text tap-inline font-medium text-slate-900 underline">
-              {say(DASHBOARD.createOne)}
-            </Link>
-          </EmptyState>
-        ) : (
-          // Two to a row at every width: a list tile is a name and a count, and a
-          // full-width card with a picture was twice the height for the same two lines.
-          <div className="grid grid-cols-2 gap-2">
-            {lists.map((list) => {
-              const total = list._count.items;
-              const stillOpen = open.get(list.id) ?? 0;
-
-              return (
-                <Link
-                  key={list.id}
-                  href={`/lists/${list.id}`}
-                  className="press-card relative block rounded-2xl"
-                >
-                  <Card
-                    padded={false}
-                    className="relative overflow-hidden px-3 pt-2.5 pb-3.5 transition hover:border-slate-400"
-                  >
-                    <p className="truncate text-sm font-medium">
-                      {faceOf(list) && (
-                        <span aria-hidden="true" className="mr-1.5">
-                          {faceOf(list)}
-                        </span>
-                      )}
-                      {list.title}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {itemsLine(total, stillOpen, user.homeLanguage)}
-                    </p>
-                    {/* The same edge the lists page draws, and only where there is
-                        something to be a proportion of — a list with nothing on it is
-                        not done. */}
-                    {total > 0 && <ProgressBar edge done={total - stillOpen} total={total} />}
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </section>
     </>
   );
 }
