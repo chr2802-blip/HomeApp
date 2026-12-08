@@ -134,11 +134,10 @@ test("speaks the pantry, the importer's own copy, and the hardest sentence in th
   await expect(page.getByRole("heading", { name: "Måltider", level: 1 })).toBeVisible();
   await expect(page.getByText("Intet planlagt").first()).toBeVisible();
 
-  // The dashboard is converted too — the greeting, and the "Indkøb" list made earlier
-  // showing under its Danish heading.
+  // The dashboard is converted too — the greeting, and the "Today" heading in Danish.
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: /^(Godmorgen|Hej|Godaften|Stadig oppe), /, level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Mest brugte lister" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "I dag", exact: true })).toBeVisible();
 
   // /homes is converted too — the page's own heading, and this member's role on their
   // one home said in Danish rather than "Member".
