@@ -14,7 +14,7 @@ export const DASHBOARD = {
   nothingToday: { EN: "Nothing needs doing today. Enjoy it.", DA: "Intet skal gøres i dag. Nyd det." },
   comingUp: { EN: "Coming up", DA: "De næste dage" },
   mealPlan: { EN: "Meal plan", DA: "Madplan" },
-  planADay: { EN: "Plan", DA: "Planlæg" },
+  tomorrow: { EN: "Tomorrow", DA: "I morgen" },
   /** Under the fraction in the day's ring. */
   jobs: { EN: "jobs", DA: "opgaver" },
 

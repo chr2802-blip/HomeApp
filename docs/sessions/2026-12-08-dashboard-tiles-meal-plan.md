@@ -17,9 +17,9 @@ three screenshots before anything was finished.
 Setup (Postgres down, Prisma client stale) → read the dashboard and the tiles → removed the
 lists section → `data-tone` per tile and one CSS block → three meal-plan variants behind a
 temporary `?mp=` switch → screenshots → asked which. Waiting on the answer; the `?mp=`
-switch comes out once one is chosen. The household chose B (rows) with the recipe's
+switch comes out once one is chosen. The household chose A (the strip) with the recipe's
 picture in a circle, and a press opening the recipe; the other two variants and `?mp=`
-were removed.
+were removed. (B was built first from a misread answer, then swapped for A.)
 
 ## Where the time went
 
