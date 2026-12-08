@@ -84,7 +84,7 @@ function DueTask({
   );
 }
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mp?: string }> }) {
+export default async function DashboardPage() {
   const user = await requireUser();
   const say = sayIn(user.homeLanguage);
 
@@ -127,7 +127,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     tonightsDinner(user.homeId, user.homeLanguage),
     db.mealPlan.findMany({
       where: { date: { in: ahead } },
-      select: { date: true, leftoverOf: true, recipe: { select: { title: true, photoId: true } } },
+      select: { date: true, leftoverOf: true, recipe: { select: { id: true, title: true, photoId: true } } },
     }),
     // Every list, for the tiles: a list can be one, and the chooser offers them all.
     db.list.findMany({ orderBy: { title: "asc" }, select: { id: true, title: true, emoji: true, _count: { select: { items: true } } } }),
@@ -232,12 +232,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       day,
       kind: plan?.recipe ? "recipe" : plan?.leftoverOf ? "leftovers" : plan ? "out" : "none",
       title: plan?.recipe?.title ?? null,
+      recipeId: plan?.recipe?.id ?? null,
       photoId: plan?.recipe?.photoId ?? null,
       face: plan?.recipe ? faceOf({ emoji: null, title: plan.recipe.title }) : null,
     };
   });
-  const mp = (await searchParams).mp;
-  const variant = mp === "rows" || mp === "cards" ? mp : "strip";
   const firstName = user.name.split(" ")[0]!;
 
   return (
@@ -369,7 +368,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               {say(DASHBOARD.mealPlan)}
             </Link>
           </div>
-          <ComingUpMeals days={mealDays} language={user.homeLanguage} variant={variant} />
+          <ComingUpMeals days={mealDays} language={user.homeLanguage} />
         </section>
       )}
 

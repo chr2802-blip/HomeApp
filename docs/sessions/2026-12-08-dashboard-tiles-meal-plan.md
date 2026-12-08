@@ -17,7 +17,9 @@ three screenshots before anything was finished.
 Setup (Postgres down, Prisma client stale) → read the dashboard and the tiles → removed the
 lists section → `data-tone` per tile and one CSS block → three meal-plan variants behind a
 temporary `?mp=` switch → screenshots → asked which. Waiting on the answer; the `?mp=`
-switch comes out once one is chosen.
+switch comes out once one is chosen. The household chose B (rows) with the recipe's
+picture in a circle, and a press opening the recipe; the other two variants and `?mp=`
+were removed.
 
 ## Where the time went
 
@@ -33,7 +35,10 @@ switch comes out once one is chosen.
 
 The demo's Alex has `["sleep", "feed", ""]` as tiles, so a list tile (and its colour) is
 not on screen without editing the database by hand. Screenshots clipped with `--clip` are
-still covered by the fixed tab bar unless `--height` is made larger than the page.
+still covered by the fixed tab bar unless `--height` is made larger than the page. The
+demo's recipes have no pictures, so showing "the recipe's picture in the circle" took a
+throwaway script drawing gradients on a canvas and storing them as `Photo` rows — a demo
+recipe or two with a picture in `demo-household.ts` would have saved it.
 
 ## What CLAUDE.md did not say
 

@@ -15,7 +15,6 @@ export const DASHBOARD = {
   comingUp: { EN: "Coming up", DA: "De næste dage" },
   mealPlan: { EN: "Meal plan", DA: "Madplan" },
   planADay: { EN: "Plan", DA: "Planlæg" },
-  tomorrow: { EN: "Tomorrow", DA: "I morgen" },
   /** Under the fraction in the day's ring. */
   jobs: { EN: "jobs", DA: "opgaver" },
 

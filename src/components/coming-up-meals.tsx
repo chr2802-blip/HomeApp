@@ -12,6 +12,8 @@ export type MealDay = {
   day: string;
   kind: "recipe" | "leftovers" | "out" | "none";
   title: string | null;
+  /** The recipe cooked that day, which the row opens. */
+  recipeId: string | null;
   photoId: string | null;
   face: string | null;
 };
@@ -30,13 +32,22 @@ function faceFor(day: MealDay) {
   return day.face ?? "🍲";
 }
 
-/** A: one row per day, the dish's picture beside it — the week read top to bottom. */
+/**
+ * The days ahead, one row each: the day, the dish's picture in a circle and its name. A
+ * planned recipe opens the recipe itself — "what is Thursday's dinner" is answered by the
+ * recipe, and the plan is a tap away under "Madplan". Leftovers, a night out and an
+ * unplanned day open the meal plan, where they are decided.
+ */
 function Rows({ days, language }: { days: MealDay[]; language: HomeLanguage }) {
   const say = sayIn(language);
   return (
     <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
       {days.map((day) => (
-        <Link key={day.day} href="/meals" className="press-card flex items-center gap-3 px-3 py-2">
+        <Link
+          key={day.day}
+          href={day.recipeId ? `/recipes/${day.recipeId}` : "/meals"}
+          className="press-card flex items-center gap-3 px-3 py-2"
+        >
           <div className="w-10 shrink-0 text-center leading-tight">
             <p className="text-[10px] font-semibold text-slate-400 uppercase">
               {readDayInZone(day.day, DATE.weekdayShort, language)}
@@ -45,14 +56,14 @@ function Rows({ days, language }: { days: MealDay[]; language: HomeLanguage }) {
           </div>
           {day.kind === "none" ? (
             <>
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-dashed border-slate-300 text-slate-400">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-dashed border-slate-300 text-slate-400">
                 +
               </span>
               <span className="text-sm text-slate-400">{say(DASHBOARD.planADay)}</span>
             </>
           ) : (
             <>
-              <PhotoThumb photoId={day.photoId} alt="" emoji={faceFor(day)} className="h-10 w-10" />
+              <PhotoThumb photoId={day.photoId} alt="" emoji={faceFor(day)} className="h-10 w-10 rounded-full!" />
               <span className="min-w-0 truncate text-sm font-medium text-slate-800">{what(day, language)}</span>
             </>
           )}
@@ -62,78 +73,6 @@ function Rows({ days, language }: { days: MealDay[]; language: HomeLanguage }) {
   );
 }
 
-/** B: picture cards in a row that scrolls — the week as something to look forward to. */
-function Cards({ days, language }: { days: MealDay[]; language: HomeLanguage }) {
-  const say = sayIn(language);
-  return (
-    <div className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1">
-      {days.map((day) => (
-        <Link key={day.day} href="/meals" className="press-card w-[128px] shrink-0 snap-start rounded-2xl">
-          {day.kind === "none" ? (
-            <div className="flex h-[132px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-300 text-slate-400">
-              <p className="text-[11px] font-semibold uppercase">{readDayInZone(day.day, DATE.weekdayShort, language)}</p>
-              <span className="text-2xl leading-none">+</span>
-              <span className="text-xs">{say(DASHBOARD.planADay)}</span>
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <div className="relative">
-                <PhotoThumb photoId={day.photoId} alt="" emoji={faceFor(day)} className="h-[84px] w-full rounded-none text-2xl" />
-                <span className="absolute top-1.5 left-1.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-slate-600 uppercase">
-                  {readDayInZone(day.day, DATE.weekdayShort, language)}
-                </span>
-              </div>
-              <p className="line-clamp-2 h-[48px] px-2 pt-1.5 text-xs leading-tight font-medium text-slate-800">
-                {what(day, language)}
-              </p>
-            </div>
-          )}
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-/** C: the week as a strip of round faces, and tomorrow's dinner said in words under it. */
-function Strip({ days, language }: { days: MealDay[]; language: HomeLanguage }) {
-  const say = sayIn(language);
-  const next = days[0]!;
-  return (
-    <Link href="/meals" className="press-card block rounded-2xl border border-slate-200 bg-white px-3 pt-3 pb-2.5">
-      <div className="flex justify-between">
-        {days.map((day) => (
-          <div key={day.day} className="flex w-11 flex-col items-center gap-1">
-            <p className="text-[10px] font-semibold text-slate-400 uppercase">
-              {readDayInZone(day.day, DATE.weekdayShort, language)}
-            </p>
-            {day.kind === "none" ? (
-              <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-slate-300 text-sm text-slate-300">
-                +
-              </span>
-            ) : (
-              <PhotoThumb photoId={day.photoId} alt="" emoji={faceFor(day)} className="h-10 w-10 rounded-full! text-sm" />
-            )}
-          </div>
-        ))}
-      </div>
-      <p className="mt-2.5 truncate border-t border-slate-100 pt-2 text-sm">
-        <span className="text-slate-500">{say(DASHBOARD.tomorrow)}: </span>
-        <span className={next.kind === "none" ? "text-slate-400" : "font-medium text-slate-800"}>{what(next, language)}</span>
-      </p>
-    </Link>
-  );
-}
-
-export function ComingUpMeals({
-  days,
-  language,
-  variant,
-}: {
-  days: MealDay[];
-  language: HomeLanguage;
-  variant: "rows" | "cards" | "strip";
-}) {
-  if (variant === "rows") return <Rows days={days} language={language} />;
-  if (variant === "cards") return <Cards days={days} language={language} />;
-  return <Strip days={days} language={language} />;
+export function ComingUpMeals({ days, language }: { days: MealDay[]; language: HomeLanguage }) {
+  return <Rows days={days} language={language} />;
 }
