@@ -83,16 +83,17 @@ describe("home themes", () => {
 
   /**
    * The manifest is the painter that cannot follow anybody: an installed app reads
-   * `theme_color` once, when it is installed, and shows it on the splash screen before
-   * the app has said a word. Now that the band is one colour it carries exactly that,
-   * same as everything else.
+   * `theme_color` once, when it is installed. On Android Chrome paints the system's own
+   * gesture bar from it, under the tab bar, so it is the tab bar's white rather than the
+   * band (2026-12-08, by the household's choice: the bar showed the phone's grey). The
+   * status bar at the top is painted from the meta tag at runtime, which keeps the band.
    */
-  it("gives the manifest the one band", () => {
+  it("gives the manifest the tab bar's white", () => {
     const manifest = JSON.parse(
       readFileSync(path.join(process.cwd(), "public/manifest.webmanifest"), "utf8"),
     );
 
-    expect(manifest.theme_color).toBe(BAND);
+    expect(manifest.theme_color).toBe("#ffffff");
   });
 
   /**
