@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { deleteRecipe, updateRecipe } from "@/app/actions/recipes";
 import { Card, EmptyState, Input } from "@/components/ui";
 import { ItemMenu } from "@/components/item-menu";
-import { AddToMealPlanMenuItem } from "@/components/add-to-meal-plan-menu-item";
+import { AddToMealPlanMenuItem, MealPlanDaySheet } from "@/components/add-to-meal-plan";
 import { recipeSaveOverlay, RecipeFields } from "@/components/recipe-fields";
 import { PhotoCover } from "@/components/photo";
 import { QUICK_RECIPE_MINUTES, STAY_FIELD, timeLabel } from "@/lib/recipes";
@@ -102,8 +102,8 @@ export function RecipeDirectory({
   // two controls, drawn here once rather than per card because a menu entry cannot own
   // a sheet. `recipe` outlives `open` so the sheet keeps its contents while it closes;
   // `opening` counts openings, so the multiplier starts at 1× every time.
-  const [sheet, setSheet] = useState<{ kind: "rate" | "add"; recipe: RecipeSummary; open: boolean; opening: number } | null>(null);
-  const openSheet = (kind: "rate" | "add", recipe: RecipeSummary) =>
+  const [sheet, setSheet] = useState<{ kind: "rate" | "add" | "plan"; recipe: RecipeSummary; open: boolean; opening: number } | null>(null);
+  const openSheet = (kind: "rate" | "add" | "plan", recipe: RecipeSummary) =>
     setSheet((current) => ({ kind, recipe, open: true, opening: (current?.opening ?? 0) + 1 }));
   const closeSheet = () => setSheet((current) => current && { ...current, open: false });
   const language = useLanguage();
@@ -405,7 +405,7 @@ export function RecipeDirectory({
                                 {say(APP.addToList.label)}
                               </MenuItem>
                             )}
-                            <AddToMealPlanMenuItem recipeId={recipe.id} />
+                            <AddToMealPlanMenuItem onSelect={() => openSheet("plan", recipe)} />
                           </>
                         }
                         className="absolute top-2 right-2 bg-white/80 backdrop-blur-sm"
@@ -452,6 +452,14 @@ export function RecipeDirectory({
           action={addRecipeIngredients}
           recipeId={sheet.recipe.id}
           lists={lists}
+        />
+      )}
+      {sheet && (
+        <MealPlanDaySheet
+          key={`plan-${sheet.recipe.id}`}
+          recipeId={sheet.recipe.id}
+          open={sheet.open && sheet.kind === "plan"}
+          onClose={closeSheet}
         />
       )}
     </>

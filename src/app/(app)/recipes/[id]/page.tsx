@@ -5,8 +5,7 @@ import { homeDb } from "@/lib/home-db";
 import { deleteRecipe, updateRecipe } from "@/app/actions/recipes";
 import { addRecipeIngredients } from "@/app/actions/lists";
 import { Badge, ButtonLink, Card } from "@/components/ui";
-import { ItemMenu } from "@/components/item-menu";
-import { AddToMealPlanMenuItem } from "@/components/add-to-meal-plan-menu-item";
+import { RecipeMenu } from "@/components/add-to-meal-plan";
 import { recipeSaveOverlay, RecipeFields } from "@/components/recipe-fields";
 import { PhotoBanner } from "@/components/photo";
 import { safeExternalHref } from "@/lib/embed";
@@ -107,9 +106,8 @@ export default async function RecipePage({
             lastHearts={lastHearts}
             canReset={canAdministerCurrentHome(user)}
           />
-          <ItemMenu
-            name="recipeId"
-            id={recipe.id}
+          <RecipeMenu
+            recipeId={recipe.id}
             label={recipe.title}
             editTitle={say(RECIPES.editRecipe)}
             editAction={updateRecipe}
@@ -119,7 +117,6 @@ export default async function RecipePage({
             })}
             deleteAction={deleteRecipe}
             deleteMessage={say(RECIPES.deleteRecipeMessage, { title: recipe.title })}
-            extraItems={<AddToMealPlanMenuItem recipeId={recipe.id} />}
             className="-mr-2"
           >
             <RecipeFields
@@ -130,7 +127,7 @@ export default async function RecipePage({
               categories={categories}
               language={user.homeLanguage}
             />
-          </ItemMenu>
+          </RecipeMenu>
         </div>
       </div>
 
