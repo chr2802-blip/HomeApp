@@ -2,7 +2,7 @@
 
 - **Date** — 2026-12-08
 - **Branch** — `ccr-129d6530-qhef04`
-- **PR** — not yet
+- **PR** — #233
 - **Reached production** — not yet
 
 ## The idea
