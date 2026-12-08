@@ -13,7 +13,7 @@ import { forgetPushHere } from "@/lib/push-client";
  */
 export function LogoutButton({
   label,
-  className = "press-button min-h-8 rounded-lg text-slate-500 hover:text-slate-900",
+  className = "min-h-8 rounded-lg text-slate-500 hover:text-slate-900",
 }: {
   label: string;
   className?: string;
@@ -25,7 +25,7 @@ export function LogoutButton({
         await logout();
       }}
     >
-      <button className={className}>{label}</button>
+      <button className={`press-button ${className}`}>{label}</button>
     </form>
   );
 }

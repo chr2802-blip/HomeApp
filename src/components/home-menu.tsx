@@ -231,7 +231,7 @@ export function HomeMenu({
               <div className="shrink-0 border-t border-slate-100 px-5 py-4">
                 <LogoutButton
                   label={say(APP.logOut)}
-                  className="press-button min-h-10 w-full rounded-xl border border-slate-200 px-4 text-base font-medium text-slate-700 hover:bg-slate-100"
+                  className="min-h-10 w-full rounded-xl border border-slate-200 px-4 text-base font-medium text-slate-700 hover:bg-slate-100"
                 />
               </div>
             </div>
