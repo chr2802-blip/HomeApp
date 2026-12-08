@@ -722,7 +722,7 @@ usual way in. **Never put a bare Delete button on a card.** **It opens a drawer*
 its own hands the history entry over: the drawer's deferred pop takes the new sheet's
 entry and is swallowed, leaving one entry for whichever is open. **A closing `Modal` is
 `aria-hidden`** (never `inert`: its backdrop must keep catching taps until it is gone), so the drawer sliding away is never a second `dialog` beside
-the Edit sheet it handed over to. The header's home menu is a dropdown, not a context
+the Edit sheet it handed over to. The header's home menu is a side panel, not a context
 menu, and stays one.
 
 **An entry in `extraItems` cannot own a sheet**: the panel unmounts once it has closed and
@@ -1151,7 +1151,7 @@ a refusal rather than a cheerful "Added to Shopping", because nothing was added.
 the add box puts salt on the list, pantry or no pantry: that is somebody asking on
 purpose, and second-guessing it would be an app arguing with its own add button.
 
-**`/pantry` is reached from the home's name in the header, above Settings, and it is
+**`/pantry` is reached from the header's side menu, above Settings, and it is
 everybody's.** The actions take the home from the session and go through `homeDb`, and
 they make **no admin check at all** — unlike the recipe-category ones beside them.
 Which household ran out of rice on a Tuesday is not a question about who runs the
