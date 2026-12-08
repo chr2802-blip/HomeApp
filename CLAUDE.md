@@ -80,7 +80,7 @@ Menu` opens the tab bar's drawer; a three-dot menu's entries are found too, so `
 "Actions for X" --press Edit` opens an edit sheet), `--tap "<text>"` (a chip, a row), `--fill
 "<label>=<text>"` (by label, else placeholder), `--hold "<text>"` (press and hold — the
 recipe list's choosing) and `--photo "<file input's label>"` (a picture drawn in the page
-and chosen). A step naming something not there fails in 8s. `--press "Add to supplies"
+and chosen). A step naming something not there fails in 8s. **`--tap` matches an element's whole text exactly**, so a row whose name and date sit in two spans is tapped by one of the spans ("11. dec."), not by the name alone; and **in `--home da` the three dots are "Handlinger for X"**, not "Actions for X". `--press "Add to supplies"
 --fill "Something you keep in=ris"` is the pantry's add sheet mid-typing. Anything still
 beyond that is a throwaway that imports `scripts/demo-cast.ts` and copies
 from `screenshot.ts`, put inside the checkout (from the scratchpad it cannot resolve
