@@ -11,7 +11,13 @@ import { forgetPushHere } from "@/lib/push-client";
  * the server, and by then there is no session left to say whose it was. So it goes here,
  * on the press, while there still is.
  */
-export function LogoutButton({ label }: { label: string }) {
+export function LogoutButton({
+  label,
+  className = "min-h-8 rounded-lg text-slate-500 hover:text-slate-900",
+}: {
+  label: string;
+  className?: string;
+}) {
   return (
     <form
       action={async () => {
@@ -19,7 +25,7 @@ export function LogoutButton({ label }: { label: string }) {
         await logout();
       }}
     >
-      <button className="press-button min-h-8 rounded-lg text-slate-500 hover:text-slate-900">{label}</button>
+      <button className={`press-button ${className}`}>{label}</button>
     </form>
   );
 }

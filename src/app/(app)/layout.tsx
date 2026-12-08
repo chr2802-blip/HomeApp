@@ -1,26 +1,22 @@
 import { requireUser } from "@/lib/auth";
 import { canAdministerCurrentHome } from "@/lib/access";
-import { LogoutButton } from "@/components/logout-button";
 import { NavLinks } from "@/components/nav-links";
 import { BottomNav } from "@/components/bottom-nav";
 import { SectionTabs } from "@/components/section-tabs";
 import { PageTransition } from "@/components/page-transition";
 import { BackButton } from "@/components/back-button";
 import { ScrollBars } from "@/components/scroll-bars";
-import { HomeMenu } from "@/components/home-menu";
+import { HomeLink, HomeMenu } from "@/components/home-menu";
 import { OfflineSupport } from "@/components/offline-support";
 import { ResumeCooking } from "@/components/resume-cooking";
 import { KitchenProvider, KitchenTimers } from "@/components/kitchen";
 import { LanguageProvider } from "@/components/language-provider";
 import { SnackbarProvider } from "@/components/snackbar";
-import { sayIn } from "@/lib/copy/say";
-import { APP } from "@/lib/copy/app";
 import { SEASON_MARK, seasonOn } from "@/lib/season";
 import { todayInZone } from "@/lib/time";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const say = sayIn(user.homeLanguage);
   // Admin is the installation, not a household: the list of every home and how the
   // deployment itself is doing. Running a home is administered from that home's own
   // Settings, behind its name in the header, and so is Admin — offered there only to the
@@ -51,19 +47,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                   <BackButton />
                   {/* The household's own picture and name, not the product's: everyone here
                       knows what the app is, and somebody between homes is told which one they
-                      are in — or, with none, what they are looking at. Pressing the pair is
-                      also the way to this home's settings, to your own profile, and to the
-                      other homes you are in. */}
-                  <HomeMenu
-                    homes={user.homes}
-                    currentId={user.homeId}
-                    label={user.homeName ?? "HomeHub"}
-                    photoId={user.homePhotoId}
-                    canAdminister={canAdministerCurrentHome(user)}
-                    showAdmin={showAdmin}
-                  />
-                  {/* Outside the menu's button so its accessible name stays the home's
-                      own, and only where the household switched the season on. */}
+                      are in. Pressing it goes to the dashboard, as a logo does; everything
+                      else about this home and you is behind the menu at the other end. */}
+                  <HomeLink label={user.homeName ?? "HomeHub"} photoId={user.homePhotoId} />
+                  {/* Outside the link so its accessible name stays the home's own, and only
+                      where the household switched the season on. */}
                   {user.homeSeasonal && (
                     <span aria-hidden="true" className="animate-season-in ml-1.5 shrink-0 text-lg leading-none">
                       {SEASON_MARK[seasonOn(todayInZone())]}
@@ -74,7 +62,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <div className="ml-auto flex items-center gap-3 text-sm">
                   {/* Just the person: the home is named at the other end of the bar. */}
                   <span className="hidden text-slate-500 sm:inline">{user.name}</span>
-                  <LogoutButton label={say(APP.logOut)} />
+                  <HomeMenu
+                    homes={user.homes}
+                    currentId={user.homeId}
+                    label={user.homeName ?? "HomeHub"}
+                    userName={user.name}
+                    canAdminister={canAdministerCurrentHome(user)}
+                    showAdmin={showAdmin}
+                  />
                 </div>
               </div>
             </header>

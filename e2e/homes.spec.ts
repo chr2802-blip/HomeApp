@@ -116,6 +116,8 @@ test.describe("joining a second home", () => {
 
     const accountsBefore = await prisma().user.count();
 
+    await openHomeMenu(page);
+
     await page.getByRole("button", { name: "Log out" }).click();
     await page.waitForURL(/\/login$/);
     await loginAs(ACCOUNTS.outsider);

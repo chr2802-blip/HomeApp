@@ -1,4 +1,4 @@
-import { ACCOUNTS, expect, openDialog, openMenu, SAVED_RECIPE, test } from "./helpers/fixtures";
+import { ACCOUNTS, expect, openDialog, openMenu, SAVED_RECIPE, test, openHomeMenu } from "./helpers/fixtures";
 import { CATEGORIES, prisma } from "./helpers/database";
 import { pngBytes } from "../tests/helpers/images";
 
@@ -197,6 +197,7 @@ test("a picture is not served to another household", { tag: "@smoke" }, async ({
 
   // Not 403: an id from another home answers exactly as an id that never existed,
   // which is the only answer that tells an outsider nothing.
+  await openHomeMenu(page);
   await page.getByRole("button", { name: "Log out" }).click();
   await page.waitForURL(/\/login/);
   await loginAs(ACCOUNTS.outsider);

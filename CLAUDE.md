@@ -210,14 +210,13 @@ its icon, its `APP.nav` label — and `PINNABLE_TABS` if it may go in the bar.
 
 ### Administration is two different things, in two different places
 
-**Admin** is the super admin's alone, and it is the last entry in the menu under the home's
-name (`HomeMenu`'s `showAdmin`), not a tab: `/admin` holds the installation — **System**
+**Admin** is the super admin's alone, and it is the last place in the header's side menu
+(`HomeMenu`'s `showAdmin`), not a tab: `/admin` holds the installation — **System**
 (how the deployment itself is doing) and **Homes** (create, switch into, delete). The tab
 bar is the household's pages, and a fifth tab for one person crowded the "+" out of its
 middle. `requireSuperAdmin` guards all three pages.
 
-Running one household is not that. It is `/settings`, reached from the home's own picture
-and name in the header, and it follows the home on screen rather than the person:
+Running one household is not that. It is `/settings`, reached from the header's side menu, and it follows the home on screen rather than the person:
 `canAdministerCurrentHome`. Somebody who runs the flat and merely lives in the summer
 house is offered Settings in one and not the other, and a tab would have been a tab
 leading to a page they cannot open half the time.
@@ -248,12 +247,17 @@ of five. Every tab's back arrow leads out of Settings (`backHref`), not to the f
 password, picture and notifications, one page however many households they are in. It is
 in the same menu because that menu is "this home, and me in it".
 
-**The header's name is a menu for everybody**, not only for somebody with a home to switch
-to — it is how the Pantry, Settings, Profile and (for the super admin) Admin are reached. The pantry is in it and is
-not administration: it is above Settings and drawn for every member, because what the
-household has in the cupboard is everyday business rather than a setting (see *The
-household has a cupboard*). `HomeMenu` in
-`src/components/home-menu.tsx` draws it; the list of other homes appears inside it only
+**The home's picture and name at the left of the header go to the dashboard** (`HomeLink`),
+as a logo goes to a site's front page, by the household's choice (2026-12-08). **Everything
+else about this home and you is the side menu behind ☰ at the right** (`HomeMenu`, both in
+`src/components/home-menu.tsx`), for everybody: the Pantry, Settings, Profile, (for the
+super admin) Admin, the other homes, and **Log out** at the foot — the header carries no
+Log out of its own, so a browser test opens the menu first (`openHomeMenu`). The pantry is
+in it and is not administration: it is above Settings and drawn for every member, because
+what the household has in the cupboard is everyday business rather than a setting (see
+*The household has a cupboard*). The panel slides in from the right (`side-in`/`side-out`),
+holds a history entry and the scroll lock like a sheet, and is portalled to `<body>`
+because the header moves with the scroll. The list of other homes appears inside it only
 when there is more than one, because a chooser with a single choice is furniture.
 
 ### Somebody joins a home through a link, never an addressed code
@@ -718,7 +722,7 @@ usual way in. **Never put a bare Delete button on a card.** **It opens a drawer*
 its own hands the history entry over: the drawer's deferred pop takes the new sheet's
 entry and is swallowed, leaving one entry for whichever is open. **A closing `Modal` is
 `aria-hidden`** (never `inert`: its backdrop must keep catching taps until it is gone), so the drawer sliding away is never a second `dialog` beside
-the Edit sheet it handed over to. The header's home menu is a dropdown, not a context
+the Edit sheet it handed over to. The header's home menu is a side panel, not a context
 menu, and stays one.
 
 **An entry in `extraItems` cannot own a sheet**: the panel unmounts once it has closed and
@@ -1147,7 +1151,7 @@ a refusal rather than a cheerful "Added to Shopping", because nothing was added.
 the add box puts salt on the list, pantry or no pantry: that is somebody asking on
 purpose, and second-guessing it would be an app arguing with its own add button.
 
-**`/pantry` is reached from the home's name in the header, above Settings, and it is
+**`/pantry` is reached from the header's side menu, above Settings, and it is
 everybody's.** The actions take the home from the session and go through `homeDb`, and
 they make **no admin check at all** — unlike the recipe-category ones beside them.
 Which household ran out of rice on a Tuesday is not a question about who runs the
