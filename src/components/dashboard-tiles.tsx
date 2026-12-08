@@ -105,12 +105,12 @@ function Frame({
   return (
     <Card
       padded={false}
-      className={`flex h-full min-h-[104px] flex-col gap-1 px-2.5 pt-2.5 pb-2 transition hover:border-slate-400 ${
+      className={`dash-tile flex h-full min-h-[104px] flex-col gap-1 px-2.5 pt-2.5 pb-2 transition ${
         live ? "border-[var(--accent)] ring-1 ring-[var(--accent)]" : ""
       }`}
     >
       <div className="flex min-w-0 items-center gap-1.5">
-        <span aria-hidden="true" className="accent-tint-bg grid h-7 w-7 shrink-0 place-items-center rounded-lg text-sm">
+        <span aria-hidden="true" className="dash-tile-glyph grid h-7 w-7 shrink-0 place-items-center rounded-lg text-sm">
           {glyph}
         </span>
         <span className="min-w-0 truncate text-xs font-semibold text-slate-700">{label}</span>
@@ -700,10 +700,10 @@ export function TileChooser({
   );
 }
 
-function HeldTile({ onHold, children }: { onHold: () => void; children: ReactNode }) {
+function HeldTile({ onHold, tone, children }: { onHold: () => void; tone?: string; children: ReactNode }) {
   const hold = useLongPress(onHold);
   return (
-    <div {...hold} className="h-full min-w-0 select-none [-webkit-touch-callout:none]">
+    <div {...hold} data-tone={tone} className="h-full min-w-0 select-none [-webkit-touch-callout:none]">
       {children}
     </div>
   );
@@ -738,7 +738,11 @@ export function DashboardTiles({
         {tiles.map((choice, index) => {
           const view = choice ? views[choice] : undefined;
           return (
-            <HeldTile key={choice ?? `empty-${index}`} onHold={() => setSlot(index)}>
+            <HeldTile
+              key={choice ?? `empty-${index}`}
+              tone={choice ? (tileListId(choice) ? "list" : choice) : undefined}
+              onHold={() => setSlot(index)}
+            >
               {!choice ? (
                 <EmptyTile say={say} onOpen={() => setSlot(index)} />
               ) : view ? (

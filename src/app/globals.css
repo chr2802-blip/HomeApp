@@ -218,6 +218,40 @@ h1,
   background-color: color-mix(in srgb, var(--accent) 14%, white);
 }
 
+/*
+ * The dashboard's three tiles, each in a soft colour of its kind rather than a card's
+ * cream, so the row reads as three different things at a glance. Sleep and feed are the
+ * baby page's own soft colours; a list is sky, a recipe peach. None of them is green,
+ * red or amber, and all are pale enough that the numbers on them stay the loudest thing.
+ * A tile not yet chosen keeps the card's cream (no `data-tone`).
+ */
+[data-tone] .dash-tile {
+  background-color: var(--tile-bg);
+  border-color: var(--tile-edge);
+}
+.dash-tile-glyph {
+  background-color: color-mix(in srgb, var(--accent) 14%, white);
+}
+[data-tone] .dash-tile-glyph {
+  background-color: color-mix(in srgb, white 65%, transparent);
+}
+[data-tone="sleep"] {
+  --tile-bg: var(--baby-sleep-soft);
+  --tile-edge: color-mix(in srgb, var(--baby-sleep) 14%, var(--baby-sleep-soft));
+}
+[data-tone="feed"] {
+  --tile-bg: var(--baby-feed-soft);
+  --tile-edge: color-mix(in srgb, var(--baby-feed) 14%, var(--baby-feed-soft));
+}
+[data-tone="list"] {
+  --tile-bg: #e3eef7;
+  --tile-edge: #d0e0ee;
+}
+[data-tone="recipe"] {
+  --tile-bg: #f9e6dc;
+  --tile-edge: #f0d5c6;
+}
+
 .accent-tint-ring {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
 }

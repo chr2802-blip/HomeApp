@@ -14,6 +14,8 @@ export const DASHBOARD = {
   nothingToday: { EN: "Nothing needs doing today. Enjoy it.", DA: "Intet skal gøres i dag. Nyd det." },
   comingUp: { EN: "Coming up", DA: "De næste dage" },
   mealPlan: { EN: "Meal plan", DA: "Madplan" },
+  planADay: { EN: "Plan", DA: "Planlæg" },
+  tomorrow: { EN: "Tomorrow", DA: "I morgen" },
   /** Under the fraction in the day's ring. */
   jobs: { EN: "jobs", DA: "opgaver" },
 
@@ -46,12 +48,6 @@ export const DASHBOARD = {
   },
   done: { EN: "Done", DA: "Klaret" },
 
-  mostUsedLists: { EN: "Most used lists", DA: "Mest brugte lister" },
-  seeAll: { EN: "See all", DA: "Se alle" },
-  noListsYet: { EN: "No lists yet.", DA: "Ingen lister endnu." },
-  createOne: { EN: "Create one", DA: "Opret en" },
-  nothingOnItYet: { EN: "Nothing on it yet", DA: "Ikke noget på den endnu" },
-  allDone: { EN: "All done", DA: "Alt klaret" },
 
   // notification-setup.tsx — shared by the dashboard and the profile page
   taskReminders: { EN: "Task reminders", DA: "Opgavepåmindelser" },
