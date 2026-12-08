@@ -80,7 +80,7 @@ Menu` opens the tab bar's drawer; a three-dot menu's entries are found too, so `
 "Actions for X" --press Edit` opens an edit sheet), `--tap "<text>"` (a chip, a row), `--fill
 "<label>=<text>"` (by label, else placeholder), `--hold "<text>"` (press and hold — the
 recipe list's choosing) and `--photo "<file input's label>"` (a picture drawn in the page
-and chosen). A step naming something not there fails in 8s. `--press "Add to supplies"
+and chosen). A step naming something not there fails in 8s. **`--tap` matches an element's whole text exactly**, so a row whose name and date sit in two spans is tapped by one of the spans ("11. dec."), not by the name alone; and **in `--home da` the three dots are "Handlinger for X"**, not "Actions for X". `--press "Add to supplies"
 --fill "Something you keep in=ris"` is the pantry's add sheet mid-typing. Anything still
 beyond that is a throwaway that imports `scripts/demo-cast.ts` and copies
 from `screenshot.ts`, put inside the checkout (from the scratchpad it cannot resolve
@@ -300,8 +300,9 @@ Home card on `/settings`, and named in the header so nobody adds milk to the wro
 - **`--band` is one literal (`#f3ebdf`, a warm linen), declared identically in every theme
   block, and opaque.** It does not follow the household. No theme block may bring back an
   `--accent-soft` of its own — that would be a second colour for the same strip. **The tab
-  bar is the exception: it is pure white (`bg-[#ffffff]`)**, by the household's choice, to match Android's own
-  white gesture bar beneath it.
+  bar is the exception: it is pure white (`bg-[#ffffff]`)**, by the household's choice, and so is the manifest's
+  `theme_color`, which an installed Android app paints the system's gesture bar under it
+  with (read at install: a change wants the app reinstalled).
 - **The colour dresses the controls and the household's own progress, never the meanings
   inside them.** Green is "added", red "about to be deleted", amber "overdue", in every
   home, and none of the themes is any of the three.

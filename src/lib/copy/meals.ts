@@ -61,6 +61,9 @@ export const MEALS = {
 
   // add-to-meal-plan-menu-item.tsx
   addToMealPlan: { EN: "Add to meal plan", DA: "Tilføj til madplan" },
+  whichDay: { EN: "Which day?", DA: "Hvilken dag?" },
+  tomorrow: { EN: "Tomorrow", DA: "I morgen" },
+  addedToDay: { EN: "On the meal plan for {day}", DA: "Sat på madplanen {day}" },
 
   // src/app/actions/meals.ts
   notARealDate: { EN: "That is not a real date.", DA: "Det er ikke en rigtig dato." },

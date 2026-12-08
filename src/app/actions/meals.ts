@@ -123,57 +123,41 @@ export async function resetMealWeek(formData: FormData) {
   refreshMealViews();
 }
 
-/**
- * How far ahead "Add to meal plan" will look for a day with nothing on it yet. A
- * household that has planned every day for two months solid is not waiting on this
- * button to find a gap, and an unbounded search would turn one press into a query
- * scanning forward with no end in sight.
- */
-const OPEN_DAY_HORIZON_DAYS = 60;
+/** How many days, starting today, "Add to meal plan" offers to put a recipe on. */
+const MEAL_PLAN_DAYS_AHEAD = 14;
+
+export type UpcomingMealDay = {
+  date: string;
+  /** What the day already holds: a recipe's title, a night out, leftovers — or nothing. */
+  planned: { kind: "recipe"; title: string } | { kind: "out" } | { kind: "leftovers" } | null;
+};
 
 /**
- * Books a recipe onto the first day, starting today, that has nothing planned for it —
- * the one-press version of opening that day's sheet and picking the recipe by hand.
+ * The next fortnight of the meal plan, for "Add to meal plan" on a recipe to ask which day.
+ * Read when the sheet opens rather than when the page was drawn, the way the pantry's
+ * "what can we cook" is: the plan may have changed on the other phone since.
  *
- * It never overwrites: a day already eating out, living off leftovers, or cooking
- * something else is exactly as planned as one already holding this same recipe, so the
- * search moves past all three the same way, by the same rule `groupsFor` on the meals
- * page uses to decide which days are still worth offering a suggestion.
- *
- * Pressed from a menu that closes the instant it is chosen, so — like `snoozeTask` — it
- * quietly does its one job or quietly does nothing. The one way it can do nothing is a
- * household with every day of the next two months already spoken for, which is not a
- * mistake worth a dialog of its own.
+ * A day already planned is offered too, saying what it holds — choosing it replaces that
+ * plan through `planMeal`, the same as picking a recipe for it on `/meals` would.
  */
-export async function addRecipeToNextOpenDay(formData: FormData) {
+export async function upcomingMealDays(): Promise<UpcomingMealDay[]> {
   const user = await requireHomeUser();
-  const recipeId = String(formData.get("recipeId") ?? "").trim();
-  const db = homeDb(user.homeId);
-
-  // Asked through homeDb, so another home's recipe id is simply not found — the same
-  // check planMeal makes before writing one.
-  const recipe = await db.recipe.findUnique({ where: { id: recipeId } });
-  if (!recipe) return;
-
   const now = new Date();
-  const start = todayInZone(now);
-  const horizon = todayInZone(dueAtDaysFrom(OPEN_DAY_HORIZON_DAYS, now));
-
-  const planned = new Set(
-    (
-      await db.mealPlan.findMany({
-        where: { date: { gte: start, lte: horizon } },
-        select: { date: true },
-      })
-    ).map((plan) => plan.date),
+  const days = Array.from({ length: MEAL_PLAN_DAYS_AHEAD }, (_, offset) =>
+    todayInZone(dueAtDaysFrom(offset, now)),
   );
 
-  for (let offset = 0; offset <= OPEN_DAY_HORIZON_DAYS; offset++) {
-    const day = todayInZone(dueAtDaysFrom(offset, now));
-    if (planned.has(day)) continue;
+  const rows = await homeDb(user.homeId).mealPlan.findMany({
+    where: { date: { in: days } },
+    select: { date: true, leftoverOf: true, recipe: { select: { title: true } } },
+  });
+  const byDate = new Map(rows.map((row) => [row.date, row]));
 
-    await db.mealPlan.create({ data: { homeId: user.homeId, date: day, recipeId } });
-    refreshMealViews();
-    return;
-  }
+  return days.map((date) => {
+    const row = byDate.get(date);
+    if (!row) return { date, planned: null };
+    if (row.recipe) return { date, planned: { kind: "recipe", title: row.recipe.title } };
+    if (row.leftoverOf) return { date, planned: { kind: "leftovers" } };
+    return { date, planned: { kind: "out" } };
+  });
 }
