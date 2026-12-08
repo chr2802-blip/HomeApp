@@ -74,7 +74,7 @@ export function ComingUpMeals({ days, language }: { days: MealDay[]; language: H
       </div>
       <Link
         href={hrefOf(next)}
-        className="press-text mt-2.5 block truncate border-t border-slate-100 px-1 pt-2 text-sm"
+        className="press-text mt-1.5 block truncate border-t border-slate-100 px-1 py-1.5 text-sm"
       >
         <span className="text-slate-500">{say(DASHBOARD.tomorrow)}: </span>
         <span className={next.kind === "none" ? "text-slate-400" : "font-medium text-slate-800"}>{what(next, language)}</span>

@@ -1,4 +1,5 @@
 import { ACCOUNTS, expect, test } from "./helpers/fixtures";
+import { prisma } from "./helpers/database";
 
 /**
  * The frame round every page: the "+" in the tab bar, the dashboard's banner, and the back
@@ -60,9 +61,15 @@ test.describe("the back arrow", () => {
     await page.getByLabel("List name").fill("Weekly shop");
     await page.getByRole("button", { name: "Create list" }).click();
     await page.waitForURL(/\/lists\/[a-z0-9]+$/);
+    // The dashboard links to a list only through a tile somebody chose, so this one is.
+    const listId = page.url().split("/").pop()!;
+    await prisma().user.update({
+      where: { email: ACCOUNTS.member.email },
+      data: { dashboardTiles: [`list:${listId}`] },
+    });
 
     await page.goto("/dashboard");
-    await page.getByRole("link", { name: /Weekly shop/ }).first().click();
+    await page.locator(`[data-tile-list="${listId}"]`).click();
     await page.waitForURL(/\/lists\/[a-z0-9]+$/);
     await page.getByRole("link", { name: "Back" }).click();
     await page.waitForURL(/\/dashboard$/);
