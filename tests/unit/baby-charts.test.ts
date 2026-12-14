@@ -29,6 +29,26 @@ describe("the period", () => {
   });
 });
 
+describe("a nap that runs into the night", () => {
+  // 18:15 → 23:00: a quarter hour of nap, then night from half past six.
+  const evening = entry("SLEEP", "2026-11-24T17:15:00Z", "2026-11-24T22:00:00Z");
+
+  it("is drawn and counted as the nap, then the night", () => {
+    const later = new Date("2026-11-25T12:00:00Z");
+    const row = chartDay([evening], "2026-11-24", later);
+    expect(row.sleep).toEqual([
+      { from: 18.25, to: 18.5, night: false },
+      { from: 18.5, to: 23, night: true },
+    ]);
+    expect(row.napHours).toBe(0.25);
+    expect(row.nightHours).toBe(4.5);
+  });
+
+  it("goes to bed for the night at half past six", () => {
+    expect(nightOf([evening], "2026-11-24", new Date("2026-11-25T12:00:00Z"))).toMatchObject({ bed: 18.5, wake: 23 - 24 });
+  });
+});
+
 describe("a day's row", () => {
   const night = entry("SLEEP", "2026-11-23T19:00:00Z", "2026-11-24T05:00:00Z"); // 20:00 → 06:00
   const nap = entry("SLEEP", "2026-11-24T11:00:00Z", "2026-11-24T12:30:00Z"); // 12:00 → 13:30

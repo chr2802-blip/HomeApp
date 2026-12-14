@@ -1355,8 +1355,13 @@ the page; a table so a second child is rows). Everybody's, like the pantry: the 
   `sleptMs` — its span less `awake`** (the timeline, the tiles and the charts' hours).
   Where in the span the waking fell is not kept, so the strip still draws one block.
 - **Nap or night is decided, not stored**: `isNightSleep` from when the sleep *started*
-  (`NIGHT_FROM_HOUR`–`NIGHT_UNTIL_HOUR` on the household's clock), and `details.night`
-  holds only an override. One sleep runs at a time.
+  (`NIGHT_FROM_HOUR`–`NIGHT_UNTIL_HOUR`, 18:30–07:00 on the household's clock), and
+  `details.night` holds only an override. **A nap still asleep at 18:30 turns into the
+  night there** (`nightBeginsAt`, by the household's choice, 2026-12-14): 18:15–23:00 is a
+  quarter hour of nap and the rest night, in the strip, the charts' hours and the bedtime
+  trend (`splitAtNight`). Only the evening splits — a night running past seven stays
+  night — and an override is the whole sleep's. One word for the whole sleep (the
+  timeline's title) is `isMostlyNight`. One sleep runs at a time.
 - **Days are the household's days**: `clipToDay` cuts an entry to one day as hours from
   that midnight, so a night from 22:00 to 06:00 is drawn on both. Times arrive as
   `datetime-local` values read by `instantFromLocal`; a field left on the current minute

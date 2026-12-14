@@ -26,11 +26,13 @@ import { readDayInZone, shiftDay } from "@/lib/time";
 import {
   MAX_BABY_NAME_LENGTH,
   clipToDay,
+  dayBounds,
   endOf,
   diapersOn,
   entriesOn,
   feedMethodOf,
-  isNightSleep,
+  sleepNightBegins,
+  splitAtNight,
   isRunning,
   lastBreastSide,
   lastFeed,
@@ -743,8 +745,15 @@ function DayStrip({ entries, day, now }: { entries: BabyEntry[]; day: string; no
     const clip = clipToDay(entry, day, now);
     if (!clip) return [];
     if (entry.kind === "SLEEP") {
-      const night = isNightSleep(entry.startedAt, readBabyDetails("SLEEP", entry.details).details.night);
-      return [{ id: entry.id, block: true, clip, color: night ? "var(--baby-sleep)" : "var(--baby-nap)" }];
+      // A nap still asleep at half past six is drawn as the nap, then the night.
+      const nightAt = sleepNightBegins(entry, now);
+      const midnight = dayBounds(day).start.getTime();
+      return splitAtNight(clip, nightAt === null ? null : (nightAt.getTime() - midnight) / 3_600_000).map((part) => ({
+        id: `${entry.id}-${part.night ? "night" : "nap"}`,
+        block: true,
+        clip: part,
+        color: part.night ? "var(--baby-sleep)" : "var(--baby-nap)",
+      }));
     }
     return [{ id: entry.id, block: false, clip, color: babyColor(kindColor(entry)) }];
   });

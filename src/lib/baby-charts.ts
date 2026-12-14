@@ -1,4 +1,4 @@
-import { clipToDay, dayBounds, endOf, sleptMs, feedMethodOf, isNightSleep, readBabyDetails, type BabyEntry, type FeedMethod } from "./baby";
+import { clipToDay, dayBounds, endOf, sleptMs, feedMethodOf, readBabyDetails, sleepNightBegins, splitAtNight, type BabyEntry, type FeedMethod } from "./baby";
 import { shiftDay } from "./time";
 
 /**
@@ -72,13 +72,18 @@ export function chartDay(entries: readonly BabyEntry[], day: string, now: Date):
     const clip = clipToDay(entry, day, now, bounds);
     if (!clip) continue;
     if (entry.kind === "SLEEP") {
-      const night = isNightSleep(entry.startedAt, readBabyDetails("SLEEP", entry.details).details.night);
-      row.sleep.push({ ...clip, night });
-      // Time awake inside a sleep is not placed, so each day keeps its share of it.
+      // A nap still asleep at half past six is two blocks: the nap, then the night.
+      const nightAt = sleepNightBegins(entry, now);
+      const blocks = splitAtNight(clip, nightAt === null ? null : (nightAt.getTime() - start) / 3_600_000);
+      // Time awake inside a sleep is not placed, so each block keeps its share of it.
       const span = endOf(entry, now).getTime() - entry.startedAt.getTime();
-      const hours = (clip.to - clip.from) * (span > 0 ? sleptMs(entry, now) / span : 1);
-      if (night) row.nightHours += hours;
-      else row.napHours += hours;
+      const share = span > 0 ? sleptMs(entry, now) / span : 1;
+      for (const block of blocks) {
+        row.sleep.push(block);
+        const hours = (block.to - block.from) * share;
+        if (block.night) row.nightHours += hours;
+        else row.napHours += hours;
+      }
       continue;
     }
     // A feed belongs to the day it began on, not to every day its timer touched.
@@ -216,19 +221,19 @@ export type Night = { day: string; bed: number | null; wake: number | null };
 export function nightOf(entries: readonly BabyEntry[], day: string, now: Date): Night {
   const noon = dayBounds(day).start.getTime() + 12 * 3_600_000;
   const nextNoon = dayBounds(shiftDay(day, 1)).start.getTime() + 12 * 3_600_000;
-  const sleeps = entries.filter(
-    (entry) =>
-      entry.kind === "SLEEP" &&
-      entry.startedAt.getTime() >= noon &&
-      entry.startedAt.getTime() < nextNoon &&
-      isNightSleep(entry.startedAt, readBabyDetails("SLEEP", entry.details).details.night),
-  );
+  // A sleep counts from where its night begins: a nap from 18:15 that carried on into the
+  // night went to bed, for the night, at half past six.
+  const sleeps = entries.flatMap((entry) => {
+    if (entry.kind !== "SLEEP") return [];
+    const night = sleepNightBegins(entry, now)?.getTime();
+    return night !== undefined && night >= noon && night < nextNoon ? [{ entry, night }] : [];
+  });
   if (sleeps.length === 0) return { day, bed: null, wake: null };
   const start = dayBounds(day).start.getTime();
   const morning = dayBounds(shiftDay(day, 1)).start.getTime();
-  const bed = Math.min(...sleeps.map((entry) => entry.startedAt.getTime()));
-  const running = sleeps.some((entry) => entry.endedAt === null);
-  const wake = running ? null : Math.max(...sleeps.map((entry) => endOf(entry, now).getTime()));
+  const bed = Math.min(...sleeps.map(({ night }) => night));
+  const running = sleeps.some(({ entry }) => entry.endedAt === null);
+  const wake = running ? null : Math.max(...sleeps.map(({ entry }) => endOf(entry, now).getTime()));
   return {
     day,
     bed: (bed - start) / 3_600_000,

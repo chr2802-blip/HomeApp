@@ -90,8 +90,8 @@ export const BABY = {
   kindOfSleep: { EN: "Kind of sleep", DA: "Slags søvn" },
   automatic: { EN: "Automatic", DA: "Automatisk" },
   automaticHint: {
-    EN: "Automatic is night from {from}:00 to {until}:00, by when the sleep started.",
-    DA: "Automatisk er nat fra kl. {from} til {until}, ud fra hvornår søvnen startede.",
+    EN: "Automatic is night from {from} to {until}. A nap still going at {from} turns into the night.",
+    DA: "Automatisk er nat fra kl. {from} til {until}. En lur, der varer over kl. {from}, bliver til nat derfra.",
   },
   time: { EN: "Time", DA: "Tidspunkt" },
   started: { EN: "Started", DA: "Startede" },
