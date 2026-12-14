@@ -33,11 +33,21 @@ export const MAX_BABY_NAME_LENGTH = 60;
 
 /**
  * Sleep that starts in this stretch of the household's day is night sleep, and anything
- * else a nap — unless somebody said otherwise (`SleepDetails.night`). Seven in the
- * evening to seven in the morning is when most families put a baby down for the night.
+ * else a nap — unless somebody said otherwise (`SleepDetails.night`). Half past six in the
+ * evening (by the household's choice, 2026-12-14) to seven in the morning. Hours as a
+ * fraction, so 18.5 is 18:30; `NIGHT_FROM`/`NIGHT_UNTIL` are the same written as a clock.
+ * A nap still asleep at `NIGHT_FROM_HOUR` turns into the night there (`nightBeginsAt`).
  */
-export const NIGHT_FROM_HOUR = 19;
+export const NIGHT_FROM_HOUR = 18.5;
 export const NIGHT_UNTIL_HOUR = 7;
+
+/** An hour of the day as a fraction, written "HH:mm". */
+function clockOfHour(hour: number): string {
+  const minutes = Math.round(hour * 60);
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+export const NIGHT_FROM = clockOfHour(NIGHT_FROM_HOUR);
+export const NIGHT_UNTIL = clockOfHour(NIGHT_UNTIL_HOUR);
 
 const seconds = z.number().int().min(0).max(MAX_SIDE_SECONDS).catch(0);
 
@@ -156,15 +166,61 @@ export function feedMethodOf(entry: BabyEntry): FeedMethod | null {
 }
 
 /**
- * Whether a sleep is night sleep: the override where somebody chose, and otherwise
- * whether it started between `NIGHT_FROM_HOUR` and `NIGHT_UNTIL_HOUR` on the household's
- * clock. Decided by when it *started*, so a sleep from 18:30 to 06:00 is a long nap the
- * household can correct, rather than changing its mind as the clock passes seven.
+ * Whether a sleep *started* as night sleep: the override where somebody chose, and
+ * otherwise whether it started between `NIGHT_FROM_HOUR` and `NIGHT_UNTIL_HOUR` on the
+ * household's clock. A sleep that started as a nap can still turn into the night partway
+ * through — `nightBeginsAt` says where.
  */
 export function isNightSleep(startedAt: Date, override: boolean | null): boolean {
   if (override !== null) return override;
   const hour = hourInZone(startedAt);
   return hour >= NIGHT_FROM_HOUR || hour < NIGHT_UNTIL_HOUR;
+}
+
+/**
+ * Where in a sleep from `startedAt` to `end` the night begins, as an instant: `startedAt`
+ * for a sleep that is night all through, null for one that is a nap all through, and
+ * otherwise `NIGHT_FROM_HOUR` on the day it started — a nap from 18:15 still asleep at
+ * 23:00 is a quarter hour of nap and the rest night (by the household's choice,
+ * 2026-12-14). Only the evening splits: a night sleep running past seven in the morning
+ * stays night, so a lie-in never becomes a nap. An override is the whole sleep's.
+ */
+export function nightBeginsAt(startedAt: Date, end: Date, override: boolean | null): Date | null {
+  if (isNightSleep(startedAt, override)) return startedAt;
+  if (override !== null) return null;
+  // Between seven and half past six no clock change falls, so the wall-clock hours are real ones.
+  const evening = startedAt.getTime() + (NIGHT_FROM_HOUR - hourInZone(startedAt)) * 3_600_000;
+  return end.getTime() > evening ? new Date(evening) : null;
+}
+
+/** `nightBeginsAt` for a stored sleep, a running one cut at `now`. */
+export function sleepNightBegins(entry: BabyEntry, now: Date): Date | null {
+  return nightBeginsAt(entry.startedAt, endOf(entry, now), readBabyDetails("SLEEP", entry.details).details.night);
+}
+
+/** Whether a sleep is mostly night — what one word for the whole of it says. */
+export function isMostlyNight(entry: BabyEntry, now: Date): boolean {
+  const night = sleepNightBegins(entry, now);
+  if (!night) return false;
+  const end = endOf(entry, now).getTime();
+  return end - night.getTime() >= night.getTime() - entry.startedAt.getTime();
+}
+
+/**
+ * A stretch of a sleep (hours from some midnight, as `clipToDay` gives) cut where the night
+ * begins: the nap part first, then the night part, either left out where it is empty.
+ * `nightAt` is the same kind of hour as `from` and `to`, or null for no night at all.
+ */
+export function splitAtNight(
+  clip: { from: number; to: number },
+  nightAt: number | null,
+): { from: number; to: number; night: boolean }[] {
+  if (nightAt === null || nightAt >= clip.to) return [{ ...clip, night: false }];
+  if (nightAt <= clip.from) return [{ ...clip, night: true }];
+  return [
+    { from: clip.from, to: nightAt, night: false },
+    { from: nightAt, to: clip.to, night: true },
+  ];
 }
 
 /** Seconds fed on one side, counting a timer running on it now. */

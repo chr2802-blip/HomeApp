@@ -4,7 +4,7 @@ import { BABY } from "./copy/baby";
 import { readInZone } from "./time";
 import {
   endOf,
-  isNightSleep,
+  isMostlyNight,
   isRunning,
   readBabyDetails,
   sideSeconds,
@@ -52,7 +52,7 @@ export function describeEntry(entry: BabyEntry, language: HomeLanguage, now: Dat
 
   switch (read.kind) {
     case "SLEEP": {
-      const night = isNightSleep(entry.startedAt, read.details.night);
+      const night = isMostlyNight(entry, now);
       const kind = say(night ? BABY.nightSleep : BABY.nap);
       const slept = durationWords(sleptMs(entry, now), language);
       const awake = read.details.awake > 0 ? ` · ${say(BABY.awakeFor, { time: durationWords(read.details.awake * 1000, language) })}` : "";

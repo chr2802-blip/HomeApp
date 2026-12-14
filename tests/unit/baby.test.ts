@@ -4,6 +4,8 @@ import {
   diapersOn,
   entriesOn,
   isNightSleep,
+  nightBeginsAt,
+  splitAtNight,
   lastBreastSide,
   lastFeed,
   readBabyDetails,
@@ -53,13 +55,45 @@ describe("isNightSleep", () => {
     expect(isNightSleep(at("2026-11-24T04:00:00Z"), null)).toBe(true); // 05:00
     expect(isNightSleep(at("2026-11-24T06:00:00Z"), null)).toBe(false); // 07:00
     expect(isNightSleep(at("2026-11-24T12:00:00Z"), null)).toBe(false); // 13:00
-    expect(isNightSleep(at("2026-11-24T17:59:00Z"), null)).toBe(false); // 18:59
-    expect(isNightSleep(at("2026-11-24T18:00:00Z"), null)).toBe(true); // 19:00
+    expect(isNightSleep(at("2026-11-24T17:29:00Z"), null)).toBe(false); // 18:29
+    expect(isNightSleep(at("2026-11-24T17:30:00Z"), null)).toBe(true); // 18:30
   });
 
   it("lets somebody's choice win", () => {
     expect(isNightSleep(at("2026-11-24T12:00:00Z"), true)).toBe(true);
     expect(isNightSleep(at("2026-11-23T21:00:00Z"), false)).toBe(false);
+  });
+});
+
+describe("nightBeginsAt", () => {
+  it("turns a nap still asleep at half past six into the night from there", () => {
+    // 18:15 to 23:00: a quarter hour of nap, the rest night.
+    expect(nightBeginsAt(at("2026-11-24T17:15:00Z"), at("2026-11-24T22:00:00Z"), null)).toEqual(at("2026-11-24T17:30:00Z"));
+  });
+
+  it("leaves a nap that ended before half past six a nap, and a night all night", () => {
+    expect(nightBeginsAt(at("2026-11-24T12:00:00Z"), at("2026-11-24T17:29:00Z"), null)).toBeNull();
+    expect(nightBeginsAt(at("2026-11-24T19:00:00Z"), at("2026-11-25T07:00:00Z"), null)).toEqual(at("2026-11-24T19:00:00Z"));
+  });
+
+  it("splits only the evening: a lie-in past seven stays night", () => {
+    expect(nightBeginsAt(at("2026-11-25T04:00:00Z"), at("2026-11-25T07:30:00Z"), null)).toEqual(at("2026-11-25T04:00:00Z"));
+  });
+
+  it("lets somebody's choice decide the whole sleep", () => {
+    expect(nightBeginsAt(at("2026-11-24T17:15:00Z"), at("2026-11-24T22:00:00Z"), false)).toBeNull();
+    expect(nightBeginsAt(at("2026-11-24T12:00:00Z"), at("2026-11-24T13:00:00Z"), true)).toEqual(at("2026-11-24T12:00:00Z"));
+  });
+});
+
+describe("splitAtNight", () => {
+  it("cuts a stretch into the nap and the night", () => {
+    expect(splitAtNight({ from: 18.25, to: 23 }, 18.5)).toEqual([
+      { from: 18.25, to: 18.5, night: false },
+      { from: 18.5, to: 23, night: true },
+    ]);
+    expect(splitAtNight({ from: 12, to: 14 }, null)).toEqual([{ from: 12, to: 14, night: false }]);
+    expect(splitAtNight({ from: 0, to: 6 }, -5.5)).toEqual([{ from: 0, to: 6, night: true }]);
   });
 });
 

@@ -640,7 +640,9 @@ async function furnishBaby(
       method: "BREAST", left: left * 60, right: right * 60, running: null, runningSince: null, lastSide,
     });
 
-    add({ kind: "SLEEP", startedAt: at(day, 19.5 + j), endedAt: at(shiftDay(day, 1), 6.25 + j), details: { night: null } });
+    // Yesterday's evening nap ran on into the night: a quarter hour of nap, then night from 18:30.
+    const bedtime = back === 1 ? 18.25 : 19.5 + j;
+    add({ kind: "SLEEP", startedAt: at(day, bedtime), endedAt: at(shiftDay(day, 1), 6.25 + j), details: { night: null } });
     for (const [from, to] of [[9.6, 10.6], [12.75, 14.25], [16.5, 17.1]] as const) {
       add({ kind: "SLEEP", startedAt: at(day, from + j), endedAt: at(day, to + j), details: { night: null } });
     }

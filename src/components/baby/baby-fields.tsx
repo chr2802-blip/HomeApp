@@ -11,8 +11,8 @@ import {
   MAX_BOTTLE_ML,
   MAX_FOOD_LENGTH,
   MAX_NOTE_LENGTH,
-  NIGHT_FROM_HOUR,
-  NIGHT_UNTIL_HOUR,
+  NIGHT_FROM,
+  NIGHT_UNTIL,
   readBabyDetails,
   type BabyEntry,
   type BottleDetails,
@@ -175,7 +175,7 @@ export function SleepFields({ entry, now }: { entry?: BabyEntry; now: Date }) {
           ]}
         />
         <p className="text-xs text-slate-500">
-          {say(BABY.automaticHint, { from: NIGHT_FROM_HOUR, until: String(NIGHT_UNTIL_HOUR).padStart(2, "0") })}
+          {say(BABY.automaticHint, { from: NIGHT_FROM, until: NIGHT_UNTIL })}
         </p>
       </div>
       <NoteField value={entry?.note} />
