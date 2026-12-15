@@ -69,7 +69,7 @@ const TENANCY = [
        * A wardrobe is a person's own and carries no homeId: homeDb refuses it, and
        * ownDb(userId) carries the owner into every query instead.
        */
-      selector: "MemberExpression[object.name='prisma'][property.name=/^(wardrobeItem)$/]",
+      selector: "MemberExpression[object.name='prisma'][property.name=/^(wardrobeItem|knitProject|knitYarn|knitCounter|knitCountLog|knitNeedle)$/]",
       message:
         "Read somebody's wardrobe through ownDb(user.id), which carries the owner into every query. prisma.wardrobeItem here would show one person another's clothes.",
     },

@@ -19,7 +19,7 @@
  * Alex (an admin everywhere) and Sam (a member) are in all three; both log in with
  * `DEMO_PASSWORD`. Refuses any database that is not on this machine.
  */
-import { PrismaClient, type Prisma, type HomeLanguage, type PantryCategory, type ListGrouping, type PantryMeasure, type ShopAisle } from "@prisma/client";
+import { PrismaClient, type Prisma, type HomeLanguage, type PantryCategory, type ListGrouping, type PantryMeasure, type ShopAisle, type NeedleKind } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { createHash } from "crypto";
 import { pantryKey } from "../src/lib/pantry";
@@ -293,6 +293,92 @@ const DEMO_WARDROBE = [
   { name: "Silketørklæde", kind: "ACCESSORY", season: "ALL_YEAR", occasion: "BOTH", price: 349, boughtOn: null },
 ] as const;
 
+/**
+ * Alex's knitting, a person's own like the wardrobe: one project on the needles with
+ * yarn from two dye lots of one colour (the warning) and a counter part way to its
+ * target, one planned in ten days on a needle the first is still using (the clash), and
+ * one finished.
+ */
+async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
+  const today = todayInZone();
+  const projects: {
+    name: string;
+    needles: { size: number; kind: NeedleKind; lengthCm: number | null }[];
+    startedOn: string | null;
+    finishedOn: string | null;
+    otherCost: number | null;
+    patternUrl: string | null;
+    yarns: { name: string; color: string | null; batch: string | null; skeins: number; pricePerSkein: number | null }[];
+    counters: { name: string; count: number; target: number | null }[];
+  }[] = [
+    {
+      name: "Raglansweater",
+      needles: [
+        { size: 350, kind: "CIRCULAR", lengthCm: 80 },
+        { size: 400, kind: "CIRCULAR", lengthCm: 80 },
+        { size: 350, kind: "DPN", lengthCm: null },
+      ],
+      startedOn: shiftDay(today, -23),
+      finishedOn: null,
+      otherCost: 4500,
+      patternUrl: "https://example.com/raglansweater",
+      yarns: [
+        { name: "Isager Alpaca 2", color: "Lys grå 2s", batch: "1184", skeins: 4, pricePerSkein: 5495 },
+        { name: "Isager Alpaca 2", color: "Lys grå 2s", batch: "1191", skeins: 2, pricePerSkein: 5495 },
+        { name: "Isager Silk Mohair", color: "Lys grå 2s", batch: null, skeins: 3, pricePerSkein: 6995 },
+      ],
+      counters: [
+        { name: "Ærme · indtagning", count: 7, target: 11 },
+        { name: "Rib", count: 0, target: null },
+      ],
+    },
+    {
+      name: "Sophie Scarf",
+      needles: [{ size: 400, kind: "CIRCULAR", lengthCm: 80 }],
+      startedOn: shiftDay(today, 10),
+      finishedOn: shiftDay(today, 40),
+      otherCost: null,
+      patternUrl: null,
+      yarns: [{ name: "Sandnes Tynn Merinoull", color: "4036 Rosa", batch: null, skeins: 2, pricePerSkein: null }],
+      counters: [{ name: "Omgange", count: 0, target: null }],
+    },
+    {
+      name: "Babyhue",
+      needles: [{ size: 300, kind: "DPN", lengthCm: null }],
+      startedOn: shiftDay(today, -60),
+      finishedOn: shiftDay(today, -52),
+      otherCost: null,
+      patternUrl: null,
+      yarns: [{ name: "Drops Baby Merino", color: "Pudder", batch: "45201", skeins: 1, pricePerSkein: 2895 }],
+      counters: [{ name: "Omgange", count: 42, target: 42 }],
+    },
+  ];
+  for (const { yarns, counters, needles, ...project } of projects) {
+    await prisma.knitProject.create({
+      data: {
+        ...project,
+        ownerId,
+        yarns: { create: yarns.map((yarn) => ({ ...yarn, ownerId })) },
+        needles: { create: needles.map((needle) => ({ ...needle, ownerId })) },
+        counters: {
+          // A press every quarter hour up to now, so the log and "last counted" have a past.
+          create: counters.map((counter) => ({
+            ...counter,
+            ownerId,
+            log: {
+              create: Array.from({ length: counter.count }, (_, index) => ({
+                ownerId,
+                count: index + 1,
+                at: new Date(Date.now() - (counter.count - index) * 15 * 60_000),
+              })),
+            },
+          })),
+        },
+      },
+    });
+  }
+}
+
 export async function seedDemo(prisma: PrismaClient) {
   // Its own, and only its own: the homes by name and the people by address. Deleting a
   // home cascades to everything in it; deleting a person cascades to their memberships.
@@ -345,6 +431,7 @@ export async function seedDemo(prisma: PrismaClient) {
   // A wardrobe is a person's own and follows them into every home, so it is seeded once,
   // for Alex: a piece of each kind, some with price and date, some without.
   await prisma.wardrobeItem.createMany({ data: DEMO_WARDROBE.map((piece) => ({ ...piece, ownerId: alex.id })) });
+  await furnishKnitting(prisma, alex.id);
   return { people, homes };
 }
 

@@ -540,7 +540,9 @@ one for every file both match — so any block that sets it spreads `TENANCY` fi
 `tests/unit/lint-rules.test.ts` lints a line as a page and asks for the error.
 
 **A person's own things go through `ownDb(userId)`** (`src/lib/own-db.ts`), the same
-shape over `ownerId`: a wardrobe is whoever wears it, whichever home is on screen.
+shape over `ownerId`: a wardrobe is whoever wears it, whichever home is on screen,
+and knitting (projects, their yarn, needles, counters and the counters' log) is whoever
+knits it.
 `homeDb` refuses such a model (`refuse: true` in `NO_HOME_ID`), a lint rule rejects
 `prisma.wardrobeItem` in pages and actions, and `tests/unit/own-db.test.ts` fails if a
 model gains an `ownerId` without being listed in `OWNED_MODELS`. A picture on one is
@@ -2108,6 +2110,13 @@ Rename the folder so it sorts last before applying it.
 (P3015) — then make the folder and write the SQL (with the RLS line) into it. A partial
 `migration.sql` applied by `migrate deploy` leaves the dev database marked failed (P3009):
 `prisma migrate resolve --rolled-back <name>` clears it.
+
+**Rewriting a migration that is not yet pushed but already applied locally** (dropping its
+tables and its `_prisma_migrations` row, then regenerating it under the same name) leaves
+the test templates (`homehub_test`, `homehub_e2e`) holding the old version: they know a
+migration by name and never apply it again, and the integration suite fails with bare
+`PrismaClientKnownRequestError`s on the new tables. Drop the template databases and the
+suites rebuild them.
 
 Migrations run inside the production build (`prisma migrate deploy`). A bad migration
 therefore presents as a failed build, on a commit already on `main`, and there is no

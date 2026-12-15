@@ -1,5 +1,5 @@
 /**
- * Stand-ins for the first look at the wardrobe and knitting tabs, before anything is
+ * Stand-ins for the first look at the wardrobe tab, before anything is
  * stored. Replaced by the database in the next step; nothing reads this but those pages.
  */
 export type DemoItem = { id: string; name: string; kind: string; emoji: string; tint: string; price: number; worn: number };
@@ -33,10 +33,6 @@ export const DEMO_WEEK = [
   { day: "Søndag 6.", outfit: null },
 ];
 
-export const DEMO_PROJECTS = [
-  { id: "p1", name: "Sophie Scarf", yarn: "Sandnes Tynn Merinoull", needles: "4 mm", progress: 0.65, emoji: "🧣", tint: "#ecd6de" },
-  { id: "p2", name: "Raglansweater", yarn: "Isager Alpaca 2", needles: "3,5 mm", progress: 0.2, emoji: "🧶", tint: "#d5dde8" },
-];
 
 export function demoItem(id: string): DemoItem {
   return DEMO_ITEMS.find((item) => item.id === id)!;

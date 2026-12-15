@@ -8,7 +8,7 @@ import { prisma } from "./prisma";
  * own" is a decision, not a column: `User.activeHomeId` is a column too.
  * `tests/unit/own-db.test.ts` holds every model with an `ownerId` to this list.
  */
-export const OWNED_MODELS = ["WardrobeItem"] as const;
+export const OWNED_MODELS = ["WardrobeItem", "KnitProject", "KnitYarn", "KnitCounter", "KnitCountLog", "KnitNeedle"] as const;
 const OWNED = new Set<string>(OWNED_MODELS);
 
 const FILTERED = new Set([

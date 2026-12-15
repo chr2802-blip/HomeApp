@@ -128,6 +128,7 @@ export async function sweepUnclaimedPhotos(homeId: string) {
       pantryItems: { none: {} },
       milestones: { none: {} },
       wardrobeItems: { none: {} },
+      knitProjects: { none: {} },
       users: { none: {} },
     },
     select: { id: true },
