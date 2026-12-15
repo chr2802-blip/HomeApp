@@ -25,6 +25,8 @@ export const DATE = {
   /** An instant with the time of day, for admin and reminder timestamps. */
   dayAndTime: { EN: "d MMM 'at' HH:mm", DA: "d. MMM 'kl.' HH:mm" },
   dayTime: { EN: "d MMM HH:mm", DA: "d. MMM HH:mm" },
+  /** A time of day alone. */
+  time: { EN: "HH:mm", DA: "HH:mm" },
 } as const satisfies Record<string, Phrase>;
 
 export const DUE = {

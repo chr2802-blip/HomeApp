@@ -193,6 +193,11 @@ model User {
   babyMilestones    BabyMilestone[]
   babyGrowth        BabyGrowth[]
   wardrobeItems     WardrobeItem[]
+  knitProjects      KnitProject[]
+  knitYarns         KnitYarn[]
+  knitCounters      KnitCounter[]
+  knitCountLog      KnitCountLog[]
+  knitNeedles       KnitNeedle[]
 
   @@index([activeHomeId])
   @@index([photoId])
@@ -401,12 +406,12 @@ model NemligChoice {
 }
 
 model ListItem {
-  id            String  @id @default(cuid())
+  id            String   @id @default(cuid())
   listId        String
   text          String
-  amount        Int     @default(1)
-  done          Boolean @default(false)
-  position      Int     @default(0)
+  amount        Int      @default(1)
+  done          Boolean  @default(false)
+  position      Int      @default(0)
   /**
    * Who ticked it off, on a shared list where that is worth knowing. Null on anything
    * still open, and cleared again when somebody puts it back — it answers "who is
@@ -969,12 +974,12 @@ model Photo {
    * things holding them in one statement, and Postgres checks Restrict the instant the
    * referenced row goes. SetNull has no such ordering to get wrong.
    */
-  homes       Home[]          @relation("HomePhoto")
-  lists       List[]
-  tasks       Task[]
-  recipes     Recipe[]
-  pantryItems PantryItem[]
-  milestones  BabyMilestone[]
+  homes         Home[]          @relation("HomePhoto")
+  lists         List[]
+  tasks         Task[]
+  recipes       Recipe[]
+  pantryItems   PantryItem[]
+  milestones    BabyMilestone[]
   /**
    * The people using this one as their own picture. A person is not home-scoped and
    * this picture is, so the two disagree: somebody in three homes has their picture
@@ -983,8 +988,9 @@ model Photo {
    * all the same, or the sweep below would count an avatar as an upload nobody
    * finished and delete it an hour after it was chosen.
    */
-  users       User[]          @relation("UserPhoto")
+  users         User[]          @relation("UserPhoto")
   wardrobeItems WardrobeItem[]
+  knitProjects  KnitProject[]
 
   @@index([homeId])
   // The sweep for unreferenced uploads asks for one home's oldest pictures.
@@ -1269,4 +1275,137 @@ enum WardrobeOccasion {
   WORK
   LEISURE
   BOTH
+}
+
+/**
+ * A knitting project. A person's own, like a wardrobe: it hangs off `ownerId`, carries no
+ * `homeId`, and is read and written through `ownDb(userId)`.
+ * **Whether it is started or finished is read from the two days and stored nowhere else**
+ * (`projectStatus`): no `startedOn` is "not started", a `finishedOn` is "finished". A
+ * status column beside them would be a second answer to the same question.
+ */
+model KnitProject {
+  id         String   @id @default(cuid())
+  ownerId    String
+  name       String
+  /// Where the pattern is, as a web address. Null is "not said".
+  patternUrl String?
+  /// "yyyy-MM-dd", like MealPlan.date, and may be ahead of today: a planned project's
+  /// days are the period its needles are taken. Null is "not said".
+  startedOn  String?
+  finishedOn String?
+  /// Øre, for anything bought beside the yarn (buttons, the pattern). Null is nothing.
+  otherCost  Int?
+  notes      String?
+  photoId    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  owner    User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  photo    Photo?        @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  yarns    KnitYarn[]
+  counters KnitCounter[]
+  needles  KnitNeedle[]
+
+  @@index([ownerId])
+}
+
+/**
+ * One yarn bought for a project: what it is, its colour and dye lot, how many skeins and
+ * what one cost. The project's yarn price is skeins × price, summed — worked out, never
+ * stored. Carries `ownerId` itself, so `ownDb` scopes it without a join.
+ */
+model KnitYarn {
+  id            String   @id @default(cuid())
+  ownerId       String
+  projectId     String
+  name          String
+  color         String?
+  /// The dye lot ("parti"). Two skeins of one colour from two lots can show in the work.
+  batch         String?
+  skeins        Int      @default(1)
+  /// Øre per skein. Null is "not said", not free.
+  pricePerSkein Int?
+  createdAt     DateTime @default(now())
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project KnitProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([projectId])
+}
+
+/**
+ * A row counter on a project: a name, the count, and optionally the number it is counting
+ * to ("11 omgange"). The count is stored, so it reads the same on every device and
+ * survives the phone closing the app.
+ */
+model KnitCounter {
+  id        String   @id @default(cuid())
+  ownerId   String
+  projectId String
+  name      String
+  count     Int      @default(0)
+  target    Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner   User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project KnitProject    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  log     KnitCountLog[]
+
+  @@index([ownerId])
+  @@index([projectId])
+}
+
+/**
+ * One press on a counter: the number it landed on and when the thumb pressed it — the
+ * phone's moment, not the server's, so a press sent late from somewhere with no signal is
+ * logged when it happened. It answers "when did I last count", which `count` cannot;
+ * `count` stays the answer to "where am I". A press that changed nothing writes nothing.
+ */
+model KnitCountLog {
+  id        String   @id @default(cuid())
+  ownerId   String
+  counterId String
+  count     Int
+  at        DateTime
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  counter KnitCounter @relation(fields: [counterId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([counterId, at])
+}
+
+/**
+ * A needle a project uses: its size, its kind and, for a circular, the cable's length.
+ * Structured rather than the pattern's own wording, because the one question asked of it
+ * is "is this needle already on another project in the same days" (`needleClashes`), and
+ * free text cannot be compared.
+ */
+model KnitNeedle {
+  id        String     @id @default(cuid())
+  ownerId   String
+  projectId String
+  /// Hundredths of a millimetre: 3,25 mm is 325, so every size a needle is sold in is whole.
+  size      Int
+  kind      NeedleKind
+  /// Centimetres of cable or needle. Null is "not said", which clashes with any length.
+  lengthCm  Int?
+  createdAt DateTime   @default(now())
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project KnitProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([projectId])
+}
+
+/// What kind of needle. A fixed list: the clash check compares it.
+enum NeedleKind {
+  CIRCULAR
+  DPN
+  STRAIGHT
+  INTERCHANGEABLE
 }

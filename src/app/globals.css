@@ -1843,3 +1843,21 @@ h1,
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * The knitting counter's number gives a small hop on every row counted, so a press is
+ * seen landing even with eyes half on the needles. Played once per press (the element
+ * is keyed by the press), never looping.
+ */
+@keyframes knit-bump {
+  from {
+    scale: 1.12;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+.animate-knit-bump {
+  animation: knit-bump var(--dur-base) var(--ease-spring) both;
+}
