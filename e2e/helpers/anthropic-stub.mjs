@@ -155,8 +155,31 @@ function sortedGoods(sent) {
   return { goods: lines.map((_, index) => ({ index, category: "SAUCES" })) };
 }
 
+/**
+ * The fourth: a knitting pattern read into steps (`src/lib/knit-read.ts`), told apart by
+ * its schema's `isPattern`. The same three steps whatever PDF was sent — what is under
+ * test is the wiring: the PDF sent, the steps stored, a size's numbers drawn.
+ */
+const KNIT_STEPS = {
+  isPattern: true,
+  sizes: ["S", "M", "L"],
+  steps: [
+    { section: "Halskant", text: "Slå {0} m op.", values: [["88", "96", "104"]], countSlot: null, countFixed: null, countWhat: null },
+    {
+      section: "Bærestykke",
+      text: "Gentag udtagningsomgangen i alt {0} gange.",
+      values: [["3", "4", "5"]],
+      countSlot: 0,
+      countFixed: null,
+      countWhat: "gange",
+    },
+    { section: "Krop", text: "Strik glatstrik i 30 cm.", values: [], countSlot: null, countFixed: null, countWhat: null },
+  ],
+};
+
 function answer(sent) {
   if (sent.includes("--- GOODS ---")) return sortedGoods(sent);
+  if (sent.includes("isPattern")) return KNIT_STEPS;
 
   // Only the importer's schema names `isRecipe`, so its presence in the request is what
   // says which of the two questions this is.

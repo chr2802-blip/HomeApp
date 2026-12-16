@@ -296,6 +296,72 @@ const DEMO_WARDROBE = [
 ] as const;
 
 /**
+ * The raglan pattern read into steps, as `readKnitPattern` would answer it — so the demo
+ * shows steps, sizes and a step's count without a model call.
+ */
+const RAGLAN_READING = {
+  v: 1,
+  sizes: ["XS", "S", "M", "L", "XL"],
+  steps: [
+    { section: "Halskant", text: "Slå {0} m op på rundpind 3,5 mm.", values: [["96", "100", "104", "108", "112"]], count: null, what: null },
+    { section: "Halskant", text: "Strik rib (1 r, 1 vr) rundt i 3 cm.", values: [], count: null, what: null },
+    {
+      section: "Halskant",
+      text: "Skift til rundpind 4 mm og strik 1 omg ret, samtidig med at der tages 8 m ud jævnt fordelt.",
+      values: [],
+      count: null,
+      what: null,
+    },
+    {
+      section: "Bærestykke",
+      text: "Sæt 4 mærker til raglan: 18 m (ærme), 34 m (forstykke), 18 m (ærme), 34 m (bagstykke).",
+      values: [],
+      count: null,
+      what: null,
+    },
+    {
+      section: "Bærestykke",
+      text: "Omg 1: *Strik til 1 m før mærket, 1 omslag, 2 r, 1 omslag*, gentag fra * til * omg rundt (= 8 udtagninger).\nOmg 2: Strik ret, omslagene strikkes drejet.\nGentag omg 1-2 i alt {0} gange. Der er nu {1} m på pinden.",
+      values: [
+        ["22", "23", "24", "26", "27"],
+        ["280", "292", "304", "324", "336"],
+      ],
+      count: { slot: 0 },
+      what: "gange",
+    },
+    {
+      section: "Del arbejdet",
+      text: "Strik til første mærke. Sæt ærmets m på en tråd, slå 8 m op under ærmet, strik forstykket, sæt det andet ærme på en tråd, slå 8 m op, strik bagstykket.",
+      values: [],
+      count: null,
+      what: null,
+    },
+    {
+      section: "Krop",
+      text: "Strik glatstrik rundt til arbejdet måler {0} cm fra delingen, eller til ønsket længde.",
+      values: [["30", "31", "32", "33", "34"]],
+      count: null,
+      what: null,
+    },
+    { section: "Krop", text: "Skift til rundpind 3,5 mm og strik rib i 5 cm. Luk løst af i rib.", values: [], count: null, what: null },
+    {
+      section: "Ærmer",
+      text: "Sæt ærmets m på strømpepinde 4 mm og saml 8 m op under ærmet. Strik glatstrik rundt i 4 cm.",
+      values: [],
+      count: null,
+      what: null,
+    },
+    {
+      section: "Ærmer",
+      text: "Indtagning: 2 r sm, strik til 3 m før omg-start, ssk, 1 r. Gentag indtagningen hver 8. omg i alt 11 gange.",
+      values: [],
+      count: { fixed: 11 },
+      what: "gange",
+    },
+  ],
+};
+
+/**
  * Alex's knitting, a person's own like the wardrobe: one project on the needles with
  * yarn from two dye lots of one colour (the warning) and a counter part way to its
  * target, one planned in ten days on a needle the first is still using (the clash), and
@@ -311,7 +377,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
     otherCost: number | null;
     patternUrl: string | null;
     yarns: { name: string; color: string | null; batch: string | null; skeins: number; pricePerSkein: number | null }[];
-    counters: { name: string; count: number; target: number | null }[];
+    counters: { name: string; count: number; target: number | null; step?: number }[];
   }[] = [
     {
       name: "Raglansweater",
@@ -330,7 +396,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
         { name: "Isager Silk Mohair", color: "Lys grå 2s", batch: null, skeins: 3, pricePerSkein: 6995 },
       ],
       counters: [
-        { name: "Ærme · indtagning", count: 7, target: 11 },
+        { name: "Trin 10: Ærmer", count: 7, target: 11, step: 9 },
         { name: "Rib", count: 0, target: null },
       ],
     },
@@ -367,6 +433,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
       size: pdf.length,
       partCount: partCountFor(pdf.length),
       complete: true,
+      reading: RAGLAN_READING,
       parts: {
         create: Array.from({ length: partCountFor(pdf.length) }, (_, index) => ({
           ownerId,
@@ -400,7 +467,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
     await prisma.knitProject.create({
       data: {
         ...project,
-        ...(raglan ? { patternId: pattern.id, markPage: 2, markY: 0.257 } : {}),
+        ...(raglan ? { patternId: pattern.id, markPage: 2, markY: 0.257, size: 2, step: 9 } : {}),
         ownerId,
         yarns: { create: yarns.map((yarn) => ({ ...yarn, ownerId })) },
         needles: { create: needles.map((needle) => ({ ...needle, ownerId })) },

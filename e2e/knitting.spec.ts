@@ -128,3 +128,49 @@ test("a share the service worker did not catch says so, and offers the picker", 
   await expect(page.getByText("The file did not come through.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add a pattern" })).toBeVisible();
 });
+
+test("a pattern is read into steps, followed in a size, and a step counted to its number", async ({ page }) => {
+  const { simplePdf, DEMO_PATTERN_PAGES } = await import("../scripts/simple-pdf");
+
+  await openDialog(page, "New project");
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Name").fill("Raglan");
+  await sheet.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Raglan" })).toBeVisible();
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add a pattern" }).click();
+  await (await chooser).setFiles({
+    name: "Raglan.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(simplePdf(DEMO_PATTERN_PAGES)),
+  });
+  const add = page.getByRole("dialog", { name: "Add a pattern" });
+  await add.getByRole("button", { name: "Save the pattern" }).click();
+  await expect(add).toBeHidden();
+
+  // The stub (e2e/helpers/anthropic-stub.mjs) reads every PDF as the same three steps.
+  await page.getByRole("button", { name: "Read into steps" }).click();
+  const steps = page.locator('[data-knit-steps="read"]');
+  await expect(steps).toBeVisible();
+
+  await steps.getByRole("button", { name: "Begin at step 1" }).click();
+  await expect(steps.locator("[data-knit-step-text]")).toHaveText("Slå 88 (96) 104 m op.");
+  await steps.getByRole("radio", { name: "M" }).click();
+  await expect(steps.locator("[data-knit-step-text]")).toHaveText("Slå 96 m op.");
+
+  await steps.getByRole("button", { name: /Next step/ }).click();
+  await expect(steps.locator("[data-knit-step-text]")).toHaveText("Gentag udtagningsomgangen i alt 4 gange.");
+  await steps.getByRole("button", { name: "Count 4 gange" }).click();
+
+  const tap = page.locator("[data-knit-tap]");
+  await expect(page.locator("[data-knit-counter-step]")).toContainText("i alt 4 gange");
+  for (let press = 0; press < 4; press += 1) await tap.click();
+  await expect(tap).toContainText("4");
+  await page.getByRole("button", { name: /On to the next step/ }).click();
+
+  await expect(page.locator("[data-knit-step-text]")).toHaveText("Strik glatstrik i 30 cm.");
+  await page.reload();
+  await expect(page.locator("[data-knit-step]")).toHaveAttribute("data-knit-step", "2");
+  await expect(page.getByRole("radio", { name: "M" })).toHaveAttribute("aria-checked", "true");
+});

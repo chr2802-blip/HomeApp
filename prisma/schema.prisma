@@ -1308,6 +1308,11 @@ model KnitProject {
   /// hat twice is two places in one PDF. Both null is "no mark yet".
   markPage   Int?
   markY      Float?
+  /// Which of the pattern's sizes is being knitted, as an index into its reading's `sizes`.
+  /// Null is "not chosen". Cleared with the pattern, and when the pattern is read again.
+  size       Int?
+  /// The step of the pattern's reading the knitter is on, from 0. Null is "not started".
+  step       Int?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -1358,6 +1363,9 @@ model KnitCounter {
   name      String
   count     Int      @default(0)
   target    Int?
+  /// The step of the project's pattern this counter counts for, from 0 — made from that
+  /// step's "repeat 11 times" — or null for a counter the knitter made by hand.
+  step      Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1437,6 +1445,10 @@ model KnitPattern {
   size      Int
   partCount Int
   complete  Boolean  @default(false)
+  /// The pattern read into steps by the model (`src/lib/knit-reading.ts`): its sizes and
+  /// its steps, each step's numbers per size. Derived and never typed, like
+  /// `Recipe.cookSteps`; null is "not read yet". Read only through `readKnitReading`.
+  reading   Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

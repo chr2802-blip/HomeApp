@@ -25,6 +25,8 @@ import { KNIT, KNIT_PATTERN, KNIT_STATUS } from "@/lib/copy/knitting";
 import { KnitPatternAdd } from "@/components/knit-pattern-add";
 import { Chip } from "@/components/pantry-row";
 import { setKnitProjectPattern } from "@/app/actions/knit-patterns";
+import { KnitSteps } from "@/components/knit-steps";
+import { readKnitReading } from "@/lib/knit-reading";
 import { DATE } from "@/lib/copy/dates";
 import { formatOre, knitDays, mixedLots, needleClashes, needleName, pressedLabel, projectCost, projectStatus, yarnCost } from "@/lib/knitting";
 import { readDayInZone, todayInZone } from "@/lib/time";
@@ -69,7 +71,12 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
       },
       needles: { orderBy: [{ size: "asc" }, { createdAt: "asc" }] },
       pattern: {
-        select: { id: true, name: true, yarns: { select: { name: true, amount: true }, orderBy: { position: "asc" } } },
+        select: {
+          id: true,
+          name: true,
+          reading: true,
+          yarns: { select: { name: true, amount: true }, orderBy: { position: "asc" } },
+        },
       },
     },
   });
@@ -157,6 +164,7 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
           {say(KNIT_PATTERN.heading)}
         </SectionHeading>
         {project.pattern ? (
+          <>
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
             <span className="grid h-12 w-10 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--accent)_14%,white)] text-[10px] font-bold text-[var(--accent-text)]">
               PDF
@@ -173,6 +181,14 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
               {say(KNIT_PATTERN.read)}
             </ButtonLink>
           </div>
+          <KnitSteps
+            projectId={project.id}
+            patternId={project.pattern.id}
+            reading={readKnitReading(project.pattern.reading)}
+            size={project.size}
+            step={project.step}
+          />
+          </>
         ) : (
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-500">{say(KNIT_PATTERN.noneYet)}</p>

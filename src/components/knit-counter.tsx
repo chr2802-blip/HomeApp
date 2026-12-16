@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { lockScroll } from "@/lib/scroll-lock";
@@ -9,10 +10,11 @@ import { useWakeLock } from "@/components/use-wake-lock";
 import { useLanguage } from "@/components/language-provider";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
-import { KNIT } from "@/lib/copy/knitting";
 import { clampCount, pressedLabel } from "@/lib/knitting";
 import { Modal, ModalBody } from "@/components/modal";
 import { setKnitCount } from "@/app/actions/knitting";
+import { setKnitStep } from "@/app/actions/knit-patterns";
+import { KNIT, KNIT_PATTERN } from "@/lib/copy/knitting";
 
 type LogEntry = { count: number; at: number };
 type Counter = { id: string; name: string; count: number; target: number | null; updatedAt: number; log: LogEntry[] };
@@ -51,11 +53,17 @@ export function KnitCounterScreen({
   closeHref,
   counters,
   activeId,
+  step,
 }: {
   projectName: string;
   closeHref: string;
   counters: Counter[];
   activeId: string;
+  /**
+   * The pattern step the active counter counts for, filled in for the project's size, and
+   * — when it is the step the knitter is on and one follows — how to move on to the next.
+   */
+  step?: { text: string; projectId: string; index: number; canGoOn: boolean } | null;
 }) {
   const language = useLanguage();
   const say = sayIn(language);
@@ -69,6 +77,8 @@ export function KnitCounterScreen({
   const [log, setLog] = useState<LogEntry[]>(counter.log);
   const [showLog, setShowLog] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const router = useRouter();
+  const [goingOn, setGoingOn] = useState(false);
   // Presses not yet written, oldest first. Each is sent on its own, so the stored log
   // has every press and not only the last of a quick run.
   const queue = useRef<LogEntry[]>([]);
@@ -259,6 +269,29 @@ export function KnitCounterScreen({
           {say(KNIT.logTitle)}
         </button>
       </div>
+
+      {step && (
+        <div
+          className="mx-[max(1rem,env(safe-area-inset-left))] mb-2 shrink-0 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200"
+          data-knit-counter-step
+        >
+          <p className="max-h-24 overflow-y-auto text-sm leading-snug whitespace-pre-line text-slate-700">{step.text}</p>
+          {reached && step.canGoOn && (
+            <button
+              type="button"
+              disabled={goingOn}
+              onClick={async () => {
+                setGoingOn(true);
+                await setKnitStep(step.projectId, step.index + 1);
+                router.replace(closeHref);
+              }}
+              className="press-button mt-2 h-10 w-full rounded-full bg-[var(--accent)] px-4 text-sm font-medium text-white disabled:opacity-60"
+            >
+              {say(KNIT_PATTERN.onToNext)} →
+            </button>
+          )}
+        </div>
+      )}
 
       <Modal open={showLog} onClose={() => setShowLog(false)} title={`${counter.name} · ${say(KNIT.logTitle)}`} size="drawer">
         <ModalBody>

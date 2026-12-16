@@ -35,6 +35,9 @@ const { MAX_INPUT_CHARS, PREPARE_MAX_RETRIES, PREPARE_TIMEOUT_MS, prepareCookSte
   "@/lib/cook-steps"
 );
 const { NORMALIZE_MAX_RETRIES, NORMALIZE_TIMEOUT_MS, normalizeRecipe } = await import("@/lib/recipe-normalize");
+const { MAX_READ_BYTES, READ_MAX_RETRIES, READ_ROUTE_SECONDS, READ_TIMEOUT_MS, readKnitPattern } = await import(
+  "@/lib/knit-read"
+);
 const { ingredientRules, languageRules } = await import("@/lib/ingredient-line");
 const {
   sortPantryGoods,
@@ -325,14 +328,16 @@ describe("the request every reader sends", () => {
     await sortPantryGoods(["Panko"], "home");
     parse.mockResolvedValue({ ...answer("end_turn"), parsed_output: { items: [] } });
     await sortShopAisles(["Panko"], "home");
+    parse.mockResolvedValue({ ...answer("end_turn"), parsed_output: { isPattern: false, sizes: [], steps: [] } });
+    await readKnitPattern(new Uint8Array([37, 80, 68, 70]), "home");
 
-    expect(parse).toHaveBeenCalledTimes(4);
+    expect(parse).toHaveBeenCalledTimes(5);
     for (const [request] of parse.mock.calls) {
       expect(isPricedModel(request.model)).toBe(true);
       expect(request.thinking).toBeUndefined();
     }
-    const [prepare, normalize, pantry, aisle] = parse.mock.calls.map(([request]) => request);
-    for (const request of [prepare, normalize]) {
+    const [prepare, normalize, pantry, aisle, knit] = parse.mock.calls.map(([request]) => request);
+    for (const request of [prepare, normalize, knit]) {
       expect(request.model).toBe("claude-sonnet-5-5");
       expect(request.output_config.effort).toBe("low");
     }
@@ -447,6 +452,7 @@ describe("a call that failed after it was sent", () => {
     ],
     ["pantry_sort", () => sortPantryGoods(["Panko"], "home")],
     ["aisle_sort", () => sortShopAisles(["Panko"], "home")],
+    ["knit_read", () => readKnitPattern(new Uint8Array([37, 80, 68, 70]), "home")],
   ] as const;
 
   for (const [feature, read] of readers) {
@@ -473,4 +479,70 @@ describe("a call that failed after it was sent", () => {
       expect(recordAiUsage).not.toHaveBeenCalled();
     });
   }
+});
+
+describe("the knitting pattern reader", () => {
+  const pdf = new Uint8Array([37, 80, 68, 70, 45]);
+
+  it("sends the PDF itself, as a document", async () => {
+    parse.mockResolvedValue({ ...answer("end_turn"), parsed_output: { isPattern: false, sizes: [], steps: [] } });
+    await readKnitPattern(pdf, "home");
+    const [document] = parse.mock.calls[0]![0].messages[0].content;
+    expect(document).toEqual({
+      type: "document",
+      source: { type: "base64", media_type: "application/pdf", data: Buffer.from(pdf).toString("base64") },
+    });
+  });
+
+  it("refuses a PDF the API would refuse, before sending anything", async () => {
+    expect(await readKnitPattern(new Uint8Array(MAX_READ_BYTES + 1), "home")).toEqual({ ok: false, reason: "too-big" });
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it("refuses an answer cut off at max_tokens, however well it parsed", async () => {
+    parse.mockResolvedValue({
+      ...answer("max_tokens"),
+      parsed_output: { isPattern: true, sizes: [], steps: [{ text: "Slå 80 m op.", values: [] }] },
+    });
+    expect(await readKnitPattern(pdf, "home")).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("says when the document is not a pattern", async () => {
+    parse.mockResolvedValue({ ...answer("end_turn"), parsed_output: { isPattern: false, sizes: [], steps: [] } });
+    expect(await readKnitPattern(pdf, "home")).toEqual({ ok: false, reason: "not-pattern" });
+  });
+
+  it("answers the steps, each count where the model put it", async () => {
+    parse.mockResolvedValue({
+      ...answer("end_turn"),
+      parsed_output: {
+        isPattern: true,
+        sizes: ["S", "M"],
+        steps: [
+          { section: "Krop", text: "Gentag {0} gange.", values: [["3", "4"]], countSlot: 0, countWhat: "gange" },
+          { section: null, text: "Strik 11 omg.", values: [], countFixed: 11 },
+        ],
+      },
+    });
+    expect(await readKnitPattern(pdf, "home")).toEqual({
+      ok: true,
+      reading: {
+        v: 1,
+        sizes: ["S", "M"],
+        steps: [
+          { section: "Krop", text: "Gentag {0} gange.", values: [["3", "4"]], count: { slot: 0 }, what: "gange" },
+          { section: null, text: "Strik 11 omg.", values: [], count: { fixed: 11 }, what: null },
+        ],
+      },
+    });
+  });
+
+  it("gives up inside its route, in one attempt", () => {
+    expect(READ_TIMEOUT_MS * (READ_MAX_RETRIES + 1)).toBeLessThan(READ_ROUTE_SECONDS * 1000);
+  });
+
+  it("is in step with the route's own maxDuration", async () => {
+    const route = await readFile("src/app/api/knit-patterns/[id]/read/route.ts", "utf8");
+    expect(route).toContain(`export const maxDuration = ${READ_ROUTE_SECONDS};`);
+  });
 });

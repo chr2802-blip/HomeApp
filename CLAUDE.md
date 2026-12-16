@@ -588,6 +588,19 @@ what lets a pattern opened once open again at the needles with no signal.
   installed Android app only when Chrome refreshes its WebAPK, which can take days.
 - `scripts/simple-pdf.ts` writes a real PDF by hand (no PDF tool in the container); the
   demo seed and `e2e/knitting.spec.ts` both use it.
+- **A pattern can be read into steps** (`KnitPattern.reading`, the fifth model reader,
+  `src/lib/knit-read.ts`): **the PDF itself is sent** as a document — a size table and a
+  chart are pages, not text — from a route of its own (`/api/knit-patterns/<id>/read`,
+  `maxDuration` 300, one attempt), because a whole pattern's answer outruns the 60s every
+  page has. Derived and never typed, like `cookSteps`; read only through `readKnitReading`.
+- **A step keeps its text once, with a slot (`{0}`) per number that differs by size**, and
+  the numbers beside it, one per size (`src/lib/knit-reading.ts`). `stepText` fills them
+  for the project's `size` (no size: "6 (7) 7", the pattern's way), and `stepCount` is the
+  number a step is counted to — a counter made from a step (`countKnitStep`) carries its
+  `step` and that target, and moves with the size. **Reading again, or changing the
+  project's pattern, lets go of everything pointing into the old steps**: size, step, and
+  a step counter's `step` (its count stays). Steps are in the pattern's own language and
+  abbreviations — never translated.
 
 ### A task is one of two things, and `intervalDays` is which
 
