@@ -482,7 +482,8 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
     data: [
       { ownerId, name: "Isager Alpaca 2", color: "Lys grå 2s", batch: "1191", skeins: 7, gramsPerSkein: 50, metersPerSkein: 250, pricePerSkein: 5495 },
       { ownerId, name: "Isager Silk Mohair", color: "Lys grå 2s", batch: null, skeins: 3, gramsPerSkein: 25, metersPerSkein: 212, pricePerSkein: 6995 },
-      { ownerId, name: "Sandnes Tynn Merinoull", color: "4036 Rosa", batch: "2210", skeins: 1, gramsPerSkein: 50, metersPerSkein: 175, pricePerSkein: 4900 },
+      { ownerId, name: "Sandnes Tynn Merinoull", color: "4036 Rosa", batch: "2210", skeins: 1, restGrams: 18, gramsPerSkein: 50, metersPerSkein: 175, pricePerSkein: 4900 },
+      { ownerId, name: "Isager Alpaca 2", color: "Mørk blå 100", batch: null, skeins: 0, restGrams: 23, gramsPerSkein: 50, metersPerSkein: 250, pricePerSkein: 5495 },
       { ownerId, name: "Drops Baby Merino", color: "Pudder", batch: "45201", skeins: 0, gramsPerSkein: 50, metersPerSkein: 175, pricePerSkein: 2895 },
       { ownerId, name: "Hjertegarn Lima", color: "Senneps", batch: null, skeins: 4, gramsPerSkein: 50, metersPerSkein: 100, pricePerSkein: null },
     ],

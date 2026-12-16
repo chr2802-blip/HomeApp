@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerPattern, groupStash, rankAnswers, readYarnAmount, sameYarn, type StashYarn } from "@/lib/knit-stash";
+import { answerPattern, groupHolds, groupStash, hasYarnLeft, rankAnswers, readYarnAmount, sameYarn, type StashYarn } from "@/lib/knit-stash";
 
 const yarn = (over: Partial<StashYarn> & { name: string }): StashYarn => ({
   id: over.name,
@@ -90,5 +90,39 @@ describe("what can be knitted", () => {
     });
     const ranked = rankAnswers([make("none", []), make("some", [0]), make("unknown", [0]), make("some", [0, 1]), make("all", [0])]);
     expect(ranked.map((one) => `${one.answer.verdict}${one.answer.sizes.length}`)).toEqual(["all1", "some2", "some1", "unknown1", "none0"]);
+  });
+});
+
+describe("a remnant weighed in grams", () => {
+  it("is yarn left even with no whole skein", () => {
+    expect(hasYarnLeft({ skeins: 0, restGrams: 23 })).toBe(true);
+    expect(hasYarnLeft({ skeins: 0, restGrams: null })).toBe(false);
+    expect(groupStash([yarn({ name: "Lima", skeins: 0, restGrams: 23 })])).toHaveLength(1);
+  });
+
+  it("adds to grams, and to skeins and metres as its share of a skein", () => {
+    const [group] = groupStash([
+      yarn({ name: "Lima", skeins: 2, restGrams: 20, gramsPerSkein: 50, metersPerSkein: 100 }),
+      yarn({ name: "Lima", skeins: 0, restGrams: 5 }),
+    ]);
+    expect(group.restGrams).toBe(25);
+    expect(groupHolds(group, "grams")).toBe(125);
+    expect(groupHolds(group, "skeins")).toBe(2.5);
+    expect(groupHolds(group, "meters")).toBe(250);
+  });
+
+  it("counts only as the grams it was weighed in where the band gives no skein weight", () => {
+    const [alone] = groupStash([yarn({ name: "Lima", skeins: 0, restGrams: 30, metersPerSkein: 100 })]);
+    expect(groupHolds(alone, "grams")).toBe(30);
+    expect(groupHolds(alone, "meters")).toBeNull();
+    const [beside] = groupStash([yarn({ name: "Lima", skeins: 1, restGrams: 30 })]);
+    expect(groupHolds(beside, "grams")).toBeNull();
+    expect(groupHolds(beside, "skeins")).toBe(1);
+  });
+
+  it("can be what makes a pattern's grams enough", () => {
+    const stash = [yarn({ name: "Tynn Merinoull", skeins: 1, restGrams: 50, gramsPerSkein: 50 })];
+    expect(answerPattern([{ name: "Tynn Merinoull", amount: "100 g" }], stash).verdict).toBe("all");
+    expect(answerPattern([{ name: "Tynn Merinoull", amount: "3 nøgler" }], stash).verdict).toBe("none");
   });
 });

@@ -224,7 +224,7 @@ export function KnitNeedleFields({ needle, language, idPrefix }: { needle?: Need
 
 type StashYarn = Pick<
   KnitStashYarn,
-  "name" | "color" | "batch" | "skeins" | "gramsPerSkein" | "metersPerSkein" | "pricePerSkein" | "notes"
+  "name" | "color" | "batch" | "skeins" | "restGrams" | "gramsPerSkein" | "metersPerSkein" | "pricePerSkein" | "notes"
 >;
 
 /**
@@ -251,21 +251,18 @@ export function KnitStashFields({ yarn, language, idPrefix }: { yarn?: StashYarn
           <Input id={`${idPrefix}-batch`} name="batch" defaultValue={yarn?.batch ?? ""} placeholder={say(KNIT.batchPlaceholder)} />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div>
+        <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
           <Label htmlFor={`${idPrefix}-skeins`}>{say(KNIT_STASH.skeinsLeft)}</Label>
           <Input id={`${idPrefix}-skeins`} name="skeins" inputMode="numeric" defaultValue={yarn?.skeins ?? 1} required />
         </div>
         <div className="space-y-1">
-          <Label htmlFor={`${idPrefix}-price`}>{say(KNIT.pricePerSkein)}</Label>
-          <Input
-            id={`${idPrefix}-price`}
-            name="pricePerSkein"
-            inputMode="decimal"
-            defaultValue={oreForInput(yarn?.pricePerSkein ?? null, language)}
-            placeholder="42,50"
-          />
+          <Label htmlFor={`${idPrefix}-rest`}>{say(KNIT_STASH.restGrams)}</Label>
+          <Input id={`${idPrefix}-rest`} name="restGrams" inputMode="numeric" defaultValue={yarn?.restGrams ?? ""} placeholder="23" />
         </div>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">{say(KNIT_STASH.restHint)}</p>
       </div>
       <div>
         <div className="grid grid-cols-2 gap-3">
@@ -279,6 +276,18 @@ export function KnitStashFields({ yarn, language, idPrefix }: { yarn?: StashYarn
           </div>
         </div>
         <p className="mt-1 text-xs text-slate-500">{say(KNIT_STASH.bandHint)}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor={`${idPrefix}-price`}>{say(KNIT.pricePerSkein)}</Label>
+          <Input
+            id={`${idPrefix}-price`}
+            name="pricePerSkein"
+            inputMode="decimal"
+            defaultValue={oreForInput(yarn?.pricePerSkein ?? null, language)}
+            placeholder="42,50"
+          />
+        </div>
       </div>
       <div className="space-y-1">
         <Label htmlFor={`${idPrefix}-notes`}>{say(KNIT.notes)}</Label>

@@ -621,7 +621,9 @@ what lets a pattern opened once open again at the needles with no signal.
   (`answerPattern`, `src/lib/knit-stash.ts`): each `KnitPatternYarn` line's free-text
   amount read per size (skeins, grams or metres), matched by whole words to a colour of a
   yarn kept, one colour per line. A weight against skeins whose band gives no weight is
-  "cannot tell", never a guess.
+  "cannot tell", never a guess. **A remnant is `restGrams`**, weighed, beside the whole
+  `skeins` (0 skeins and a rest is yarn left, not "used up"); it counts as its share of a
+  skein where the band gives the skein's weight, and otherwise only against grams.
 - **A yarn band is read from a photo** (`readYarnLabel`, `src/lib/yarn-label.ts`, the
   sixth model reader, through `/api/yarn-label`): the picture is shrunk in the browser,
   measured again on arrival and never stored, and `YarnLabelScan` fills only the fields

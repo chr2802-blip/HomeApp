@@ -70,15 +70,24 @@ export type StashYarn = {
   name: string;
   color: string | null;
   skeins: number;
+  /** A part-used skein's leftover in grams, beside the whole skeins. */
+  restGrams?: number | null;
   gramsPerSkein: number | null;
   metersPerSkein: number | null;
 };
+
+/** Whether anything is left of a yarn: a whole skein, or a remnant weighed in grams. */
+export function hasYarnLeft(yarn: { skeins: number; restGrams?: number | null }): boolean {
+  return yarn.skeins > 0 || (yarn.restGrams ?? 0) > 0;
+}
 
 /** One colour of one yarn on the shelf, its skeins added up across dye lots. */
 export type StashGroup = {
   name: string;
   color: string | null;
   skeins: number;
+  /** The remnants' grams, added up. */
+  restGrams: number;
   gramsPerSkein: number | null;
   metersPerSkein: number | null;
 };
@@ -87,25 +96,44 @@ export type StashGroup = {
 export function groupStash(stash: StashYarn[]): StashGroup[] {
   const groups = new Map<string, StashGroup>();
   for (const yarn of stash) {
-    if (yarn.skeins <= 0) continue;
+    if (!hasYarnLeft(yarn)) continue;
+    const rest = yarn.restGrams ?? 0;
     const key = `${words(yarn.name).join(" ")}|${(yarn.color ?? "").trim().toLowerCase()}`;
     const group = groups.get(key);
     if (group) {
       group.skeins += yarn.skeins;
+      group.restGrams += rest;
       group.gramsPerSkein ??= yarn.gramsPerSkein;
       group.metersPerSkein ??= yarn.metersPerSkein;
     } else {
-      groups.set(key, { ...yarn });
+      groups.set(key, {
+        name: yarn.name,
+        color: yarn.color,
+        skeins: yarn.skeins,
+        restGrams: rest,
+        gramsPerSkein: yarn.gramsPerSkein,
+        metersPerSkein: yarn.metersPerSkein,
+      });
     }
   }
   return [...groups.values()];
 }
 
-/** How much of `unit` a group holds, or null where the band did not say how much a skein is. */
+/**
+ * How much of `unit` a group holds, or null where the band does not say enough to tell.
+ * A remnant counts as the share of a skein its grams are — so a remnant with no skein
+ * weight on the band adds to grams it was weighed in, and to nothing else.
+ */
 export function groupHolds(group: StashGroup, unit: AmountUnit): number | null {
-  if (unit === "skeins") return group.skeins;
-  if (unit === "grams") return group.gramsPerSkein ? group.skeins * group.gramsPerSkein : null;
-  return group.metersPerSkein ? group.skeins * group.metersPerSkein : null;
+  const { skeins, restGrams: rest, gramsPerSkein: grams, metersPerSkein: meters } = group;
+  if (unit === "skeins") return grams ? skeins + rest / grams : skeins;
+  if (unit === "grams") {
+    if (grams) return skeins * grams + rest;
+    return skeins === 0 ? rest : null;
+  }
+  if (!meters) return null;
+  if (rest === 0) return skeins * meters;
+  return grams ? Math.floor(skeins * meters + (rest / grams) * meters) : null;
 }
 
 export type PatternYarn = { name: string; amount: string | null };
@@ -148,7 +176,7 @@ export function answerPattern(yarns: PatternYarn[], stash: StashYarn[], sizeCoun
   const lines: LineAnswer[] = yarns.map((yarn) => {
     const amount = readYarnAmount(yarn.amount);
     const candidates = groups.filter((group) => !taken.has(group) && sameYarn(yarn.name, group.name));
-    const score = (group: StashGroup) => (amount ? (groupHolds(group, amount.unit) ?? -1) : group.skeins);
+    const score = (group: StashGroup) => (amount ? (groupHolds(group, amount.unit) ?? -1) : (groupHolds(group, "skeins") ?? 0));
     const match = candidates.sort((a, b) => score(b) - score(a))[0] ?? null;
     if (match) taken.add(match);
     const holds = match && amount ? groupHolds(match, amount.unit) : null;

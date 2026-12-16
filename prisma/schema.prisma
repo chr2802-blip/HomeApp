@@ -1537,6 +1537,8 @@ model KnitStashYarn {
   batch          String?
   /// Skeins left. Zero is "used up" and kept, like a pantry entry run out.
   skeins         Int      @default(1)
+  /// A part-used skein's leftover, weighed in grams, beside the whole skeins. Null is none.
+  restGrams      Int?
   /// One skein's weight in grams and length in metres, from the band. Null is "not said".
   gramsPerSkein  Int?
   metersPerSkein Int?

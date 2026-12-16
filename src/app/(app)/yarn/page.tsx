@@ -10,7 +10,7 @@ import { sayIn, type Say } from "@/lib/copy/say";
 import { KNITTING } from "@/lib/copy/wardrobe";
 import { KNIT, KNIT_STASH } from "@/lib/copy/knitting";
 import { formatOre } from "@/lib/knitting";
-import { answerPattern, rankAnswers, type AmountUnit, type LineAnswer, type PatternAnswer } from "@/lib/knit-stash";
+import { answerPattern, hasYarnLeft, rankAnswers, type AmountUnit, type LineAnswer, type PatternAnswer } from "@/lib/knit-stash";
 import { readKnitReading } from "@/lib/knit-reading";
 import { namesInWords } from "@/lib/pantry";
 import type { HomeLanguage } from "@prisma/client";
@@ -21,10 +21,25 @@ function amountIn(unit: AmountUnit, value: number, say: Say): string {
   return say(KNIT_STASH.skeinCount, { count: value });
 }
 
+/** "2 nøgler og 23 g", "23 g" for a remnant alone, "Brugt op" for nothing left. */
+function stashAmount(skeins: number, restGrams: number | null, say: Say): string {
+  const rest = restGrams ?? 0;
+  if (skeins === 0 && rest === 0) return say(KNIT_STASH.usedUp);
+  if (rest === 0) return say(KNIT_STASH.skeinCount, { count: skeins });
+  if (skeins === 0) return say(KNIT_STASH.unitGrams, { n: rest });
+  return say(KNIT_STASH.skeinsAndRest, {
+    skeins: say(KNIT_STASH.skeinCount, { count: skeins }),
+    grams: say(KNIT_STASH.unitGrams, { n: rest }),
+  });
+}
+
 function lineText(line: LineAnswer, say: Say): string {
   if (!line.match) return say(KNIT_STASH.lineMissing, { name: line.name });
+  // Skeins are said as the stash says them, "3 nøgler og 20 g", never as "3,4 nøgler".
   const have =
-    line.unit && line.holds !== null ? amountIn(line.unit, line.holds, say) : say(KNIT_STASH.skeinCount, { count: line.match.skeins });
+    line.unit && line.unit !== "skeins" && line.holds !== null
+      ? amountIn(line.unit, line.holds, say)
+      : stashAmount(line.match.skeins, line.match.restGrams, say);
   return line.amount
     ? say(KNIT_STASH.lineHave, { name: line.name, have, need: line.amount })
     : say(KNIT_STASH.lineNoAmount, { name: line.name, have });
@@ -78,7 +93,14 @@ export default async function YarnPage() {
     }),
   );
   const skeins = stash.reduce((sum, yarn) => sum + yarn.skeins, 0);
-  const value = stash.reduce((sum, yarn) => sum + yarn.skeins * (yarn.pricePerSkein ?? 0), 0);
+  const restGrams = stash.reduce((sum, yarn) => sum + (yarn.restGrams ?? 0), 0);
+  // A remnant is worth its share of a skein's price, where the band says what a skein weighs.
+  const value = Math.round(
+    stash.reduce((sum, yarn) => {
+      const share = yarn.gramsPerSkein ? (yarn.restGrams ?? 0) / yarn.gramsPerSkein : 0;
+      return sum + (yarn.skeins + share) * (yarn.pricePerSkein ?? 0);
+    }, 0),
+  );
 
   return (
     <div>
@@ -126,7 +148,7 @@ export default async function YarnPage() {
       ) : (
         <section>
           <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            {say(KNITTING.yarnTitle)} · {say(KNIT_STASH.totalLine, { skeins: say(KNIT_STASH.skeinCount, { count: skeins }), value: formatOre(value, language) })}
+            {say(KNITTING.yarnTitle)} · {say(KNIT_STASH.totalLine, { skeins: stashAmount(skeins, restGrams, say), value: formatOre(value, language) })}
           </h2>
           <Card padded={false}>
             <ul className="divide-y divide-slate-100">
@@ -141,11 +163,11 @@ export default async function YarnPage() {
                 return (
                   <li key={yarn.id} className="flex items-center gap-2 py-2 pr-2 pl-5" data-stash-yarn>
                     <div className="min-w-0 flex-1">
-                      <p className={`font-medium break-words ${yarn.skeins === 0 ? "text-slate-400" : "text-slate-800"}`}>{yarn.name}</p>
+                      <p className={`font-medium break-words ${hasYarnLeft(yarn) ? "text-slate-800" : "text-slate-400"}`}>{yarn.name}</p>
                       {(details || band) && <p className="text-xs text-slate-500">{[details, band].filter(Boolean).join(" · ")}</p>}
                     </div>
                     <span className="shrink-0 text-sm font-medium tabular-nums text-slate-700">
-                      {yarn.skeins === 0 ? say(KNIT_STASH.usedUp) : say(KNIT_STASH.skeinCount, { count: yarn.skeins })}
+                      {stashAmount(yarn.skeins, yarn.restGrams, say)}
                     </span>
                     <ItemMenu
                       name="id"

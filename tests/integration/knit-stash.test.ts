@@ -41,6 +41,15 @@ describe("the yarn stash", () => {
     });
   });
 
+  it("keeps a remnant in grams, and 0 grams as none", async () => {
+    expect(await submit(addStashYarn, { name: "Lima", skeins: "0", restGrams: "23" })).toEqual({ ok: true });
+    const yarn = await prisma.knitStashYarn.findFirstOrThrow({ where: { ownerId: admin.id } });
+    expect(yarn).toMatchObject({ skeins: 0, restGrams: 23 });
+    expect(await submit(updateStashYarn, { id: yarn.id, name: "Lima", skeins: "1", restGrams: "0" })).toEqual({ ok: true });
+    expect(await prisma.knitStashYarn.findUniqueOrThrow({ where: { id: yarn.id } })).toMatchObject({ skeins: 1, restGrams: null });
+    expect(await submit(updateStashYarn, { id: yarn.id, name: "Lima", skeins: "1", restGrams: "lidt" })).toMatchObject({ ok: false });
+  });
+
   it("refuses a yarn with no name, or numbers it cannot read", async () => {
     expect(await submit(addStashYarn, { name: " ", skeins: "1" })).toMatchObject({ ok: false });
     expect(await submit(addStashYarn, { name: "Lima", skeins: "-1" })).toMatchObject({ ok: false });

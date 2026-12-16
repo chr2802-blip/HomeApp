@@ -56,3 +56,12 @@ are general Next/TypeScript facts this note records.
 - The dashboard tile shows the counter with the newest `updatedAt` in an unfinished
   project — "the one you were just knitting".
 - Needles from a reading are written only onto a project with none.
+
+## Afterwards: remnants in grams
+
+Asked once phase 4 was pushed: a remnant is rarely a whole skein. `KnitStashYarn.restGrams`
+(nullable, migration `20261219120000_knit_stash_rest_grams`) sits beside `skeins`;
+`groupHolds` turns it into a share of a skein through `gramsPerSkein`. Quicker would have
+been: nothing in particular. A Python string replace matched the same `-skeins` label in
+`KnitYarnFields` first, which is the usual risk with a repeated JSX snippet; assert a
+count of one before replacing.

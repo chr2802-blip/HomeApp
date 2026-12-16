@@ -30,12 +30,15 @@ function stashSchema(say: Say) {
 function readStashNumbers(formData: FormData, say: Say) {
   const skeins = readWhole(formData.get("skeins"), 0, MAX_SKEINS);
   if (skeins === undefined) return { ok: false as const, error: say(KNIT_STASH.skeinsInvalid) };
+  // A remnant weighed in grams, beside the whole skeins; 0 is the same as none.
+  const restGrams = readWhole(formData.get("restGrams"), 0, MAX_BAND);
+  if (restGrams === undefined) return { ok: false as const, error: say(KNIT_STASH.numberInvalid) };
   const gramsPerSkein = readWhole(formData.get("gramsPerSkein"), 1, MAX_BAND);
   const metersPerSkein = readWhole(formData.get("metersPerSkein"), 1, MAX_BAND);
   if (gramsPerSkein === undefined || metersPerSkein === undefined) return { ok: false as const, error: say(KNIT_STASH.numberInvalid) };
   const pricePerSkein = readOre(formData.get("pricePerSkein"));
   if (pricePerSkein === undefined) return { ok: false as const, error: say(KNIT.priceInvalid) };
-  return { ok: true as const, values: { skeins: skeins ?? 1, gramsPerSkein, metersPerSkein, pricePerSkein } };
+  return { ok: true as const, values: { skeins: skeins ?? 1, restGrams: restGrams || null, gramsPerSkein, metersPerSkein, pricePerSkein } };
 }
 
 function refreshStash() {

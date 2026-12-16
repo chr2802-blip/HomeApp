@@ -319,6 +319,12 @@ export const KNIT_STASH = {
   gone: { EN: "That yarn is no longer in the stash.", DA: "Det garn er ikke længere på lageret." },
   skeinsLeft: { EN: "Skeins left", DA: "Nøgler tilbage" },
   skeinsInvalid: { EN: "Skeins is a whole number from 0.", DA: "Nøgler er et helt tal fra 0." },
+  restGrams: { EN: "Remnant (grams)", DA: "Rest (gram)" },
+  restHint: {
+    EN: "A part-used skein: weigh it and write the grams. 0 skeins and a remnant is fine.",
+    DA: "En brudt nøgle: vej den og skriv grammene. 0 nøgler og en rest er fint.",
+  },
+  skeinsAndRest: { EN: "{skeins} and {grams}", DA: "{skeins} og {grams}" },
   gramsPerSkein: { EN: "Grams per skein", DA: "Gram pr. nøgle" },
   metersPerSkein: { EN: "Metres per skein", DA: "Meter pr. nøgle" },
   bandHint: {
