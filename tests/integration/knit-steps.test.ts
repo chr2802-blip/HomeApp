@@ -13,7 +13,10 @@ const readKnitPattern = vi.fn();
 vi.mock("@/lib/knit-read", () => ({ readKnitPattern }));
 
 const { POST } = await import("@/app/api/knit-patterns/[id]/read/route");
-const { countKnitStep, setKnitProjectPattern, setKnitSize, setKnitStep } = await import("@/app/actions/knit-patterns");
+const { countKnitStep, saveKnitStepNote, setKnitProjectPattern, setKnitSize, setKnitStep } = await import(
+  "@/app/actions/knit-patterns"
+);
+const { shiftKnitNeedles } = await import("@/app/actions/knitting");
 
 const READING: KnitReading = {
   v: 1,
@@ -23,6 +26,12 @@ const READING: KnitReading = {
     { section: "Bærestykke", text: "Gentag {0} gange.", values: [["3", "4", "5"]], count: { slot: 0 }, what: "gange" },
     { section: "Ærmer", text: "Gentag 11 gange.", values: [], count: { fixed: 11 }, what: "gange" },
   ],
+  needles: [
+    { size: 350, kind: "CIRCULAR", lengthCm: 80 },
+    { size: 400, kind: "CIRCULAR", lengthCm: 80 },
+  ],
+  gauge: "22 m x 30 p = 10 x 10 cm",
+  abbreviations: [],
 };
 
 let admin: Awaited<ReturnType<typeof createHomeWithMembers>>["admin"];
@@ -155,5 +164,94 @@ describe("following the steps", () => {
     await signIn(member);
     expect(await setKnitStep(project.id, 1)).toBe(false);
     expect(await countKnitStep(project.id)).toBeNull();
+  });
+});
+
+describe("a note on a step", () => {
+  const notes = (projectId: string) =>
+    prisma.knitStepNote.findMany({ where: { projectId }, select: { step: true, text: true }, orderBy: { step: "asc" } });
+
+  it("is kept per step, replaced by the next, and gone when emptied", async () => {
+    const project = await projectOn((await patternWith()).id);
+    expect(await saveKnitStepNote(project.id, 1, "  brugte 3,5  ")).toBe(true);
+    expect(await saveKnitStepNote(project.id, 1, "brugte 4")).toBe(true);
+    expect(await saveKnitStepNote(project.id, 2, "ærmer")).toBe(true);
+    expect(await notes(project.id)).toEqual([
+      { step: 1, text: "brugte 4" },
+      { step: 2, text: "ærmer" },
+    ]);
+    expect(await saveKnitStepNote(project.id, 1, "  ")).toBe(true);
+    expect(await notes(project.id)).toEqual([{ step: 2, text: "ærmer" }]);
+  });
+
+  it("is refused on a step the reading does not have, or another knitter's project", async () => {
+    const project = await projectOn((await patternWith()).id);
+    expect(await saveKnitStepNote(project.id, 3, "nope")).toBe(false);
+    await signIn(member);
+    expect(await saveKnitStepNote(project.id, 0, "nope")).toBe(false);
+    expect(await notes(project.id)).toEqual([]);
+  });
+
+  it("goes when the pattern is read again, or the project's pattern changes", async () => {
+    const pattern = await patternWith();
+    const project = await projectOn(pattern.id);
+    await saveKnitStepNote(project.id, 0, "note");
+    readKnitPattern.mockResolvedValue({ ok: true, reading: READING });
+    await read(pattern.id);
+    expect(await notes(project.id)).toEqual([]);
+
+    await saveKnitStepNote(project.id, 0, "note");
+    const other = await patternWith();
+    await submit(setKnitProjectPattern, { projectId: project.id, patternId: other.id });
+    expect(await notes(project.id)).toEqual([]);
+  });
+});
+
+describe("the needles a pattern calls for", () => {
+  const needlesOf = (projectId: string) =>
+    prisma.knitNeedle.findMany({ where: { projectId }, select: { size: true, kind: true, lengthCm: true }, orderBy: { size: "asc" } });
+
+  it("are written onto a project with none, when it is read", async () => {
+    const pattern = await patternWith(null);
+    const project = await projectOn(pattern.id);
+    readKnitPattern.mockResolvedValue({ ok: true, reading: READING });
+    await read(pattern.id);
+    expect(await needlesOf(project.id)).toEqual([
+      { size: 350, kind: "CIRCULAR", lengthCm: 80 },
+      { size: 400, kind: "CIRCULAR", lengthCm: 80 },
+    ]);
+  });
+
+  it("are written when a read pattern is chosen, but never over needles already there", async () => {
+    const project = await prisma.knitProject.create({ data: { ownerId: admin.id, name: "Sweater" } });
+    await submit(setKnitProjectPattern, { projectId: project.id, patternId: (await patternWith()).id });
+    expect(await needlesOf(project.id)).toHaveLength(2);
+
+    const own = await prisma.knitProject.create({
+      data: { ownerId: admin.id, name: "Hue", needles: { create: { ownerId: admin.id, size: 300, kind: "DPN" } } },
+    });
+    await submit(setKnitProjectPattern, { projectId: own.id, patternId: (await patternWith()).id });
+    expect(await needlesOf(own.id)).toEqual([{ size: 300, kind: "DPN", lengthCm: null }]);
+  });
+
+  it("all move a size at once, for a knitter who knits tighter or looser", async () => {
+    const project = await projectOn((await patternWith(null)).id);
+    readKnitPattern.mockResolvedValue({ ok: true, reading: READING });
+    await read(project.patternId!);
+    const form = (direction: string) => {
+      const data = new FormData();
+      data.set("projectId", project.id);
+      data.set("direction", direction);
+      return data;
+    };
+    await shiftKnitNeedles(form("1"));
+    expect((await needlesOf(project.id)).map((needle) => needle.size)).toEqual([375, 450]);
+    await shiftKnitNeedles(form("-1"));
+    await shiftKnitNeedles(form("-1"));
+    expect((await needlesOf(project.id)).map((needle) => needle.size)).toEqual([325, 375]);
+
+    await signIn(member);
+    await shiftKnitNeedles(form("1"));
+    expect((await needlesOf(project.id)).map((needle) => needle.size)).toEqual([325, 375]);
   });
 });

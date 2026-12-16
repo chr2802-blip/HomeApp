@@ -92,6 +92,31 @@ export const KnitReadingSchema = z.object({
       }),
     )
     .default([]),
+  needles: z
+    .array(
+      z.object({
+        sizeMm: z.number().describe("The needle's size in millimetres, e.g. 3.5."),
+        kind: z
+          .string()
+          .describe("CIRCULAR for a circular needle (rundpind), DPN for double-pointed (strømpepinde), STRAIGHT for straight needles (jumperpinde). CIRCULAR when the pattern does not say."),
+        lengthCm: z.number().describe("A circular needle's length in cm, e.g. 80, when the pattern says it.").nullish(),
+      }),
+    )
+    .describe("Every needle the pattern's materials list calls for, in its order. Empty when it lists none.")
+    .default([]),
+  gauge: z
+    .string()
+    .describe("The pattern's gauge (strikkefasthed) as it writes it, e.g. \"22 m x 30 p i glatstrik på 4 mm = 10 x 10 cm\".")
+    .nullish(),
+  abbreviations: z
+    .array(
+      z.object({
+        short: z.string().describe("The abbreviation exactly as the pattern writes it, e.g. \"ssk\" or \"2 r sm\"."),
+        meaning: z.string().describe("What the pattern says it means, in its own words and language."),
+      }),
+    )
+    .describe("The pattern's own list of abbreviations, if it prints one. Empty when it prints none.")
+    .default([]),
 });
 
 export type KnitReadAnswer = z.infer<typeof KnitReadingSchema>;
@@ -108,6 +133,11 @@ function systemPrompt(): string {
     "- One step is one thing to do before the next: cast on, knit the rib, increase, divide for the sleeves, and so on. Split a long paragraph where the knitter would stop and check where they are.",
     "- Keep the pattern's own words, language and abbreviations. Do not translate, explain or shorten what it says; leave out only page furniture (headers, footers, copyright, adverts).",
     "- Include the knitting itself, from cast-on to finishing. Leave out the materials list, gauge and size table as steps; they are not things to do.",
+    "",
+    "Materials:",
+    "- needles are the needles the materials list calls for, each with its size in mm, its kind and a circular needle's length. Not crochet hooks.",
+    "- gauge is the pattern's gauge, in its own words.",
+    "- abbreviations are the pattern's own list of abbreviations and special stitches, as it prints them. Do not add any it does not explain.",
     "- section is the pattern's own heading for the part the step is in.",
     "",
     "Sizes and numbers:",
@@ -141,6 +171,13 @@ export function readAnswer(answer: KnitReadAnswer): KnitReading | null {
             : null,
       what: step.countWhat ?? null,
     })),
+    needles: (answer.needles ?? []).map((needle) => ({
+      size: needle.sizeMm * 100,
+      kind: needle.kind.trim().toUpperCase(),
+      lengthCm: needle.lengthCm ?? null,
+    })),
+    gauge: answer.gauge ?? null,
+    abbreviations: answer.abbreviations ?? [],
   });
 }
 

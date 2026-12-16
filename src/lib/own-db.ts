@@ -8,7 +8,7 @@ import { prisma } from "./prisma";
  * own" is a decision, not a column: `User.activeHomeId` is a column too.
  * `tests/unit/own-db.test.ts` holds every model with an `ownerId` to this list.
  */
-export const OWNED_MODELS = ["WardrobeItem", "KnitProject", "KnitYarn", "KnitCost", "KnitCounter", "KnitCountLog", "KnitNeedle", "KnitPattern", "KnitPatternPart", "KnitPatternYarn"] as const;
+export const OWNED_MODELS = ["WardrobeItem", "KnitProject", "KnitYarn", "KnitCost", "KnitCounter", "KnitCountLog", "KnitNeedle", "KnitPattern", "KnitPatternPart", "KnitPatternYarn", "KnitStashYarn", "KnitStepNote", "KnitAbbreviation"] as const;
 const OWNED = new Set<string>(OWNED_MODELS);
 
 const FILTERED = new Set([
@@ -48,6 +48,15 @@ export function ownDb(ownerId: string) {
             scoped.where = { ...((scoped.where as Args) ?? {}), ownerId };
           } else if (operation === "create") {
             scoped.data = { ...((scoped.data as Args) ?? {}), ownerId };
+          } else if (operation === "createMany") {
+            const data = scoped.data as Args | Args[];
+            scoped.data = Array.isArray(data) ? data.map((row) => ({ ...row, ownerId })) : { ...data, ownerId };
+          } else if (operation === "upsert") {
+            // Found only among their own rows, and created as theirs: another person's row
+            // under the same unique key is not found, and the create then fails on the key
+            // rather than overwriting it.
+            scoped.where = { ...((scoped.where as Args) ?? {}), ownerId };
+            scoped.create = { ...((scoped.create as Args) ?? {}), ownerId };
           } else {
             throw new Error(`ownDb does not know how to scope "${operation}" on ${model}.`);
           }

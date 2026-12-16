@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireHomeUser } from "@/lib/auth";
+import { glossaryFor } from "@/lib/knit-glossary";
 import { ownDb } from "@/lib/own-db";
 import { KnitCounterScreen } from "@/components/knit-counter";
 import { readKnitReading, stepText } from "@/lib/knit-reading";
@@ -28,6 +29,7 @@ export default async function KnitCountPage({
       size: true,
       step: true,
       pattern: { select: { reading: true } },
+      stepNotes: { select: { step: true, text: true } },
       counters: {
         select: {
           id: true,
@@ -58,11 +60,22 @@ export default async function KnitCountPage({
   const reading = readKnitReading(project.pattern?.reading);
   const stepIndex = project.counters.find((counter) => counter.id === active.id)?.step ?? null;
   const step = reading && stepIndex !== null ? reading.steps[stepIndex] : undefined;
+  const glossary =
+    reading && step
+      ? glossaryFor({
+          own: await ownDb(user.id).knitAbbreviation.findMany({ select: { short: true, meaning: true } }),
+          pattern: reading.abbreviations,
+          texts: reading.steps.map((one) => one.text),
+          language: user.homeLanguage,
+        })
+      : [];
   const stepShown = step
     ? {
         text: stepText(step, project.size, reading!.sizes.length),
         projectId: project.id,
         index: stepIndex!,
+        glossary,
+        note: project.stepNotes.find((note) => note.step === stepIndex)?.text ?? null,
         canGoOn: project.step === stepIndex && stepIndex! < reading!.steps.length - 1,
       }
     : null;

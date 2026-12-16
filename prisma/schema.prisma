@@ -202,6 +202,9 @@ model User {
   knitPatterns      KnitPattern[]
   knitPatternParts  KnitPatternPart[]
   knitPatternYarns  KnitPatternYarn[]
+  knitStash         KnitStashYarn[]
+  knitStepNotes     KnitStepNote[]
+  knitAbbreviations KnitAbbreviation[]
 
   @@index([activeHomeId])
   @@index([photoId])
@@ -1322,6 +1325,7 @@ model KnitProject {
   costs    KnitCost[]
   counters KnitCounter[]
   needles  KnitNeedle[]
+  stepNotes KnitStepNote[]
 
   @@index([ownerId])
 }
@@ -1517,4 +1521,71 @@ model KnitPatternYarn {
 
   @@index([ownerId])
   @@index([patternId])
+}
+
+/**
+ * Yarn kept at home, not yet on a project — the stash ("garnlageret"). A person's own. One
+ * row per yarn and colour as it sits on the shelf, with how many skeins are left and, where
+ * the band says, a skein's weight and length: those two are what a pattern's "300 g" or
+ * "1200 m" is compared with (`src/lib/knit-stash.ts`), so neither is ever a guess.
+ */
+model KnitStashYarn {
+  id             String   @id @default(cuid())
+  ownerId        String
+  name           String
+  color          String?
+  batch          String?
+  /// Skeins left. Zero is "used up" and kept, like a pantry entry run out.
+  skeins         Int      @default(1)
+  /// A part-used skein's leftover, weighed in grams, beside the whole skeins. Null is none.
+  restGrams      Int?
+  /// One skein's weight in grams and length in metres, from the band. Null is "not said".
+  gramsPerSkein  Int?
+  metersPerSkein Int?
+  /// Øre per skein. Null is "not said", not free.
+  pricePerSkein  Int?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+/**
+ * The knitter's own note on one step of a project's pattern ("husk 3,5 mm her"). Per
+ * project, like the mark: the same pattern knitted twice is two sets of notes. Points into
+ * the pattern's reading by index, so reading again or changing the pattern deletes them.
+ */
+model KnitStepNote {
+  id        String   @id @default(cuid())
+  ownerId   String
+  projectId String
+  step      Int
+  text      String
+  updatedAt DateTime @updatedAt
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project KnitProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, step])
+  @@index([ownerId])
+}
+
+/**
+ * An abbreviation the knitter explains in their own words ("mb = make bobble"), beside the
+ * built-in list and the ones a pattern defines itself. One per short form per person.
+ */
+model KnitAbbreviation {
+  id        String   @id @default(cuid())
+  ownerId   String
+  /// As written, lower-cased: "k2tog", "2 r sm".
+  short     String
+  meaning   String
+  createdAt DateTime @default(now())
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, short])
 }

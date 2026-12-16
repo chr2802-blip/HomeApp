@@ -87,6 +87,32 @@ describe("a stored reading", () => {
       { section: null, text: "Slå {0} m op.", values: [["88", "96"]], count: null, what: null },
       { section: null, text: "Strik 3 omg.", values: [], count: { fixed: 3 }, what: "omgange" },
     ]);
+    // Read before needles and abbreviations were: none of either, rather than no reading.
+    expect(reading).toMatchObject({ needles: [], gauge: null, abbreviations: [] });
+  });
+
+  it("keeps needles it can use, once each, and the pattern's abbreviations once each", () => {
+    const reading = readKnitReading({
+      steps: [{ text: "Strik." }],
+      needles: [
+        { size: 350, kind: "CIRCULAR", lengthCm: 80 },
+        { size: 350, kind: "CIRCULAR", lengthCm: 80 },
+        { size: 400, kind: "HOOK", lengthCm: 5 },
+        { size: 50, kind: "DPN" },
+        "4 mm",
+      ],
+      abbreviations: [
+        { short: "ssk", meaning: "slip, slip, knit" },
+        { short: "SSK", meaning: "again" },
+        { short: "", meaning: "nothing" },
+        { short: "m1", meaning: " " },
+      ],
+    });
+    expect(reading?.needles).toEqual([
+      { size: 350, kind: "CIRCULAR", lengthCm: 80 },
+      { size: 400, kind: "CIRCULAR", lengthCm: null },
+    ]);
+    expect(reading?.abbreviations).toEqual([{ short: "ssk", meaning: "slip, slip, knit" }]);
   });
 });
 

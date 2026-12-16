@@ -175,11 +175,31 @@ const KNIT_STEPS = {
     },
     { section: "Krop", text: "Strik glatstrik i 30 cm.", values: [], countSlot: null, countFixed: null, countWhat: null },
   ],
+  needles: [
+    { sizeMm: 3.5, kind: "CIRCULAR", lengthCm: 80 },
+    { sizeMm: 4, kind: "CIRCULAR", lengthCm: 80 },
+  ],
+  gauge: "22 m x 30 omg = 10 x 10 cm",
+  abbreviations: [],
+};
+
+/**
+ * The sixth: a yarn band read from a photograph (`src/lib/yarn-label.ts`), told apart by
+ * its schema's `isYarnLabel`. The same band whatever picture was sent.
+ */
+const YARN_LABEL = {
+  isYarnLabel: true,
+  name: "Isager Alpaca 2",
+  color: "2s",
+  batch: "1184",
+  gramsPerSkein: 50,
+  metersPerSkein: 250,
 };
 
 function answer(sent) {
   if (sent.includes("--- GOODS ---")) return sortedGoods(sent);
   if (sent.includes("isPattern")) return KNIT_STEPS;
+  if (sent.includes("isYarnLabel")) return YARN_LABEL;
 
   // Only the importer's schema names `isRecipe`, so its presence in the request is what
   // says which of the two questions this is.

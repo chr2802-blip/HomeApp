@@ -1,5 +1,12 @@
 /** The knitting tab's projects: the project, its yarn, its counters. */
 export const KNIT = {
+  gaugeLine: { EN: "The pattern's gauge: {gauge}", DA: "Opskriftens strikkefasthed: {gauge}" },
+  needlesFromPattern: {
+    EN: "The needles came from the pattern. Knit tighter or looser? Move them all a size.",
+    DA: "Pindene kom fra opskriften. Strikker du fastere eller løsere? Skift dem alle en størrelse.",
+  },
+  needlesDown: { EN: "A size smaller", DA: "En størrelse mindre" },
+  needlesUp: { EN: "A size larger", DA: "En størrelse større" },
   privateNote: { EN: "Only you can see your knitting.", DA: "Kun du kan se dit strik." },
   newProject: { EN: "New project", DA: "Nyt projekt" },
   addProject: { EN: "Create", DA: "Opret" },
@@ -152,6 +159,17 @@ export const KNIT = {
 
 /** A pattern kept as a PDF: the library, the upload, the reader and its mark. */
 export const KNIT_PATTERN = {
+  addNote: { EN: "Add a note", DA: "Tilføj note" },
+  editNote: { EN: "Edit note", DA: "Ret note" },
+  noteTitle: { EN: "Note on step {n}", DA: "Note til trin {n}" },
+  notePlaceholder: { EN: "e.g. used 3.5 mm here, it pulled too tight", DA: "Fx: brugte 3,5 mm her, det strammede for meget" },
+  saveNote: { EN: "Save note", DA: "Gem note" },
+  removeNote: { EN: "Remove note", DA: "Fjern note" },
+  noteFailed: { EN: "The note could not be saved. Try again.", DA: "Noten kunne ikke gemmes. Prøv igen." },
+  notesGoOnRead: {
+    EN: "Reading it again removes your notes on the steps.",
+    DA: "Læser du den igen, forsvinder dine noter til trinnene.",
+  },
   title: { EN: "Patterns", DA: "Opskrifter" },
   heading: { EN: "Pattern", DA: "Opskrift" },
   empty: {
@@ -286,4 +304,94 @@ export const KNIT_STATUS = {
   PLANNED: { EN: "Planned", DA: "Planlagt" },
   ACTIVE: { EN: "On the needles", DA: "På pindene" },
   FINISHED: { EN: "Finished", DA: "Færdige" },
+} as const;
+
+/** The yarn kept at home, and what can be knitted from it. */
+export const KNIT_STASH = {
+  empty: {
+    EN: "No yarn kept yet. Add what is on the shelf, and the patterns it is enough for show up here.",
+    DA: "Intet garn på lager endnu. Tilføj det, der ligger på hylden, så viser opskrifterne, det rækker til, sig her.",
+  },
+  add: { EN: "Add yarn", DA: "Tilføj garn" },
+  edit: { EN: "Edit yarn", DA: "Ret garn" },
+  delete: { EN: "Delete yarn", DA: "Slet garn" },
+  deleteMessage: { EN: "{name} leaves the stash.", DA: "{name} forsvinder fra lageret." },
+  gone: { EN: "That yarn is no longer in the stash.", DA: "Det garn er ikke længere på lageret." },
+  skeinsLeft: { EN: "Skeins left", DA: "Nøgler tilbage" },
+  skeinsInvalid: { EN: "Skeins is a whole number from 0.", DA: "Nøgler er et helt tal fra 0." },
+  restGrams: { EN: "Remnant (grams)", DA: "Rest (gram)" },
+  restHint: {
+    EN: "A part-used skein: weigh it and write the grams. 0 skeins and a remnant is fine.",
+    DA: "En brudt nøgle: vej den og skriv grammene. 0 nøgler og en rest er fint.",
+  },
+  skeinsAndRest: { EN: "{skeins} and {grams}", DA: "{skeins} og {grams}" },
+  gramsPerSkein: { EN: "Grams per skein", DA: "Gram pr. nøgle" },
+  metersPerSkein: { EN: "Metres per skein", DA: "Meter pr. nøgle" },
+  bandHint: {
+    EN: "From the band. They let a pattern's grams or metres be compared with what you have.",
+    DA: "Fra banderolen. Så kan en opskrifts gram eller meter sammenlignes med det, du har.",
+  },
+  numberInvalid: { EN: "Write a whole number, or leave it empty.", DA: "Skriv et helt tal, eller lad feltet stå tomt." },
+  skeinCount: { EN: { one: "{count} skein", other: "{count} skeins" }, DA: { one: "{count} nøgle", other: "{count} nøgler" } },
+  usedUp: { EN: "Used up", DA: "Brugt op" },
+  totalLine: { EN: "{skeins} · {value} kept", DA: "{skeins} · {value} på lager" },
+  canKnitHeading: { EN: "What can I knit?", DA: "Hvad kan jeg strikke?" },
+  canKnitAll: { EN: "Enough for every size", DA: "Nok til alle størrelser" },
+  canKnitSome: { EN: "Enough for {sizes}", DA: "Nok til {sizes}" },
+  canKnitUnknown: { EN: "You have the yarn — check the amount", DA: "Du har garnet — tjek mængden" },
+  canKnitNone: { EN: "Not enough yet", DA: "Ikke nok endnu" },
+  lineHave: { EN: "{name}: you have {have}, needs {need}", DA: "{name}: du har {have}, skal bruge {need}" },
+  lineMissing: { EN: "{name}: not in the stash", DA: "{name}: ikke på lager" },
+  lineNoAmount: { EN: "{name}: you have {have}", DA: "{name}: du har {have}" },
+  noPatternYarn: {
+    EN: "Patterns with their yarn written in are compared with the stash. {count} without yet.",
+    DA: "Opskrifter, hvor garnet er skrevet ind, sammenlignes med lageret. {count} uden endnu.",
+  },
+  noPatterns: {
+    EN: "Add a pattern with its yarn, and you see here whether the stash is enough.",
+    DA: "Tilføj en opskrift med dens garn, så ser du her, om lageret rækker.",
+  },
+  sizeNumber: { EN: "size {n}", DA: "str. {n}" },
+  unitGrams: { EN: "{n} g", DA: "{n} g" },
+  unitMeters: { EN: "{n} m", DA: "{n} m" },
+  scan: { EN: "Scan the band", DA: "Scan banderolen" },
+  scanTitle: { EN: "Reading the band", DA: "Læser banderolen" },
+  scanDetail: { EN: "Yarn, colour, dye lot, weight and length.", DA: "Garn, farve, parti, vægt og længde." },
+  scanStageLook: { EN: "Looking at the picture", DA: "Kigger på billedet" },
+  scanStageRead: { EN: "Reading the small print", DA: "Læser det med småt" },
+  scanStageFill: { EN: "Filling in the fields", DA: "Udfylder felterne" },
+  scanFilled: { EN: "Filled in from the band — check it before saving.", DA: "Udfyldt fra banderolen — tjek det, før du gemmer." },
+  scanFailed: { EN: "The band could not be read just now. Type it in instead.", DA: "Banderolen kunne ikke læses lige nu. Skriv det ind i stedet." },
+  scanNotLabel: { EN: "No band could be read in that picture. Try closer, in good light.", DA: "Der kunne ikke læses en banderole på billedet. Prøv tættere på og i godt lys." },
+  scanOverLimit: { EN: "This month's AI allowance is used up. Type it in instead.", DA: "Månedens AI-forbrug er brugt op. Skriv det ind i stedet." },
+  scanTooMany: { EN: "Many bands in a short time — try again in {minutes} min.", DA: "Mange banderoler på kort tid — prøv igen om {minutes} min." },
+} as const;
+
+/** A knitter's abbreviations: the built-in glossary, and the ones they add themselves. */
+export const KNIT_ABBR = {
+  title: { EN: "Abbreviations", DA: "Forkortelser" },
+  intro: {
+    EN: "Press an abbreviation in a step to see what it means. Your own win over the built-in ones.",
+    DA: "Tryk på en forkortelse i et trin for at se, hvad den betyder. Dine egne går forud for de indbyggede.",
+  },
+  ownHeading: { EN: "Your own", DA: "Dine egne" },
+  ownEmpty: {
+    EN: "None yet. Add the ones your patterns use that the list below lacks.",
+    DA: "Ingen endnu. Tilføj dem, dine opskrifter bruger, og som listen nedenfor mangler.",
+  },
+  builtinDanish: { EN: "Built in: Danish patterns", DA: "Indbyggede: danske opskrifter" },
+  builtinEnglish: { EN: "Built in: English patterns", DA: "Indbyggede: engelske opskrifter" },
+  add: { EN: "Add abbreviation", DA: "Tilføj forkortelse" },
+  edit: { EN: "Edit abbreviation", DA: "Rediger forkortelse" },
+  delete: { EN: "Delete abbreviation", DA: "Slet forkortelse" },
+  deleteMessage: { EN: "Delete {short}?", DA: "Vil du slette {short}?" },
+  short: { EN: "Abbreviation", DA: "Forkortelse" },
+  shortPlaceholder: { EN: "e.g. kfb", DA: "fx 2 dr r sm" },
+  meaning: { EN: "Meaning", DA: "Betydning" },
+  meaningPlaceholder: { EN: "What it asks you to do", DA: "Hvad den beder dig om at gøre" },
+  shortRequired: { EN: "Write the abbreviation.", DA: "Skriv forkortelsen." },
+  meaningRequired: { EN: "Write what it means.", DA: "Skriv, hvad den betyder." },
+  taken: { EN: "You already have {short}.", DA: "Du har allerede {short}." },
+  gone: { EN: "That abbreviation is gone.", DA: "Den forkortelse findes ikke længere." },
+  link: { EN: "Abbreviations", DA: "Forkortelser" },
 } as const;

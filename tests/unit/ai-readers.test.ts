@@ -39,6 +39,7 @@ const { MAX_READ_BYTES, READ_MAX_RETRIES, READ_ROUTE_SECONDS, READ_TIMEOUT_MS, r
   "@/lib/knit-read"
 );
 const { ingredientRules, languageRules } = await import("@/lib/ingredient-line");
+const { LABEL_MAX_RETRIES, LABEL_TIMEOUT_MS, readLabel, readYarnLabel } = await import("@/lib/yarn-label");
 const {
   sortPantryGoods,
   MAX_GOODS_PER_SORT,
@@ -330,14 +331,16 @@ describe("the request every reader sends", () => {
     await sortShopAisles(["Panko"], "home");
     parse.mockResolvedValue({ ...answer("end_turn"), parsed_output: { isPattern: false, sizes: [], steps: [] } });
     await readKnitPattern(new Uint8Array([37, 80, 68, 70]), "home");
+    parse.mockResolvedValue({ ...answer("end_turn"), parsed_output: { isYarnLabel: false } });
+    await readYarnLabel(new Uint8Array([1, 2, 3]), "image/jpeg", "home");
 
-    expect(parse).toHaveBeenCalledTimes(5);
+    expect(parse).toHaveBeenCalledTimes(6);
     for (const [request] of parse.mock.calls) {
       expect(isPricedModel(request.model)).toBe(true);
       expect(request.thinking).toBeUndefined();
     }
-    const [prepare, normalize, pantry, aisle, knit] = parse.mock.calls.map(([request]) => request);
-    for (const request of [prepare, normalize, knit]) {
+    const [prepare, normalize, pantry, aisle, knit, yarn] = parse.mock.calls.map(([request]) => request);
+    for (const request of [prepare, normalize, knit, yarn]) {
       expect(request.model).toBe("claude-sonnet-5-5");
       expect(request.output_config.effort).toBe("low");
     }
@@ -453,6 +456,7 @@ describe("a call that failed after it was sent", () => {
     ["pantry_sort", () => sortPantryGoods(["Panko"], "home")],
     ["aisle_sort", () => sortShopAisles(["Panko"], "home")],
     ["knit_read", () => readKnitPattern(new Uint8Array([37, 80, 68, 70]), "home")],
+    ["yarn_label", () => readYarnLabel(new Uint8Array([1, 2, 3]), "image/jpeg", "home")],
   ] as const;
 
   for (const [feature, read] of readers) {
@@ -533,8 +537,39 @@ describe("the knitting pattern reader", () => {
           { section: "Krop", text: "Gentag {0} gange.", values: [["3", "4"]], count: { slot: 0 }, what: "gange" },
           { section: null, text: "Strik 11 omg.", values: [], count: { fixed: 11 }, what: null },
         ],
+        needles: [],
+        gauge: null,
+        abbreviations: [],
       },
     });
+  });
+
+  it("answers the pattern's needles, gauge and own abbreviations", async () => {
+    parse.mockResolvedValue({
+      ...answer("end_turn"),
+      parsed_output: {
+        isPattern: true,
+        sizes: [],
+        steps: [{ section: null, text: "Strik 11 omg.", values: [], countFixed: 11 }],
+        needles: [
+          { sizeMm: 3.5, kind: "circular", lengthCm: 80 },
+          { sizeMm: 4, kind: "dpn" },
+          { sizeMm: 3.5, kind: "CIRCULAR", lengthCm: 80 },
+        ],
+        gauge: "22 m = 10 cm",
+        abbreviations: [
+          { short: "kryds 4 v", meaning: "sæt 2 m på hjælpepind foran" },
+          { short: "KRYDS 4 V", meaning: "twice" },
+        ],
+      },
+    });
+    const outcome = await readKnitPattern(pdf, "home");
+    expect(outcome.ok && outcome.reading.needles).toEqual([
+      { size: 350, kind: "CIRCULAR", lengthCm: 80 },
+      { size: 400, kind: "DPN", lengthCm: null },
+    ]);
+    expect(outcome.ok && outcome.reading.gauge).toBe("22 m = 10 cm");
+    expect(outcome.ok && outcome.reading.abbreviations).toEqual([{ short: "kryds 4 v", meaning: "sæt 2 m på hjælpepind foran" }]);
   });
 
   it("gives up inside its route, in one attempt", () => {
@@ -544,5 +579,42 @@ describe("the knitting pattern reader", () => {
   it("is in step with the route's own maxDuration", async () => {
     const route = await readFile("src/app/api/knit-patterns/[id]/read/route.ts", "utf8");
     expect(route).toContain(`export const maxDuration = ${READ_ROUTE_SECONDS};`);
+  });
+});
+
+describe("the yarn band reader", () => {
+  it("sends the picture itself, as an image", async () => {
+    parse.mockResolvedValue({ ...answer("end_turn"), parsed_output: { isYarnLabel: false } });
+    await readYarnLabel(new Uint8Array([1, 2, 3]), "image/webp", "home");
+    const [image] = parse.mock.calls[0]![0].messages[0].content;
+    expect(image).toEqual({ type: "image", source: { type: "base64", media_type: "image/webp", data: "AQID" } });
+  });
+
+  it("answers what the band said, and nothing for a picture of no band", async () => {
+    parse.mockResolvedValue({
+      ...answer("end_turn"),
+      parsed_output: { isYarnLabel: true, name: " Isager Alpaca 2 ", color: "2s", batch: "1184", gramsPerSkein: 50, metersPerSkein: 250 },
+    });
+    expect(await readYarnLabel(new Uint8Array([1]), "image/jpeg", "home")).toEqual({
+      ok: true,
+      label: { name: "Isager Alpaca 2", color: "2s", batch: "1184", gramsPerSkein: 50, metersPerSkein: 250 },
+    });
+    parse.mockResolvedValue({ ...answer("end_turn"), parsed_output: { isYarnLabel: false, name: "Drops" } });
+    expect(await readYarnLabel(new Uint8Array([1]), "image/jpeg", "home")).toEqual({ ok: false, reason: "not-label" });
+  });
+
+  it("keeps only numbers the form can take, and calls a band with nothing legible no label", () => {
+    expect(readLabel({ isYarnLabel: true, name: null, color: null, batch: "", gramsPerSkein: 0, metersPerSkein: -3 })).toBeNull();
+    expect(readLabel({ isYarnLabel: true, gramsPerSkein: 49.6 })).toEqual({
+      name: null,
+      color: null,
+      batch: null,
+      gramsPerSkein: 50,
+      metersPerSkein: null,
+    });
+  });
+
+  it("gives up inside its route, in one attempt", () => {
+    expect(LABEL_TIMEOUT_MS * (LABEL_MAX_RETRIES + 1)).toBeLessThan(60_000);
   });
 });

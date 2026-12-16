@@ -245,3 +245,17 @@ export function needleName(needle: Needle, language: HomeLanguage): string {
   const kind = sayIn(language)(NEEDLE_KIND[needle.kind]);
   return `${formatNeedleSize(needle.size, language)} ${kind}${needle.lengthCm ? `, ${needle.lengthCm} cm` : ""}`;
 }
+
+/**
+ * The sizes needles are sold in, in hundredths of a millimetre — the steps a knitter
+ * moves between when their gauge is not the pattern's.
+ */
+export const NEEDLE_STEPS = [
+  150, 175, 200, 225, 250, 275, 300, 325, 350, 375, 400, 450, 500, 550, 600, 650, 700, 800, 900, 1000, 1200, 1500, 2000, 2500,
+] as const;
+
+/** The next size a needle is sold in, up (1) or down (-1); the same size at either end. */
+export function shiftNeedleSize(size: number, direction: 1 | -1): number {
+  if (direction === 1) return NEEDLE_STEPS.find((step) => step > size) ?? size;
+  return [...NEEDLE_STEPS].reverse().find((step) => step < size) ?? size;
+}

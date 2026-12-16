@@ -6,6 +6,7 @@ export const TILES = {
   kindSleep: { EN: "Start sleep", DA: "Start søvn" },
   kindFeed: { EN: "Start breastfeed", DA: "Start amning" },
   kindRecipe: { EN: "Create recipe", DA: "Opret opskrift" },
+  kindKnit: { EN: "Knitting counter", DA: "Strikketæller" },
 
   // On the tiles themselves.
   sleepIdle: { EN: "Start sleep", DA: "Start søvn" },
@@ -29,6 +30,12 @@ export const TILES = {
   leftShort: { EN: "L", DA: "V" },
   rightShort: { EN: "R", DA: "H" },
   noBaby: { EN: "set up the baby log", DA: "opret babyloggen" },
+  knitLabel: { EN: "Knitting", DA: "Strik" },
+  knitOf: { EN: "of {target}", DA: "af {target}" },
+  knitNoCounter: { EN: "no counter yet", DA: "ingen tæller endnu" },
+  knitNothing: { EN: "nothing on the needles", DA: "intet på pindene" },
+  knitOpen: { EN: "Open", DA: "Åbn" },
+  knitOneMore: { EN: "Count one more on {name}", DA: "Tæl én mere på {name}" },
   newRecipe: { EN: "New recipe", DA: "Ny opskrift" },
   newRecipeHint: { EN: "by hand or a link", DA: "selv eller link" },
   listOpen: {

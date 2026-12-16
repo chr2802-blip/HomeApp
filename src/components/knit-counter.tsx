@@ -12,6 +12,8 @@ import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
 import { clampCount, pressedLabel } from "@/lib/knitting";
 import { Modal, ModalBody } from "@/components/modal";
+import { KnitStepText } from "@/components/knit-step-text";
+import type { GlossEntry } from "@/lib/knit-glossary";
 import { setKnitCount } from "@/app/actions/knitting";
 import { setKnitStep } from "@/app/actions/knit-patterns";
 import { KNIT, KNIT_PATTERN } from "@/lib/copy/knitting";
@@ -63,7 +65,7 @@ export function KnitCounterScreen({
    * The pattern step the active counter counts for, filled in for the project's size, and
    * — when it is the step the knitter is on and one follows — how to move on to the next.
    */
-  step?: { text: string; projectId: string; index: number; canGoOn: boolean } | null;
+  step?: { text: string; projectId: string; index: number; canGoOn: boolean; note?: string | null; glossary?: GlossEntry[] } | null;
 }) {
   const language = useLanguage();
   const say = sayIn(language);
@@ -275,7 +277,14 @@ export function KnitCounterScreen({
           className="mx-[max(1rem,env(safe-area-inset-left))] mb-2 shrink-0 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200"
           data-knit-counter-step
         >
-          <p className="max-h-24 overflow-y-auto text-sm leading-snug whitespace-pre-line text-slate-700">{step.text}</p>
+          <div className="max-h-32 overflow-y-auto">
+            <KnitStepText text={step.text} glossary={step.glossary ?? []} className="text-sm leading-snug text-slate-700" />
+          </div>
+          {step.note && (
+            <p className="mt-1.5 max-h-16 overflow-y-auto text-sm whitespace-pre-line text-slate-600" data-knit-counter-note>
+              📝 {step.note}
+            </p>
+          )}
           {reached && step.canGoOn && (
             <button
               type="button"

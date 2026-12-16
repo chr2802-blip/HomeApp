@@ -25,12 +25,72 @@ export type KnitStep = {
   what: string | null;
 };
 
+/** The needle kinds a reading may name; the same values as `NeedleKind`. */
+export const READ_NEEDLE_KINDS = ["CIRCULAR", "DPN", "STRAIGHT"] as const;
+export type ReadNeedleKind = (typeof READ_NEEDLE_KINDS)[number];
+
+/** A needle the pattern calls for: hundredths of a millimetre, like `KnitNeedle.size`. */
+export type ReadNeedle = { size: number; kind: ReadNeedleKind; lengthCm: number | null };
+
 export type KnitReading = {
   v: 1;
   /** The pattern's sizes in its own order and words; empty for a one-size pattern. */
   sizes: string[];
   steps: KnitStep[];
+  /** The needles the pattern lists, in its order. Empty where it lists none (or was read before these were). */
+  needles: ReadNeedle[];
+  /** The pattern's gauge in its own words ("22 m x 30 p = 10 x 10 cm"), or null. */
+  gauge: string | null;
+  /**
+   * The pattern's own list of abbreviations, as it writes them, in its own language — so
+   * a designer's special stitch ("kryds 4 v") is explained where no glossary knows it.
+   */
+  abbreviations: ReadAbbreviation[];
 };
+
+export type ReadAbbreviation = { short: string; meaning: string };
+
+const MAX_ABBREVIATIONS = 80;
+
+function readAbbreviations(raw: unknown): ReadAbbreviation[] {
+  if (!Array.isArray(raw)) return [];
+  const found: ReadAbbreviation[] = [];
+  for (const entry of raw.slice(0, MAX_ABBREVIATIONS)) {
+    if (!entry || typeof entry !== "object") continue;
+    const { short, meaning } = entry as { short?: unknown; meaning?: unknown };
+    const s = text(short, 24);
+    const m = text(meaning, 200);
+    if (!s || !m || found.some((one) => one.short.toLowerCase() === s.toLowerCase())) continue;
+    found.push({ short: s, meaning: m });
+  }
+  return found;
+}
+
+/** Needle sizes a pattern can name: 1,5 mm to 25 mm, as `readNeedleSize` allows. */
+const MIN_READ_NEEDLE = 150;
+const MAX_READ_NEEDLE = 2500;
+
+function readNeedles(raw: unknown): ReadNeedle[] {
+  if (!Array.isArray(raw)) return [];
+  const needles: ReadNeedle[] = [];
+  for (const entry of raw.slice(0, 12)) {
+    if (!entry || typeof entry !== "object") continue;
+    const { size, kind, lengthCm } = entry as { size?: unknown; kind?: unknown; lengthCm?: unknown };
+    if (typeof size !== "number" || !Number.isFinite(size)) continue;
+    const hundredths = Math.round(size);
+    if (hundredths < MIN_READ_NEEDLE || hundredths > MAX_READ_NEEDLE) continue;
+    const needle: ReadNeedle = {
+      size: hundredths,
+      kind: (READ_NEEDLE_KINDS as readonly unknown[]).includes(kind) ? (kind as ReadNeedleKind) : "CIRCULAR",
+      lengthCm:
+        typeof lengthCm === "number" && Number.isFinite(lengthCm) && lengthCm >= 10 && lengthCm <= 300 ? Math.round(lengthCm) : null,
+    };
+    // The same needle listed twice (for the rib and again for the sleeves) is one needle.
+    if (needles.some((n) => n.size === needle.size && n.kind === needle.kind && n.lengthCm === needle.lengthCm)) continue;
+    needles.push(needle);
+  }
+  return needles;
+}
 
 /** A step's or a size's text is a sentence or two, not a page. */
 const MAX_TEXT = 1_200;
@@ -63,7 +123,7 @@ export function countValue(raw: string | null | undefined): number | null {
  */
 export function readKnitReading(stored: unknown): KnitReading | null {
   if (!stored || typeof stored !== "object") return null;
-  const raw = stored as { sizes?: unknown; steps?: unknown };
+  const raw = stored as { sizes?: unknown; steps?: unknown; needles?: unknown; gauge?: unknown; abbreviations?: unknown };
   if (!Array.isArray(raw.steps)) return null;
   const sizes = (Array.isArray(raw.sizes) ? raw.sizes : [])
     .map((size) => text(size, 40))
@@ -74,7 +134,7 @@ export function readKnitReading(stored: unknown): KnitReading | null {
     const step = readStep(entry, sizes.length);
     if (step) steps.push(step);
   }
-  return steps.length > 0 ? { v: 1, sizes, steps } : null;
+  return steps.length > 0 ? { v: 1, sizes, steps, needles: readNeedles(raw.needles), gauge: text(raw.gauge, 200), abbreviations: readAbbreviations(raw.abbreviations) } : null;
 }
 
 function readStep(entry: unknown, sizeCount: number): KnitStep | null {

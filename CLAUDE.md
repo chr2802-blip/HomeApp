@@ -604,6 +604,34 @@ what lets a pattern opened once open again at the needles with no signal.
   project's pattern, lets go of everything pointing into the old steps**: size, step, and
   a step counter's `step` (its count stays). Steps are in the pattern's own language and
   abbreviations — never translated.
+- **The reading also carries the pattern's needles, gauge and own abbreviation list.**
+  `fillProjectNeedles` writes the needles onto every project of the pattern **that has
+  none** — a needle typed or changed for a different gauge is never put back beside — and
+  "A size smaller/larger" (`shiftKnitNeedles`, `NEEDLE_STEPS`) moves all of a project's at
+  once. A note per step is `KnitStepNote` (one per project and step); reading again or
+  changing the pattern deletes them with the step.
+- **An abbreviation in a step is pressed to be explained** (`KnitStepText`,
+  `splitAbbreviations` in `src/lib/knit-glossary.ts`): the knitter's own
+  (`KnitAbbreviation`, `/knitting/abbreviations`) win, then the built-in glossary in the
+  household's language (`src/lib/copy/knit-abbreviations.ts`), then the pattern's printed
+  list. **There are two built-in glossaries**, Danish and English patterns, because "sm" is
+  "sammen" in one and "slip marker" in the other; `patternTongue` picks by counting each
+  language's common words. A whole word only, so "m" is never found in "cm".
+- **The yarn stash is `KnitStashYarn`** (`/yarn`), and "What can I knit?" is arithmetic
+  (`answerPattern`, `src/lib/knit-stash.ts`): each `KnitPatternYarn` line's free-text
+  amount read per size (skeins, grams or metres), matched by whole words to a colour of a
+  yarn kept, one colour per line. A weight against skeins whose band gives no weight is
+  "cannot tell", never a guess. **A remnant is `restGrams`**, weighed, beside the whole
+  `skeins` (0 skeins and a rest is yarn left, not "used up"); it counts as its share of a
+  skein where the band gives the skein's weight, and otherwise only against grams.
+- **A yarn band is read from a photo** (`readYarnLabel`, `src/lib/yarn-label.ts`, the
+  sixth model reader, through `/api/yarn-label`): the picture is shrunk in the browser,
+  measured again on arrival and never stored, and `YarnLabelScan` fills only the fields
+  the band answered, in whatever form it sits in. Rate-limited as `"yarn-label"`.
+- **`ownDb` scopes `createMany` (every row stamped) and `upsert`** (found among the
+  owner's rows, created as theirs) besides the plain operations; anything else throws.
+- **The dashboard's "knit" tile** is the counter counted on last in an unfinished project,
+  with +1 through `setKnitCount` — the same press the count page sends.
 
 ### A task is one of two things, and `intervalDays` is which
 
