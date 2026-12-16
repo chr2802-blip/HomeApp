@@ -374,7 +374,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
     needles: { size: number; kind: NeedleKind; lengthCm: number | null }[];
     startedOn: string | null;
     finishedOn: string | null;
-    otherCost: number | null;
+    costs: { name: string; amount: number }[];
     patternUrl: string | null;
     yarns: { name: string; color: string | null; batch: string | null; skeins: number; pricePerSkein: number | null }[];
     counters: { name: string; count: number; target: number | null; step?: number }[];
@@ -388,7 +388,10 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
       ],
       startedOn: shiftDay(today, -23),
       finishedOn: null,
-      otherCost: 4500,
+      costs: [
+        { name: "Knapper", amount: 3000 },
+        { name: "Opskrift", amount: 1500 },
+      ],
       patternUrl: "https://example.com/raglansweater",
       yarns: [
         { name: "Isager Alpaca 2", color: "Lys grå 2s", batch: "1184", skeins: 4, pricePerSkein: 5495 },
@@ -405,7 +408,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
       needles: [{ size: 400, kind: "CIRCULAR", lengthCm: 80 }],
       startedOn: shiftDay(today, 10),
       finishedOn: shiftDay(today, 40),
-      otherCost: null,
+      costs: [],
       patternUrl: null,
       yarns: [{ name: "Sandnes Tynn Merinoull", color: "4036 Rosa", batch: null, skeins: 2, pricePerSkein: null }],
       counters: [{ name: "Omgange", count: 0, target: null }],
@@ -415,7 +418,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
       needles: [{ size: 300, kind: "DPN", lengthCm: null }],
       startedOn: shiftDay(today, -60),
       finishedOn: shiftDay(today, -52),
-      otherCost: null,
+      costs: [],
       patternUrl: null,
       yarns: [{ name: "Drops Baby Merino", color: "Pudder", batch: "45201", skeins: 1, pricePerSkein: 2895 }],
       counters: [{ name: "Omgange", count: 42, target: 42 }],
@@ -462,7 +465,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
     },
   });
 
-  for (const { yarns, counters, needles, ...project } of projects) {
+  for (const { yarns, counters, needles, costs, ...project } of projects) {
     const raglan = project.name === "Raglansweater";
     await prisma.knitProject.create({
       data: {
@@ -470,6 +473,7 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
         ...(raglan ? { patternId: pattern.id, markPage: 2, markY: 0.257, size: 2, step: 9 } : {}),
         ownerId,
         yarns: { create: yarns.map((yarn) => ({ ...yarn, ownerId })) },
+        costs: { create: costs.map((line) => ({ ...line, ownerId })) },
         needles: { create: needles.map((needle) => ({ ...needle, ownerId })) },
         counters: {
           // A press every quarter hour up to now, so the log and "last counted" have a past.

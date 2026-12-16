@@ -586,6 +586,9 @@ what lets a pattern opened once open again at the needles with no signal.
   "Choose a PDF" (a file input, which opens Files and Downloads) is the way in everywhere.
   The route behind the worker only redirects to `?missed=1`. A manifest change reaches an
   installed Android app only when Chrome refreshes its WebAPK, which can take days.
+- **What a project cost beside its yarn is `KnitCost`, one row per thing** (buttons, the
+  pattern, a yarn winder) with its name and its øre — never a sum column beside the rows;
+  `projectCost` adds them up. The old `otherCost` was moved into a row named "Andet"/"Other".
 - `scripts/simple-pdf.ts` writes a real PDF by hand (no PDF tool in the container); the
   demo seed and `e2e/knitting.spec.ts` both use it.
 - **A pattern can be read into steps** (`KnitPattern.reading`, the fifth model reader,

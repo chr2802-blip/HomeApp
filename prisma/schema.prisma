@@ -195,6 +195,7 @@ model User {
   wardrobeItems     WardrobeItem[]
   knitProjects      KnitProject[]
   knitYarns         KnitYarn[]
+  knitCosts         KnitCost[]
   knitCounters      KnitCounter[]
   knitCountLog      KnitCountLog[]
   knitNeedles       KnitNeedle[]
@@ -1297,8 +1298,6 @@ model KnitProject {
   /// days are the period its needles are taken. Null is "not said".
   startedOn  String?
   finishedOn String?
-  /// Øre, for anything bought beside the yarn (buttons, the pattern). Null is nothing.
-  otherCost  Int?
   notes      String?
   photoId    String?
   /// The PDF this project is knitted from. A pattern can serve several projects.
@@ -1320,6 +1319,7 @@ model KnitProject {
   photo    Photo?        @relation(fields: [photoId], references: [id], onDelete: SetNull)
   pattern  KnitPattern?  @relation(fields: [patternId], references: [id], onDelete: SetNull)
   yarns    KnitYarn[]
+  costs    KnitCost[]
   counters KnitCounter[]
   needles  KnitNeedle[]
 
@@ -1343,6 +1343,27 @@ model KnitYarn {
   /// Øre per skein. Null is "not said", not free.
   pricePerSkein Int?
   createdAt     DateTime @default(now())
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project KnitProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([projectId])
+}
+
+/**
+ * Something bought for a project beside the yarn — buttons, the pattern, a stitch marker
+ * set — with what it was and what it cost. One row per thing, so the price says what it
+ * is made of; there is no separate "other costs" sum beside them.
+ */
+model KnitCost {
+  id        String   @id @default(cuid())
+  ownerId   String
+  projectId String
+  name      String
+  /// Øre. Always a price: a thing with no price is not a cost.
+  amount    Int
+  createdAt DateTime @default(now())
 
   owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   project KnitProject @relation(fields: [projectId], references: [id], onDelete: Cascade)

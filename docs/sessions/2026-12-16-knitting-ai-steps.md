@@ -49,3 +49,14 @@ knows.
 - Steps stay in the pattern's own language and abbreviations; nothing is translated.
 - With no size chosen, a number is written "6 (7) 7 (8) 9", every other one in brackets.
 - One counter per step, reused if counted again; its target follows the chosen size.
+
+## Afterwards, on the same branch
+
+- **Several other costs** (the household's ask): `KnitProject.otherCost` became `KnitCost`
+  rows, each with a name and an amount; the migration copies an existing amount into a row
+  named "Andet"/"Other" by the owner's language. Owned model: `OWNED_MODELS`, `NO_HOME_ID`,
+  the lint regex and RLS all needed it — the four places a new owned model has to be named.
+- **The date field overflowing on iPhone** (screenshot from the household): iOS Safari
+  gives `input[type=date]` its own intrinsic width and ignores `w-full`; `globals.css`
+  now drops its native appearance. Not checked on a real iPhone — no WebKit here.
+- What should have been quicker: nothing new; the owned-model checklist is already in CLAUDE.md.

@@ -41,6 +41,7 @@ const NO_HOME_ID: Record<string, { refuse: true; because: string } | { refuse: f
   WardrobeItem: { refuse: true, because: "a person's own, not a home's; read it through ownDb(userId)" },
   KnitProject: { refuse: true, because: "a person's own, not a home's; read it through ownDb(userId)" },
   KnitYarn: { refuse: true, because: "a person's own, not a home's; read it through ownDb(userId)" },
+  KnitCost: { refuse: true, because: "a person's own, not a home's; read it through ownDb(userId)" },
   KnitCounter: { refuse: true, because: "a person's own, not a home's; read it through ownDb(userId)" },
   KnitCountLog: { refuse: true, because: "a person's own, not a home's; read it through ownDb(userId)" },
   KnitNeedle: { refuse: true, because: "a person's own, not a home's; read it through ownDb(userId)" },
