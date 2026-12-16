@@ -155,7 +155,7 @@ export function FormDialog({
             strokeWidth="2.5"
             aria-hidden="true"
           >
-            <path d={ICONS.plus} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={ICONS[triggerIcon === "none" ? "plus" : triggerIcon]} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </IconButton>
       ) : (

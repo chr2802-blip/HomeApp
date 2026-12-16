@@ -27,6 +27,8 @@ import { dayStartInstant, dueAtDaysFrom, shiftDay, todayInZone, weekStartInZone 
 import { canSealSecrets, sealSecret } from "../src/lib/secret-box";
 import { DEMO_HOMES, DEMO_PASSWORD, DEMO_PEOPLE, type DemoHomeKey } from "./demo-cast";
 import { pngBytes } from "../tests/helpers/images";
+import { DEMO_PATTERN_PAGES, simplePdf } from "./simple-pdf";
+import { PART_BYTES, partCountFor } from "../src/lib/knit-pattern";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -353,10 +355,52 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
       counters: [{ name: "Omgange", count: 42, target: 42 }],
     },
   ];
+
+  // The raglan's pattern as a real PDF, with the yarn it calls for and a mark on the
+  // decrease line the sleeve counter is at; Sophie Scarf's sits in the library unused.
+  const pdf = simplePdf(DEMO_PATTERN_PAGES);
+  const pattern = await prisma.knitPattern.create({
+    data: {
+      ownerId,
+      name: "Raglansweater",
+      fileName: "raglansweater-opskrift.pdf",
+      size: pdf.length,
+      partCount: partCountFor(pdf.length),
+      complete: true,
+      parts: {
+        create: Array.from({ length: partCountFor(pdf.length) }, (_, index) => ({
+          ownerId,
+          index,
+          data: pdf.slice(index * PART_BYTES, (index + 1) * PART_BYTES),
+        })),
+      },
+      yarns: {
+        create: [
+          { ownerId, name: "Isager Alpaca 2", amount: "6 (7) 7 (8) 9 nøgler", position: 0 },
+          { ownerId, name: "Isager Silk Mohair", amount: "3 (3) 4 (4) 5 nøgler", position: 1 },
+        ],
+      },
+    },
+  });
+  const scarf = simplePdf([["# Sophie Scarf", "Slå 3 m op.", "Strik ret frem og tilbage, tag 1 m ud i hver 2. pind."]]);
+  await prisma.knitPattern.create({
+    data: {
+      ownerId,
+      name: "Sophie Scarf",
+      fileName: "sophie-scarf.pdf",
+      size: scarf.length,
+      partCount: 1,
+      complete: true,
+      parts: { create: [{ ownerId, index: 0, data: scarf }] },
+    },
+  });
+
   for (const { yarns, counters, needles, ...project } of projects) {
+    const raglan = project.name === "Raglansweater";
     await prisma.knitProject.create({
       data: {
         ...project,
+        ...(raglan ? { patternId: pattern.id, markPage: 2, markY: 0.257 } : {}),
         ownerId,
         yarns: { create: yarns.map((yarn) => ({ ...yarn, ownerId })) },
         needles: { create: needles.map((needle) => ({ ...needle, ownerId })) },

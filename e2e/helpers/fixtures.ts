@@ -108,6 +108,18 @@ function control(scope: Page | Locator, name: string) {
     .or(scope.getByRole("menuitem", { name, exact: true }));
 }
 
+/**
+ * Waits until every sheet has closed *and* taken its history entry back off
+ * (`popOwnEntry` in `modal.tsx`). The sheet leaving the page is not that: the entry goes
+ * by a `history.back()` a moment later, and a reload or `goto` started under that traverse
+ * is aborted (net::ERR_ABORTED) — which failed `list-aisles.spec.ts` now and then while a
+ * full suite ran, and never alone. The entry is the one carrying `homehubModal`.
+ */
+export async function sheetsClosed(page: Page) {
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => Boolean(window.history.state?.homehubModal))).toBe(false);
+}
+
 /** Opens a FormDialog by its trigger and waits for the modal to be usable. */
 export async function openDialog(page: Page, triggerName: string) {
   await control(page, triggerName).first().click();

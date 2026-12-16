@@ -556,6 +556,39 @@ Permission checks live separately in `src/lib/access.ts`; `homeScoped` in
 `src/lib/scoped.ts` fetches a single record and asserts access. `homeDb` does not replace
 those — it removes the chance to ask the wrong question.
 
+### A knitting pattern is a PDF kept in parts, and read with a mark on the line
+
+`KnitPattern` is a person's own PDF (`ownDb`), its bytes in `KnitPatternPart` rows of
+`PART_BYTES` (3 MB, `src/lib/knit-pattern.ts`), because **Vercel refuses a request or a
+response over 4.5 MB** and a designer's pattern is often more. The browser opens one with
+`startKnitPattern`, sends each part to `/api/knit-patterns/<id>/<part>` (which measures it
+and checks the first for `%PDF-`), and closes it with `finishKnitPattern`; nothing serves
+an unfinished pattern, and one left unfinished for an hour is swept by the next start. A
+finished pattern's parts are immutable and served `private, immutable` for a year, which is
+what lets a pattern opened once open again at the needles with no signal.
+
+- **The reader is pdf.js** (`KnitPatternReader`), its worker loaded with `new URL(…,
+  import.meta.url)`. Pages are boxes of their size at once and a canvas only while near the
+  screen, held under `canvasScale`'s pixel cap — an iPhone draws nothing past ~16.7 million
+  pixels, with no error.
+- **The mark is the project's** (`KnitProject.markPage`/`markY`, a page and a share of its
+  height), not the pattern's: the same hat knitted twice is two places in one PDF. Opened
+  from `/patterns/<id>` there is no project and so no mark. A mark is kept in
+  `localStorage` until the server has it, and changing a project's pattern clears it.
+- **`KnitPatternYarn` is what the pattern calls for** (name and the pattern's own amount,
+  free text since sizes make it a range), optional, typed with the PDF or later.
+  `KnitYarn` is what was bought for one project, with a price — the two answer different
+  questions.
+- **Sharing from another app is Android only**: `share_target` in the manifest posts to
+  `/patterns/share/receive`, and `public/sw.js` answers that POST itself, keeping the file
+  in `homehub-shared-v1` for `/patterns/share` to upload in parts — the POST would
+  otherwise hit the 4.5 MB limit. An iPhone's home-screen app cannot be a share target, so
+  "Choose a PDF" (a file input, which opens Files and Downloads) is the way in everywhere.
+  The route behind the worker only redirects to `?missed=1`. A manifest change reaches an
+  installed Android app only when Chrome refreshes its WebAPK, which can take days.
+- `scripts/simple-pdf.ts` writes a real PDF by hand (no PDF tool in the container); the
+  demo seed and `e2e/knitting.spec.ts` both use it.
+
 ### A task is one of two things, and `intervalDays` is which
 
 `null` is a one-off — done once and finished — and a number of days is the recurring
@@ -926,7 +959,8 @@ Two deliberately independent halves: **the page comes back from the service work
   proves nothing, so it never claims the connection is back.
 - `public/sw.js` has two jobs. Pages are **network-first** and only `/dashboard` and the
   lists are kept; assets are cache-first **except** where the request asked for no cache.
-  **It never touches anything but GET.** It is registered from the app layout, on every page.
+  **It never touches anything but GET** — except the share menu's one POST (next section).
+  It is registered from the app layout, on every page.
 - **Logging out takes this browser's copy of the household with it**: the kept pages, the
   queue, and the household's pictures in the asset cache — and its push subscription,
   which `LogoutButton` removes *before* the session ends, since afterwards nothing can say
@@ -2072,6 +2106,10 @@ integration suite run at every level; only the browser suite (~11 min of the ~14
   that routes without it.
 - **A password is hashed once per password, not once per user**, and `loginAs` puts the
   cookie straight into the browser; `auth.spec.ts` still drives the real form.
+- **A reload or `goto` right after a sheet closes waits on `sheetsClosed(page)`**, not on
+  the dialog being gone: the sheet takes its history entry off by a `history.back()` a
+  moment later, and a navigation started under that traverse is aborted
+  (`net::ERR_ABORTED`) — under a loaded full suite, never alone.
 - **A flaky test is worse than no test: fix the race, do not add a timeout.** The hook refuses
   an `it.only` in either suite (it exports `TEST_GATE`, read by `forbidOnly`/`allowOnly`).
 - **A test's 5s covers every `await import(…)` / `vi.importActual(…)` inside its body.** A
