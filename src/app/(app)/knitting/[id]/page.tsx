@@ -21,7 +21,10 @@ import {
   updateKnitYarn,
 } from "@/app/actions/knitting";
 import { sayIn } from "@/lib/copy/say";
-import { KNIT, KNIT_STATUS } from "@/lib/copy/knitting";
+import { KNIT, KNIT_PATTERN, KNIT_STATUS } from "@/lib/copy/knitting";
+import { KnitPatternAdd } from "@/components/knit-pattern-add";
+import { Chip } from "@/components/pantry-row";
+import { setKnitProjectPattern } from "@/app/actions/knit-patterns";
 import { DATE } from "@/lib/copy/dates";
 import { formatOre, knitDays, mixedLots, needleClashes, needleName, pressedLabel, projectCost, projectStatus, yarnCost } from "@/lib/knitting";
 import { readDayInZone, todayInZone } from "@/lib/time";
@@ -65,9 +68,18 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
         include: { log: { select: { at: true }, orderBy: { at: "desc" }, take: 1 } },
       },
       needles: { orderBy: [{ size: "asc" }, { createdAt: "asc" }] },
+      pattern: {
+        select: { id: true, name: true, yarns: { select: { name: true, amount: true }, orderBy: { position: "asc" } } },
+      },
     },
   });
   if (!project) notFound();
+
+  const patterns = await ownDb(user.id).knitPattern.findMany({
+    where: { complete: true },
+    select: { id: true, name: true },
+    orderBy: { createdAt: "desc" },
+  });
 
   // Every project's needles and days, to tell which of this one's are also wanted elsewhere.
   const everyProject = await ownDb(user.id).knitProject.findMany({
@@ -113,6 +125,61 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
       </div>
 
       {project.photoId && <PhotoBanner photoId={project.photoId} alt="" className="mb-4" />}
+
+      <section className="mb-6" data-knit-project-pattern>
+        <SectionHeading
+          action={
+            patterns.length > 0 && (
+              <FormDialog
+                triggerLabel={project.pattern ? say(KNIT_PATTERN.change) : say(KNIT_PATTERN.choose)}
+                triggerShape="icon"
+                triggerVariant="secondary"
+                triggerIcon={project.pattern ? "pencil" : "plus"}
+                title={project.pattern ? say(KNIT_PATTERN.change) : say(KNIT_PATTERN.choose)}
+                submitLabel={say(KNIT_PATTERN.choose)}
+                action={setKnitProjectPattern}
+              >
+                <input type="hidden" name="projectId" value={project.id} />
+                <div className="flex flex-wrap gap-2">
+                  {patterns.map((pattern) => (
+                    <Chip key={pattern.id} name="patternId" value={pattern.id} defaultChecked={pattern.id === project.pattern?.id}>
+                      {pattern.name}
+                    </Chip>
+                  ))}
+                  <Chip name="patternId" value="" defaultChecked={!project.pattern}>
+                    {say(KNIT_PATTERN.remove)}
+                  </Chip>
+                </div>
+              </FormDialog>
+            )
+          }
+        >
+          {say(KNIT_PATTERN.heading)}
+        </SectionHeading>
+        {project.pattern ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <span className="grid h-12 w-10 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--accent)_14%,white)] text-[10px] font-bold text-[var(--accent-text)]">
+              PDF
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{project.pattern.name}</p>
+              {project.pattern.yarns.length > 0 && (
+                <p className="truncate text-xs text-slate-500">
+                  🧶 {project.pattern.yarns.map((yarn) => (yarn.amount ? `${yarn.name} · ${yarn.amount}` : yarn.name)).join(", ")}
+                </p>
+              )}
+            </div>
+            <ButtonLink href={`/knitting/${project.id}/pattern`} className="shrink-0">
+              {say(KNIT_PATTERN.read)}
+            </ButtonLink>
+          </div>
+        ) : (
+          <Card className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">{say(KNIT_PATTERN.noneYet)}</p>
+            <KnitPatternAdd projects={[]} projectId={project.id} trigger="button" />
+          </Card>
+        )}
+      </section>
 
       <section className="mb-6">
         <SectionHeading

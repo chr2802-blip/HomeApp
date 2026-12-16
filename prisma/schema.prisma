@@ -198,6 +198,9 @@ model User {
   knitCounters      KnitCounter[]
   knitCountLog      KnitCountLog[]
   knitNeedles       KnitNeedle[]
+  knitPatterns      KnitPattern[]
+  knitPatternParts  KnitPatternPart[]
+  knitPatternYarns  KnitPatternYarn[]
 
   @@index([activeHomeId])
   @@index([photoId])
@@ -1298,11 +1301,19 @@ model KnitProject {
   otherCost  Int?
   notes      String?
   photoId    String?
+  /// The PDF this project is knitted from. A pattern can serve several projects.
+  patternId  String?
+  /// Where in the pattern the knitter has got to: a page (from 1) and how far down it, as a
+  /// share of its height (0 top, 1 bottom). Per project, not per pattern: knitting the same
+  /// hat twice is two places in one PDF. Both null is "no mark yet".
+  markPage   Int?
+  markY      Float?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   owner    User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   photo    Photo?        @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  pattern  KnitPattern?  @relation(fields: [patternId], references: [id], onDelete: SetNull)
   yarns    KnitYarn[]
   counters KnitCounter[]
   needles  KnitNeedle[]
@@ -1408,4 +1419,69 @@ enum NeedleKind {
   DPN
   STRAIGHT
   INTERCHANGEABLE
+}
+
+/**
+ * A knitting pattern kept as a PDF, a person's own. The bytes are `KnitPatternPart` rows,
+ * each under Vercel's 4.5 MB request and response limit, so a 20 MB pattern travels in
+ * parts both ways. `complete` turns true only once every part has arrived
+ * (`finishKnitPattern`): until then nothing serves it, and one left unfinished is swept.
+ */
+model KnitPattern {
+  id        String   @id @default(cuid())
+  ownerId   String
+  name      String
+  /// The file's own name as it was chosen or shared, for the person to recognise.
+  fileName  String
+  /// The whole file's size in bytes, and how many parts it was sent in.
+  size      Int
+  partCount Int
+  complete  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner    User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  parts    KnitPatternPart[]
+  yarns    KnitPatternYarn[]
+  projects KnitProject[]
+
+  @@index([ownerId])
+}
+
+/**
+ * One slice of a pattern's PDF, in order from 0.
+ */
+model KnitPatternPart {
+  patternId String
+  ownerId   String
+  index     Int
+  data      Bytes
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  pattern KnitPattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+
+  @@id([patternId, index])
+  @@index([ownerId])
+}
+
+/**
+ * A yarn a pattern calls for, as the pattern says it: a name and, optionally, how much in
+ * the pattern's own words ("6 (7) 7 (8) 9 nøgler", "300 g") — sizes make it a range, not
+ * a number. Optional, typed when the pattern is added or later. Unlike `KnitYarn`, which is
+ * yarn bought for one project, with a price.
+ */
+model KnitPatternYarn {
+  id        String  @id @default(cuid())
+  ownerId   String
+  patternId String
+  name      String
+  amount    String?
+  /// The order the pattern lists them in, from 0.
+  position  Int
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  pattern KnitPattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([patternId])
 }

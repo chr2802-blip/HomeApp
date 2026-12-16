@@ -140,6 +140,83 @@ export const KNIT = {
   notSaved: { EN: "Not saved yet, will retry", DA: "Ikke gemt endnu, prøver igen" },
 } as const;
 
+/** A pattern kept as a PDF: the library, the upload, the reader and its mark. */
+export const KNIT_PATTERN = {
+  title: { EN: "Patterns", DA: "Opskrifter" },
+  heading: { EN: "Pattern", DA: "Opskrift" },
+  empty: {
+    EN: "No patterns yet. Add a PDF here, or share one to HomeHub from your phone.",
+    DA: "Ingen opskrifter endnu. Tilføj en PDF her, eller del en til HomeHub fra telefonen.",
+  },
+  add: { EN: "Add a pattern", DA: "Tilføj opskrift" },
+  choosePdf: { EN: "Choose a PDF", DA: "Vælg PDF" },
+  chooseAnother: { EN: "Choose another file", DA: "Vælg en anden fil" },
+  pickHint: {
+    EN: "Opens your files, Downloads included.",
+    DA: "Åbner dine filer, også Overførsler.",
+  },
+  name: { EN: "Name", DA: "Navn" },
+  nameRequired: { EN: "Give the pattern a name.", DA: "Giv opskriften et navn." },
+  forProject: { EN: "Use it for", DA: "Brug den til" },
+  noProject: { EN: "No project yet", DA: "Intet projekt endnu" },
+  save: { EN: "Save the pattern", DA: "Gem opskriften" },
+  sending: { EN: "Saving {percent}%", DA: "Gemmer {percent} %" },
+  notPdf: { EN: "That file is not a PDF.", DA: "Den fil er ikke en PDF." },
+  tooBig: { EN: "That PDF is over {max}.", DA: "Den PDF er over {max}." },
+  failed: {
+    EN: "The pattern could not be saved. Try again.",
+    DA: "Opskriften kunne ikke gemmes. Prøv igen.",
+  },
+  tooMany: {
+    EN: "Too many patterns at once. Try again in {minutes} min.",
+    DA: "For mange opskrifter på én gang. Prøv igen om {minutes} min.",
+  },
+  gone: { EN: "That pattern is no longer here.", DA: "Den opskrift findes ikke længere." },
+  edit: { EN: "Edit the pattern", DA: "Ret opskriften" },
+  yarnHeading: { EN: "Yarn the pattern uses", DA: "Garn i opskriften" },
+  yarnOptional: {
+    EN: "Optional. What the pattern calls for, not what you bought.",
+    DA: "Frivilligt. Det opskriften kræver, ikke det du har købt.",
+  },
+  yarnName: { EN: "Yarn", DA: "Garn" },
+  yarnNamePlaceholder: { EN: "Drops Alpaca", DA: "Isager Alpaca 2" },
+  yarnAmount: { EN: "How much", DA: "Mængde" },
+  yarnAmountPlaceholder: { EN: "6 (7) 8 skeins", DA: "6 (7) 8 nøgler" },
+  addYarn: { EN: "Add a yarn", DA: "Tilføj garn" },
+  removeYarn: { EN: "Remove {name}", DA: "Fjern {name}" },
+  aYarn: { EN: "this yarn", DA: "dette garn" },
+  delete: { EN: "Delete the pattern", DA: "Slet opskriften" },
+  deleteMessage: {
+    EN: "{name} goes for good. Projects using it keep everything else.",
+    DA: "{name} forsvinder for altid. Projekter, der bruger den, beholder alt andet.",
+  },
+  usedBy: { EN: "Used for {names}", DA: "Bruges til {names}" },
+  read: { EN: "Read", DA: "Læs" },
+  choose: { EN: "Choose a pattern", DA: "Vælg opskrift" },
+  change: { EN: "Change the pattern", DA: "Skift opskrift" },
+  remove: { EN: "No pattern", DA: "Ingen opskrift" },
+  noneYet: { EN: "No PDF pattern on this project.", DA: "Ingen PDF-opskrift på projektet." },
+  orNew: { EN: "Or add a new PDF", DA: "Eller tilføj en ny PDF" },
+  loading: { EN: "Opening the pattern…", DA: "Åbner opskriften …" },
+  unreadable: { EN: "This PDF could not be opened.", DA: "Denne PDF kunne ikke åbnes." },
+  close: { EN: "Close", DA: "Luk" },
+  zoomIn: { EN: "Larger", DA: "Større" },
+  zoomOut: { EN: "Smaller", DA: "Mindre" },
+  markUp: { EN: "Mark up one line", DA: "Markør én linje op" },
+  markDown: { EN: "Mark down one line", DA: "Markør én linje ned" },
+  toMark: { EN: "To the mark", DA: "Til markøren" },
+  markHint: {
+    EN: "Tap the line you have got to.",
+    DA: "Tryk på linjen, du er nået til.",
+  },
+  pageOf: { EN: "Page {page} of {count}", DA: "Side {page} af {count}" },
+  received: { EN: "Received from your phone", DA: "Modtaget fra telefonen" },
+  missed: {
+    EN: "The file did not come through. Open HomeHub once and share it again, or choose it here.",
+    DA: "Filen kom ikke igennem. Åbn HomeHub én gang og del den igen, eller vælg den her.",
+  },
+} as const;
+
 /** What each kind of needle is called. Keyed by the enum, so none is missed. */
 export const NEEDLE_KIND = {
   CIRCULAR: { EN: "circular", DA: "rundpind" },

@@ -23,6 +23,9 @@ const WINDOW_MS = 15 * 60 * 1000;
  * and the upload is the one write in the app that size; sixty in a quarter of an hour is
  * a household photographing its whole cupboard, and nothing short of a loop goes past it.
  *
+ * `knit-pattern` counts PDF patterns started (up to 40 MB each, in Postgres): thirty in a
+ * quarter of an hour is somebody sharing a folder of them, and only a loop goes past it.
+ *
  * `nemlig-search` counts presses that search Nemlig — a list opened for review, and each
  * "search again" on one row of it, which a fussy shop does a dozen times. `nemlig-send`
  * counts baskets filled. Both guard somebody else's service rather than a secret, so
@@ -41,6 +44,7 @@ const MAX_ATTEMPTS: Record<string, number> = {
   "cook-timer": 40,
   "aisle-sort": 40,
   photo: 60,
+  "knit-pattern": 30,
   "nemlig-search": 80,
   "nemlig-send": 20,
   "join-link": 20,

@@ -12,10 +12,16 @@
  * signal is gone. Only the assets are cache-first, because their names carry a hash of
  * their contents: a chunk that answers to that name cannot have changed.
  *
- * **Nothing but GET is touched.** Ticks are not sent from here — they are written to
- * IndexedDB by the page and sent to /api/lists/sync when there is something to send
- * (see `src/lib/offline-queue.ts`). A worker that replayed POSTs would be a second,
+ * **Nothing but GET is touched**, with one exception. Ticks are not sent from here — they
+ * are written to IndexedDB by the page and sent to /api/lists/sync when there is something
+ * to send (see `src/lib/offline-queue.ts`). A worker that replayed POSTs would be a second,
  * invisible copy of that logic with no way to tell the page what it had done.
+ *
+ * The exception is the phone's share menu (`share_target` in the manifest): Android posts
+ * a shared PDF to `/patterns/share/receive`, and a pattern is often bigger than the 4.5 MB
+ * a request to Vercel may be. So the worker takes the file out of that POST, keeps it in
+ * `SHARED`, and sends the page to `/patterns/share`, which uploads it in parts. Nothing is
+ * replayed: the POST never reaches the server at all.
  *
  * Bumping VERSION drops everything kept under the old one. Do it when a change would
  * make a kept page unable to draw itself — the kept pages and the kept assets go
@@ -26,6 +32,10 @@ const VERSION = "v1";
 const PAGES = `homehub-pages-${VERSION}`;
 const ASSETS = `homehub-assets-${VERSION}`;
 const PREFS = `homehub-prefs-${VERSION}`;
+const SHARED = `homehub-shared-${VERSION}`;
+
+/** Where a shared file waits for `/patterns/share` — a pseudo-URL, never fetched. */
+const SHARED_KEY = new Request("https://homehub.internal/__shared-pattern");
 
 /**
  * The four strings this file says on its own — the offline page and the push
@@ -128,7 +138,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name.startsWith("homehub-") && name !== PAGES && name !== ASSETS && name !== PREFS) {
+        if (name.startsWith("homehub-") && name !== PAGES && name !== ASSETS && name !== PREFS && name !== SHARED) {
           await caches.delete(name);
         }
       }
@@ -158,6 +168,7 @@ self.addEventListener("activate", (event) => {
  */
 async function forgetThisHousehold() {
   await caches.delete(PAGES);
+  await caches.delete(SHARED);
 
   const assets = await caches.open(ASSETS);
   for (const request of await assets.keys()) {
@@ -180,10 +191,15 @@ self.addEventListener("message", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
+  const url = new URL(request.url);
+
+  if (request.method === "POST" && url.origin === self.location.origin && url.pathname === "/patterns/share/receive") {
+    event.respondWith(receiveSharedPattern(request));
+    return;
+  }
+
   // Only reads. A tick is not sent from here — see the note at the top.
   if (request.method !== "GET") return;
-
-  const url = new URL(request.url);
 
   if (request.mode === "navigate" && isKeptPage(url)) {
     event.respondWith(pageFromNetworkThenCache(request, url));
@@ -196,6 +212,31 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(assetFromCacheThenNetwork(request));
   }
 });
+
+/**
+ * A PDF shared from another app. Kept whole in `SHARED` (one file at a time: sharing a
+ * second replaces the first), with its name beside it, for `/patterns/share` to upload.
+ */
+async function receiveSharedPattern(request) {
+  try {
+    const form = await request.formData();
+    const file = form.get("pattern");
+    if (file && typeof file === "object" && file.size > 0) {
+      const cache = await caches.open(SHARED);
+      await cache.put(
+        SHARED_KEY,
+        new Response(file, {
+          headers: {
+            "content-type": file.type || "application/pdf",
+            "x-file-name": encodeURIComponent(file.name || "pattern.pdf"),
+          },
+        }),
+      );
+      return Response.redirect(new URL("/patterns/share", self.location.origin).href, 303);
+    }
+  } catch {}
+  return Response.redirect(new URL("/patterns/share?missed=1", self.location.origin).href, 303);
+}
 
 async function pageFromNetworkThenCache(request, url) {
   const cache = await caches.open(PAGES);
