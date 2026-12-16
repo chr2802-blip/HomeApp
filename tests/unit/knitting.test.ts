@@ -69,13 +69,13 @@ describe("a whole number", () => {
 describe("a project's cost", () => {
   it("is every priced yarn line plus the rest, and says when a line has no price", () => {
     const cost = projectCost({
-      otherCost: 500,
+      costs: [{ amount: 300 }, { amount: 200 }],
       yarns: [
         { skeins: 4, pricePerSkein: 5000 },
         { skeins: 2, pricePerSkein: null },
       ],
     });
-    expect(cost).toEqual({ yarn: 20000, total: 20500, complete: false });
+    expect(cost).toEqual({ yarn: 20000, other: 500, total: 20500, complete: false });
   });
 });
 

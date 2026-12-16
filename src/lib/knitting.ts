@@ -86,15 +86,17 @@ export function yarnCost(yarn: PricedYarn): number | null {
 }
 
 /**
- * The project's price: every yarn line that has a price, plus anything else bought for it.
+ * The project's price: every yarn line that has a price, plus every other thing bought for it.
  * `complete` is false when a yarn line has no price, so the page can say the total is
  * only part of the story rather than present it as the whole.
  */
-export function projectCost(project: { otherCost: number | null; yarns: PricedYarn[] }) {
+export function projectCost(project: { costs: { amount: number }[]; yarns: PricedYarn[] }) {
   const yarn = project.yarns.reduce((sum, line) => sum + (yarnCost(line) ?? 0), 0);
+  const other = project.costs.reduce((sum, cost) => sum + cost.amount, 0);
   return {
     yarn,
-    total: yarn + (project.otherCost ?? 0),
+    other,
+    total: yarn + other,
     complete: project.yarns.every((line) => line.pricePerSkein !== null),
   };
 }

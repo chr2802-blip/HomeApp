@@ -153,6 +153,24 @@ html {
   background-color: var(--band);
 }
 
+/*
+ * A date field on an iPhone is drawn by Safari, which gives it a width of its own and
+ * ignores `w-full` — an empty one is wider than a filled one, so two side by side ran off
+ * the screen (Strik's Start and Slut). Without its native look it takes the width it is
+ * given; the value is put back on the left, where Safari would otherwise centre it, and
+ * the height held to a text field's, which an empty one would otherwise collapse below.
+ */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  min-height: calc(1.25rem + 1rem + 2px);
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 body {
   background-color: var(--page);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

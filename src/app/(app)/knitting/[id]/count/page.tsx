@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireHomeUser } from "@/lib/auth";
 import { ownDb } from "@/lib/own-db";
 import { KnitCounterScreen } from "@/components/knit-counter";
+import { readKnitReading, stepText } from "@/lib/knit-reading";
 
 /** How many of a counter's presses the log drawer shows, newest first. */
 const LOG_SHOWN = 60;
@@ -24,12 +25,16 @@ export default async function KnitCountPage({
     select: {
       id: true,
       name: true,
+      size: true,
+      step: true,
+      pattern: { select: { reading: true } },
       counters: {
         select: {
           id: true,
           name: true,
           count: true,
           target: true,
+          step: true,
           updatedAt: true,
           log: { select: { count: true, at: true }, orderBy: { at: "desc" }, take: LOG_SHOWN },
         },
@@ -40,11 +45,27 @@ export default async function KnitCountPage({
   if (!project || project.counters.length === 0) notFound();
 
   const counters = project.counters.map(({ log, ...counter }) => ({
-    ...counter,
+    id: counter.id,
+    name: counter.name,
+    count: counter.count,
+    target: counter.target,
     updatedAt: counter.updatedAt.getTime(),
     log: log.map((entry) => ({ count: entry.count, at: entry.at.getTime() })),
   }));
   const active = counters.find((counter) => counter.id === c) ?? counters[0];
+
+  // The step the active counter counts for, if it was made from one, read for the size.
+  const reading = readKnitReading(project.pattern?.reading);
+  const stepIndex = project.counters.find((counter) => counter.id === active.id)?.step ?? null;
+  const step = reading && stepIndex !== null ? reading.steps[stepIndex] : undefined;
+  const stepShown = step
+    ? {
+        text: stepText(step, project.size, reading!.sizes.length),
+        projectId: project.id,
+        index: stepIndex!,
+        canGoOn: project.step === stepIndex && stepIndex! < reading!.steps.length - 1,
+      }
+    : null;
 
   return (
     <KnitCounterScreen
@@ -53,6 +74,7 @@ export default async function KnitCountPage({
       closeHref={`/knitting/${project.id}`}
       counters={counters}
       activeId={active.id}
+      step={stepShown}
     />
   );
 }

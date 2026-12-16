@@ -3,12 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { ownDb } from "@/lib/own-db";
 import { homeDb } from "@/lib/home-db";
 import {
+  addKnitCost,
   addKnitCounter,
   addKnitNeedle,
   addKnitYarn,
   createKnitProject,
+  deleteKnitCost,
   deleteKnitProject,
   setKnitCount,
+  updateKnitCost,
   updateKnitProject,
   updateKnitYarn,
 } from "@/app/actions/knitting";
@@ -33,16 +36,15 @@ async function newProject(fields: Record<string, string> = {}) {
 }
 
 describe("a knitting project", () => {
-  it("is saved with its days and costs, lands on its own page, and starts with one counter", async () => {
-    const project = await newProject({ startedOn: "2026-11-01", otherCost: "45,50" });
-    expect(project).toMatchObject({ ownerId: admin.id, startedOn: "2026-11-01", finishedOn: null, otherCost: 4550 });
+  it("is saved with its days, lands on its own page, and starts with one counter", async () => {
+    const project = await newProject({ startedOn: "2026-11-01" });
+    expect(project).toMatchObject({ ownerId: admin.id, startedOn: "2026-11-01", finishedOn: null });
     expect(await prisma.knitCounter.count({ where: { projectId: project.id, ownerId: admin.id } })).toBe(1);
   });
 
-  it("refuses a finish before its start, a date it cannot read and a price it cannot read", async () => {
+  it("refuses a finish before its start and a date it cannot read", async () => {
     expect(await submit(createKnitProject, { name: "A", startedOn: "2026-11-02", finishedOn: "2026-11-01" })).toMatchObject({ ok: false });
     expect(await submit(createKnitProject, { name: "B", startedOn: "yesterday" })).toMatchObject({ ok: false });
-    expect(await submit(createKnitProject, { name: "C", otherCost: "cheap" })).toMatchObject({ ok: false });
     expect(await prisma.knitProject.count()).toBe(0);
   });
 
@@ -50,6 +52,41 @@ describe("a knitting project", () => {
     const project = await newProject({ startedOn: "2026-11-01" });
     expect(await submit(updateKnitProject, { id: project.id, name: "Raglan", startedOn: "", finishedOn: "" })).toEqual({ ok: true });
     expect(await prisma.knitProject.findUniqueOrThrow({ where: { id: project.id } })).toMatchObject({ name: "Raglan", startedOn: null });
+  });
+
+  it("keeps other costs as lines of their own, each saying what it was, in øre", async () => {
+    const project = await newProject();
+    expect(await submit(addKnitCost, { projectId: project.id, name: "Knapper", amount: "45,50" })).toEqual({ ok: true });
+    expect(await submit(addKnitCost, { projectId: project.id, name: "Opskrift", amount: "30" })).toEqual({ ok: true });
+    const lines = await prisma.knitCost.findMany({ where: { projectId: project.id }, orderBy: { createdAt: "asc" } });
+    expect(lines.map((line) => [line.name, line.amount, line.ownerId])).toEqual([
+      ["Knapper", 4550, admin.id],
+      ["Opskrift", 3000, admin.id],
+    ]);
+
+    expect(await submit(addKnitCost, { projectId: project.id, name: "", amount: "10" })).toMatchObject({ ok: false });
+    expect(await submit(addKnitCost, { projectId: project.id, name: "Garnvinder", amount: "cheap" })).toMatchObject({ ok: false });
+    expect(await submit(addKnitCost, { projectId: project.id, name: "Garnvinder", amount: "" })).toMatchObject({ ok: false });
+
+    expect(await submit(updateKnitCost, { id: lines[0].id, name: "Træknapper", amount: "60" })).toEqual({ ok: true });
+    expect(await prisma.knitCost.findUniqueOrThrow({ where: { id: lines[0].id } })).toMatchObject({ name: "Træknapper", amount: 6000 });
+
+    await deleteKnitCost(formData({ id: lines[1].id }));
+    expect(await prisma.knitCost.count({ where: { projectId: project.id } })).toBe(1);
+
+    await captureRedirect(() => deleteKnitProject(formData({ id: project.id })));
+    expect(await prisma.knitCost.count()).toBe(0);
+  });
+
+  it("does not let a housemate add, change or delete a cost on somebody else's project", async () => {
+    const project = await newProject();
+    await submit(addKnitCost, { projectId: project.id, name: "Knapper", amount: "45" });
+    const line = await prisma.knitCost.findFirstOrThrow();
+    await signIn(member);
+    expect(await submit(addKnitCost, { projectId: project.id, name: "Mine", amount: "1" })).toMatchObject({ ok: false });
+    expect(await submit(updateKnitCost, { id: line.id, name: "Mine", amount: "1" })).toMatchObject({ ok: false });
+    await deleteKnitCost(formData({ id: line.id })).catch(() => {});
+    expect(await prisma.knitCost.findUniqueOrThrow({ where: { id: line.id } })).toMatchObject({ name: "Knapper", amount: 4500 });
   });
 
   it("keeps its yarn lines with price per skein in øre, and loses them when deleted", async () => {

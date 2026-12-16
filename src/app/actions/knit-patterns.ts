@@ -10,6 +10,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
 import { sayIn } from "@/lib/copy/say";
 import { KNIT_PATTERN } from "@/lib/copy/knitting";
+import { clampIndex, readKnitReading, stepCount } from "@/lib/knit-reading";
 import { MAX_PATTERN_BYTES, formatBytes, partCountFor, readMark, readPatternYarns, type PatternYarn } from "@/lib/knit-pattern";
 
 /**
@@ -94,7 +95,7 @@ export async function finishKnitPattern(id: string, projectId?: string | null): 
   if (projectId) {
     await db.knitProject.updateMany({
       where: { id: projectId },
-      data: { patternId: pattern.id, markPage: null, markY: null },
+      data: { patternId: pattern.id, markPage: null, markY: null, size: null, step: null },
     });
   }
   refreshPatterns(projectId);
@@ -158,7 +159,15 @@ export async function setKnitProjectPattern(_prev: ActionResult, formData: FormD
     patternId = pattern.id;
   }
   if (patternId !== project.patternId) {
-    await db.knitProject.update({ where: { id: project.id }, data: { patternId, markPage: null, markY: null } });
+    // The mark, the size and the step all point into the old pattern; a counter made for
+    // one of its steps stays, with its count, as an ordinary counter.
+    await db.$transaction([
+      db.knitProject.update({
+        where: { id: project.id },
+        data: { patternId, markPage: null, markY: null, size: null, step: null },
+      }),
+      db.knitCounter.updateMany({ where: { projectId: project.id, step: { not: null } }, data: { step: null } }),
+    ]);
   }
   refreshPatterns(project.id);
   return ok();
@@ -178,4 +187,89 @@ export async function setKnitMark(projectId: string, page: number, y: number): P
   await db.knitProject.update({ where: { id: project.id }, data: { markPage: mark.page, markY: mark.y } });
   revalidatePath(`/knitting/${project.id}`, "layout");
   return true;
+}
+
+/** The project, its pattern's reading, and where in it the knitter is, for the step actions. */
+async function stepsOf(userId: string, projectId: string) {
+  const project = await ownDb(userId).knitProject.findUnique({
+    where: { id: projectId },
+    select: { id: true, size: true, step: true, pattern: { select: { reading: true } } },
+  });
+  if (!project) return null;
+  const reading = readKnitReading(project.pattern?.reading);
+  return reading ? { project, reading } : null;
+}
+
+/**
+ * Which of the pattern's sizes the project is knitted in (an index into its sizes), or
+ * null to choose later. The step stays where it is: the steps are the same for every
+ * size, only their numbers differ — and so does a step counter's target, which follows.
+ */
+export async function setKnitSize(projectId: string, size: number | null): Promise<boolean> {
+  const user = await requireHomeUser();
+  const found = await stepsOf(user.id, projectId);
+  if (!found) return false;
+  const { project, reading } = found;
+  const chosen = size === null ? null : clampIndex(size, reading.sizes.length);
+  if (size !== null && chosen !== size) return false;
+  const db = ownDb(user.id);
+  const counters = await db.knitCounter.findMany({
+    where: { projectId: project.id, step: { not: null } },
+    select: { id: true, step: true },
+  });
+  await db.$transaction([
+    db.knitProject.update({ where: { id: project.id }, data: { size: chosen } }),
+    ...counters.map((counter) => {
+      const step = reading.steps[counter.step ?? -1];
+      const target = step ? stepCount(step, chosen, reading.sizes.length) : null;
+      return db.knitCounter.update({ where: { id: counter.id }, data: { target } });
+    }),
+  ]);
+  revalidatePath(`/knitting/${project.id}`, "layout");
+  return true;
+}
+
+/** The step the knitter is on, from 0; null starts again from no step. */
+export async function setKnitStep(projectId: string, step: number | null): Promise<boolean> {
+  const user = await requireHomeUser();
+  const found = await stepsOf(user.id, projectId);
+  if (!found) return false;
+  const chosen = step === null ? null : clampIndex(step, found.reading.steps.length);
+  if (step !== null && chosen !== step) return false;
+  await ownDb(user.id).knitProject.update({ where: { id: found.project.id }, data: { step: chosen } });
+  revalidatePath(`/knitting/${found.project.id}`, "layout");
+  return true;
+}
+
+/**
+ * A counter for the step the knitter is on, counting to that step's number for their
+ * size: the one already made for it, or a new one named after it. Answers its id, for
+ * the counting screen to open on; null when the step is not a count.
+ */
+export async function countKnitStep(projectId: string): Promise<string | null> {
+  const user = await requireHomeUser();
+  const found = await stepsOf(user.id, projectId);
+  if (!found || found.project.step === null) return null;
+  const { project, reading } = found;
+  const index = clampIndex(project.step, reading.steps.length);
+  const step = index === null ? null : reading.steps[index];
+  if (index === null || !step) return null;
+  const target = stepCount(step, project.size, reading.sizes.length);
+  if (target === null) return null;
+
+  const say = sayIn(user.homeLanguage);
+  const db = ownDb(user.id);
+  const existing = await db.knitCounter.findFirst({ where: { projectId: project.id, step: index }, select: { id: true } });
+  if (existing) {
+    await db.knitCounter.update({ where: { id: existing.id }, data: { target } });
+    revalidatePath(`/knitting/${project.id}`, "layout");
+    return existing.id;
+  }
+  const name = say(KNIT_PATTERN.stepCounterName, { n: index + 1, section: step.section ?? say(KNIT_PATTERN.stepWord) }).slice(0, 80);
+  const counter = await db.knitCounter.create({
+    data: { ownerId: user.id, projectId: project.id, name, target, step: index },
+    select: { id: true },
+  });
+  revalidatePath(`/knitting/${project.id}`, "layout");
+  return counter.id;
 }

@@ -195,6 +195,7 @@ model User {
   wardrobeItems     WardrobeItem[]
   knitProjects      KnitProject[]
   knitYarns         KnitYarn[]
+  knitCosts         KnitCost[]
   knitCounters      KnitCounter[]
   knitCountLog      KnitCountLog[]
   knitNeedles       KnitNeedle[]
@@ -1297,8 +1298,6 @@ model KnitProject {
   /// days are the period its needles are taken. Null is "not said".
   startedOn  String?
   finishedOn String?
-  /// Øre, for anything bought beside the yarn (buttons, the pattern). Null is nothing.
-  otherCost  Int?
   notes      String?
   photoId    String?
   /// The PDF this project is knitted from. A pattern can serve several projects.
@@ -1308,6 +1307,11 @@ model KnitProject {
   /// hat twice is two places in one PDF. Both null is "no mark yet".
   markPage   Int?
   markY      Float?
+  /// Which of the pattern's sizes is being knitted, as an index into its reading's `sizes`.
+  /// Null is "not chosen". Cleared with the pattern, and when the pattern is read again.
+  size       Int?
+  /// The step of the pattern's reading the knitter is on, from 0. Null is "not started".
+  step       Int?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -1315,6 +1319,7 @@ model KnitProject {
   photo    Photo?        @relation(fields: [photoId], references: [id], onDelete: SetNull)
   pattern  KnitPattern?  @relation(fields: [patternId], references: [id], onDelete: SetNull)
   yarns    KnitYarn[]
+  costs    KnitCost[]
   counters KnitCounter[]
   needles  KnitNeedle[]
 
@@ -1347,6 +1352,27 @@ model KnitYarn {
 }
 
 /**
+ * Something bought for a project beside the yarn — buttons, the pattern, a stitch marker
+ * set — with what it was and what it cost. One row per thing, so the price says what it
+ * is made of; there is no separate "other costs" sum beside them.
+ */
+model KnitCost {
+  id        String   @id @default(cuid())
+  ownerId   String
+  projectId String
+  name      String
+  /// Øre. Always a price: a thing with no price is not a cost.
+  amount    Int
+  createdAt DateTime @default(now())
+
+  owner   User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project KnitProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([projectId])
+}
+
+/**
  * A row counter on a project: a name, the count, and optionally the number it is counting
  * to ("11 omgange"). The count is stored, so it reads the same on every device and
  * survives the phone closing the app.
@@ -1358,6 +1384,9 @@ model KnitCounter {
   name      String
   count     Int      @default(0)
   target    Int?
+  /// The step of the project's pattern this counter counts for, from 0 — made from that
+  /// step's "repeat 11 times" — or null for a counter the knitter made by hand.
+  step      Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1437,6 +1466,10 @@ model KnitPattern {
   size      Int
   partCount Int
   complete  Boolean  @default(false)
+  /// The pattern read into steps by the model (`src/lib/knit-reading.ts`): its sizes and
+  /// its steps, each step's numbers per size. Derived and never typed, like
+  /// `Recipe.cookSteps`; null is "not read yet". Read only through `readKnitReading`.
+  reading   Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

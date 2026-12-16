@@ -5,11 +5,14 @@ import { ButtonLink, Card } from "@/components/ui";
 import { FormDialog } from "@/components/form-dialog";
 import { ItemMenu } from "@/components/item-menu";
 import { PhotoBanner } from "@/components/photo";
-import { KnitCounterFields, KnitNeedleFields, KnitProjectFields, KnitYarnFields } from "@/components/knit-fields";
+import { KnitCostFields, KnitCounterFields, KnitNeedleFields, KnitProjectFields, KnitYarnFields } from "@/components/knit-fields";
 import { namesInWords } from "@/lib/pantry";
 import {
+  addKnitCost,
   addKnitCounter,
   addKnitNeedle,
+  deleteKnitCost,
+  updateKnitCost,
   addKnitYarn,
   deleteKnitNeedle,
   updateKnitNeedle,
@@ -25,6 +28,8 @@ import { KNIT, KNIT_PATTERN, KNIT_STATUS } from "@/lib/copy/knitting";
 import { KnitPatternAdd } from "@/components/knit-pattern-add";
 import { Chip } from "@/components/pantry-row";
 import { setKnitProjectPattern } from "@/app/actions/knit-patterns";
+import { KnitSteps } from "@/components/knit-steps";
+import { readKnitReading } from "@/lib/knit-reading";
 import { DATE } from "@/lib/copy/dates";
 import { formatOre, knitDays, mixedLots, needleClashes, needleName, pressedLabel, projectCost, projectStatus, yarnCost } from "@/lib/knitting";
 import { readDayInZone, todayInZone } from "@/lib/time";
@@ -63,13 +68,19 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
     where: { id },
     include: {
       yarns: { orderBy: { createdAt: "asc" } },
+      costs: { orderBy: { createdAt: "asc" } },
       counters: {
         orderBy: { createdAt: "asc" },
         include: { log: { select: { at: true }, orderBy: { at: "desc" }, take: 1 } },
       },
       needles: { orderBy: [{ size: "asc" }, { createdAt: "asc" }] },
       pattern: {
-        select: { id: true, name: true, yarns: { select: { name: true, amount: true }, orderBy: { position: "asc" } } },
+        select: {
+          id: true,
+          name: true,
+          reading: true,
+          yarns: { select: { name: true, amount: true }, orderBy: { position: "asc" } },
+        },
       },
     },
   });
@@ -157,6 +168,7 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
           {say(KNIT_PATTERN.heading)}
         </SectionHeading>
         {project.pattern ? (
+          <>
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
             <span className="grid h-12 w-10 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--accent)_14%,white)] text-[10px] font-bold text-[var(--accent-text)]">
               PDF
@@ -173,6 +185,14 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
               {say(KNIT_PATTERN.read)}
             </ButtonLink>
           </div>
+          <KnitSteps
+            projectId={project.id}
+            patternId={project.pattern.id}
+            reading={readKnitReading(project.pattern.reading)}
+            size={project.size}
+            step={project.step}
+          />
+          </>
         ) : (
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-500">{say(KNIT_PATTERN.noneYet)}</p>
@@ -377,27 +397,76 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
               })}
             </ul>
           )}
-          <dl className="border-t border-slate-200 bg-slate-50/60 text-sm">
-            {project.otherCost !== null && project.otherCost > 0 && (
-              <>
-                <div className="flex justify-between px-5 pt-3">
-                  <dt className="text-slate-500">{say(KNIT.yarnTotal)}</dt>
-                  <dd className="tabular-nums">{formatOre(cost.yarn, language)}</dd>
-                </div>
-                <div className="flex justify-between px-5 pt-1">
-                  <dt className="text-slate-500">{say(KNIT.otherTotal)}</dt>
-                  <dd className="tabular-nums">{formatOre(project.otherCost, language)}</dd>
-                </div>
-              </>
-            )}
-            <div className="flex justify-between px-5 py-3 text-base font-semibold" data-knit-total>
-              <dt>{say(KNIT.total)}</dt>
-              <dd className="tabular-nums">{formatOre(cost.total, language)}</dd>
-            </div>
-            {!cost.complete && <p className="px-5 pb-3 text-xs text-slate-500">{say(KNIT.totalIncomplete)}</p>}
-          </dl>
         </Card>
       </section>
+
+      <section className="mb-6">
+        <SectionHeading
+          action={
+            <FormDialog
+              triggerLabel={say(KNIT.addCost)}
+              triggerShape="icon"
+              triggerVariant="create"
+              title={say(KNIT.addCost)}
+              submitLabel={say(KNIT.addCost)}
+              action={addKnitCost}
+            >
+              <input type="hidden" name="projectId" value={project.id} />
+              <KnitCostFields language={language} idPrefix="new-cost" />
+            </FormDialog>
+          }
+        >
+          {say(KNIT.costsHeading)}
+        </SectionHeading>
+        <Card padded={false}>
+          {project.costs.length === 0 ? (
+            <p className="p-5 text-sm text-slate-500">{say(KNIT.noCosts)}</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {project.costs.map((line) => (
+                <li key={line.id} className="flex items-center gap-2 py-2 pr-2 pl-5" data-knit-cost>
+                  <p className="min-w-0 flex-1 font-medium break-words">{line.name}</p>
+                  <span className="shrink-0 text-sm font-medium tabular-nums">{formatOre(line.amount, language)}</span>
+                  <ItemMenu
+                    name="id"
+                    id={line.id}
+                    label={line.name}
+                    editTitle={say(KNIT.editCost)}
+                    editAction={updateKnitCost}
+                    deleteTitle={say(KNIT.deleteCost)}
+                    deleteMessage={say(KNIT.deleteCostMessage, { name: line.name })}
+                    deleteAction={deleteKnitCost}
+                  >
+                    <KnitCostFields cost={line} language={language} idPrefix={`edit-${line.id}`} />
+                  </ItemMenu>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
+
+      <Card padded={false} className="mb-6">
+        <dl className="text-sm">
+          {project.costs.length > 0 && (
+            <>
+              <div className="flex justify-between px-5 pt-3">
+                <dt className="text-slate-500">{say(KNIT.yarnTotal)}</dt>
+                <dd className="tabular-nums">{formatOre(cost.yarn, language)}</dd>
+              </div>
+              <div className="flex justify-between px-5 pt-1">
+                <dt className="text-slate-500">{say(KNIT.otherTotal)}</dt>
+                <dd className="tabular-nums">{formatOre(cost.other, language)}</dd>
+              </div>
+            </>
+          )}
+          <div className="flex justify-between px-5 py-3 text-base font-semibold" data-knit-total>
+            <dt>{say(KNIT.total)}</dt>
+            <dd className="tabular-nums">{formatOre(cost.total, language)}</dd>
+          </div>
+          {!cost.complete && <p className="px-5 pb-3 text-xs text-slate-500">{say(KNIT.totalIncomplete)}</p>}
+        </dl>
+      </Card>
 
       <Card padded={false} className="mb-4">
         <dl className="divide-y divide-slate-100">

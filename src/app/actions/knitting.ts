@@ -57,9 +57,7 @@ function readProjectDetails(formData: FormData, say: Say) {
   if (startedOn === undefined || finishedOn === undefined) return { ok: false as const, error: say(KNIT.dayInvalid) };
   // "yyyy-MM-dd" sorts as it reads, so the strings compare as the days do.
   if (startedOn && finishedOn && finishedOn < startedOn) return { ok: false as const, error: say(KNIT.finishedBeforeStart) };
-  const otherCost = readOre(formData.get("otherCost"));
-  if (otherCost === undefined) return { ok: false as const, error: say(KNIT.priceInvalid) };
-  return { ok: true as const, startedOn, finishedOn, otherCost };
+  return { ok: true as const, startedOn, finishedOn };
 }
 
 /**
@@ -101,7 +99,6 @@ export async function createKnitProject(_prev: ActionResult, formData: FormData)
       ...form.fields,
       startedOn: details.startedOn,
       finishedOn: details.finishedOn,
-      otherCost: details.otherCost,
       photoId: photo.photoId ?? null,
       // Every project starts with one counter, so the page's first visit can count.
       counters: { create: { ownerId: user.id, name: say(KNIT.defaultCounterName) } },
@@ -131,7 +128,6 @@ export async function updateKnitProject(_prev: ActionResult, formData: FormData)
       ...form.fields,
       startedOn: details.startedOn,
       finishedOn: details.finishedOn,
-      otherCost: details.otherCost,
       ...(photo.photoId !== undefined ? { photoId: photo.photoId } : {}),
     },
   });
@@ -208,6 +204,58 @@ export async function deleteKnitYarn(formData: FormData) {
   if (!yarn) return;
   await db.knitYarn.delete({ where: { id: yarn.id } });
   refreshKnitting(yarn.projectId);
+}
+
+function costSchema(say: Say) {
+  return z.object({ name: requiredText(say(KNIT.costNameRequired)) });
+}
+
+/** A cost's amount: required, unlike a yarn's price, because a thing with no price is not a cost. */
+function readCostAmount(formData: FormData, say: Say) {
+  const amount = readOre(formData.get("amount"));
+  if (amount === undefined || amount === null) return { ok: false as const, error: say(KNIT.costAmountInvalid) };
+  return { ok: true as const, amount };
+}
+
+export async function addKnitCost(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const user = await requireHomeUser();
+  const say = sayIn(user.homeLanguage);
+  const db = ownDb(user.id);
+  const project = await db.knitProject.findUnique({ where: { id: String(formData.get("projectId")) }, select: { id: true } });
+  if (!project) return fail(say(KNIT.projectGone));
+  const form = readForm(costSchema(say), formData, user.homeLanguage);
+  if (!form.ok) return fail(form.error);
+  const amount = readCostAmount(formData, say);
+  if (!amount.ok) return fail(amount.error);
+
+  await db.knitCost.create({ data: { ownerId: user.id, projectId: project.id, name: form.fields.name, amount: amount.amount } });
+  refreshKnitting(project.id);
+  return ok();
+}
+
+export async function updateKnitCost(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const user = await requireHomeUser();
+  const say = sayIn(user.homeLanguage);
+  const db = ownDb(user.id);
+  const cost = await db.knitCost.findUnique({ where: { id: String(formData.get("id")) } });
+  if (!cost) return fail(say(KNIT.costGone));
+  const form = readForm(costSchema(say), formData, user.homeLanguage);
+  if (!form.ok) return fail(form.error);
+  const amount = readCostAmount(formData, say);
+  if (!amount.ok) return fail(amount.error);
+
+  await db.knitCost.update({ where: { id: cost.id }, data: { name: form.fields.name, amount: amount.amount } });
+  refreshKnitting(cost.projectId);
+  return ok();
+}
+
+export async function deleteKnitCost(formData: FormData) {
+  const user = await requireHomeUser();
+  const db = ownDb(user.id);
+  const cost = await db.knitCost.findUnique({ where: { id: String(formData.get("id")) } });
+  if (!cost) return;
+  await db.knitCost.delete({ where: { id: cost.id } });
+  refreshKnitting(cost.projectId);
 }
 
 function counterSchema(say: Say) {

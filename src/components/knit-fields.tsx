@@ -1,4 +1,4 @@
-import type { HomeLanguage, KnitCounter, KnitNeedle, KnitProject, KnitYarn } from "@prisma/client";
+import type { HomeLanguage, KnitCost, KnitCounter, KnitNeedle, KnitProject, KnitYarn } from "@prisma/client";
 import { Chip } from "@/components/pantry-row";
 import { Input, Label, Textarea } from "@/components/ui";
 import { PhotoField } from "@/components/photo-field";
@@ -8,7 +8,7 @@ import { NEEDLE_KINDS, oreForInput } from "@/lib/knitting";
 
 type Project = Pick<
   KnitProject,
-  "id" | "name" | "patternUrl" | "startedOn" | "finishedOn" | "otherCost" | "notes" | "photoId"
+  "id" | "name" | "patternUrl" | "startedOn" | "finishedOn" | "notes" | "photoId"
 >;
 
 /**
@@ -53,21 +53,42 @@ export function KnitProjectFields({ project, language, idPrefix }: { project?: P
         </div>
         <p className="col-span-2 -mt-1 text-xs text-slate-500">{say(KNIT.daysHint)}</p>
       </div>
-      <div className="space-y-1">
-        <Label htmlFor={`${idPrefix}-other`}>{say(KNIT.otherCost)}</Label>
-        <Input
-          id={`${idPrefix}-other`}
-          name="otherCost"
-          inputMode="decimal"
-          defaultValue={oreForInput(project?.otherCost ?? null, language)}
-          placeholder="0"
-        />
-        <p className="text-xs text-slate-500">{say(KNIT.otherCostHint)}</p>
-      </div>
       <PhotoField defaultPhotoId={project?.photoId ?? null} hint={say(KNIT.photoHint)} />
       <div className="space-y-1">
         <Label htmlFor={`${idPrefix}-notes`}>{say(KNIT.notes)}</Label>
         <Textarea id={`${idPrefix}-notes`} name="notes" rows={3} defaultValue={project?.notes ?? ""} />
+      </div>
+    </>
+  );
+}
+
+type Cost = Pick<KnitCost, "id" | "name" | "amount">;
+
+/** One other cost's fields: what was bought, and what it cost. */
+export function KnitCostFields({ cost, language, idPrefix }: { cost?: Cost; language: HomeLanguage; idPrefix: string }) {
+  const say = sayIn(language);
+  return (
+    <>
+      <div className="space-y-1">
+        <Label htmlFor={`${idPrefix}-name`}>{say(KNIT.costName)}</Label>
+        <Input
+          id={`${idPrefix}-name`}
+          name="name"
+          required
+          defaultValue={cost?.name ?? ""}
+          placeholder={say(KNIT.costNamePlaceholder)}
+          autoFocus={!cost}
+        />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${idPrefix}-amount`}>{say(KNIT.costAmount)}</Label>
+        <Input
+          id={`${idPrefix}-amount`}
+          name="amount"
+          inputMode="decimal"
+          required
+          defaultValue={oreForInput(cost?.amount ?? null, language)}
+        />
       </div>
     </>
   );
