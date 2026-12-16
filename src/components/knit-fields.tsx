@@ -1,9 +1,10 @@
-import type { HomeLanguage, KnitCost, KnitCounter, KnitNeedle, KnitProject, KnitYarn } from "@prisma/client";
+import type { HomeLanguage, KnitCost, KnitCounter, KnitNeedle, KnitProject, KnitStashYarn, KnitYarn } from "@prisma/client";
 import { Chip } from "@/components/pantry-row";
 import { Input, Label, Textarea } from "@/components/ui";
 import { PhotoField } from "@/components/photo-field";
+import { YarnLabelScan } from "@/components/yarn-label-scan";
 import { sayIn } from "@/lib/copy/say";
-import { KNIT, NEEDLE_KIND } from "@/lib/copy/knitting";
+import { KNIT, KNIT_STASH, NEEDLE_KIND } from "@/lib/copy/knitting";
 import { NEEDLE_KINDS, oreForInput } from "@/lib/knitting";
 
 type Project = Pick<
@@ -101,6 +102,7 @@ export function KnitYarnFields({ yarn, language, idPrefix }: { yarn?: Yarn; lang
   const say = sayIn(language);
   return (
     <>
+      <YarnLabelScan />
       <div className="space-y-1">
         <Label htmlFor={`${idPrefix}-yarn`}>{say(KNIT.yarnName)}</Label>
         <Input
@@ -216,6 +218,72 @@ export function KnitNeedleFields({ needle, language, idPrefix }: { needle?: Need
           ))}
         </div>
       </fieldset>
+    </>
+  );
+}
+
+type StashYarn = Pick<
+  KnitStashYarn,
+  "name" | "color" | "batch" | "skeins" | "gramsPerSkein" | "metersPerSkein" | "pricePerSkein" | "notes"
+>;
+
+/**
+ * A yarn kept at home: what it is, its colour and lot, how many skeins are left, and what
+ * the band says a skein weighs and measures — the two numbers "what can I knit" compares
+ * a pattern's grams and metres with. Opens with "Scan the band", which fills these fields.
+ */
+export function KnitStashFields({ yarn, language, idPrefix }: { yarn?: StashYarn; language: HomeLanguage; idPrefix: string }) {
+  const say = sayIn(language);
+  return (
+    <>
+      <YarnLabelScan />
+      <div className="space-y-1">
+        <Label htmlFor={`${idPrefix}-yarn`}>{say(KNIT.yarnName)}</Label>
+        <Input id={`${idPrefix}-yarn`} name="name" required defaultValue={yarn?.name ?? ""} placeholder={say(KNIT.yarnNamePlaceholder)} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor={`${idPrefix}-color`}>{say(KNIT.color)}</Label>
+          <Input id={`${idPrefix}-color`} name="color" defaultValue={yarn?.color ?? ""} placeholder={say(KNIT.colorPlaceholder)} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${idPrefix}-batch`}>{say(KNIT.batch)}</Label>
+          <Input id={`${idPrefix}-batch`} name="batch" defaultValue={yarn?.batch ?? ""} placeholder={say(KNIT.batchPlaceholder)} />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor={`${idPrefix}-skeins`}>{say(KNIT_STASH.skeinsLeft)}</Label>
+          <Input id={`${idPrefix}-skeins`} name="skeins" inputMode="numeric" defaultValue={yarn?.skeins ?? 1} required />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${idPrefix}-price`}>{say(KNIT.pricePerSkein)}</Label>
+          <Input
+            id={`${idPrefix}-price`}
+            name="pricePerSkein"
+            inputMode="decimal"
+            defaultValue={oreForInput(yarn?.pricePerSkein ?? null, language)}
+            placeholder="42,50"
+          />
+        </div>
+      </div>
+      <div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <Label htmlFor={`${idPrefix}-grams`}>{say(KNIT_STASH.gramsPerSkein)}</Label>
+            <Input id={`${idPrefix}-grams`} name="gramsPerSkein" inputMode="numeric" defaultValue={yarn?.gramsPerSkein ?? ""} placeholder="50" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${idPrefix}-meters`}>{say(KNIT_STASH.metersPerSkein)}</Label>
+            <Input id={`${idPrefix}-meters`} name="metersPerSkein" inputMode="numeric" defaultValue={yarn?.metersPerSkein ?? ""} placeholder="175" />
+          </div>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">{say(KNIT_STASH.bandHint)}</p>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${idPrefix}-notes`}>{say(KNIT.notes)}</Label>
+        <Textarea id={`${idPrefix}-notes`} name="notes" rows={2} defaultValue={yarn?.notes ?? ""} />
+      </div>
     </>
   );
 }

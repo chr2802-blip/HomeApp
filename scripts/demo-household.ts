@@ -359,6 +359,13 @@ const RAGLAN_READING = {
       what: "gange",
     },
   ],
+  needles: [
+    { size: 350, kind: "CIRCULAR", lengthCm: 80 },
+    { size: 400, kind: "CIRCULAR", lengthCm: 80 },
+    { size: 350, kind: "DPN", lengthCm: null },
+  ],
+  gauge: "22 m x 30 omg i glatstrik på pind 4 mm = 10 x 10 cm",
+  abbreviations: [{ short: "omg-start", meaning: "omgangens begyndelse, ved markøren" }],
 };
 
 /**
@@ -462,7 +469,23 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
       partCount: 1,
       complete: true,
       parts: { create: [{ ownerId, index: 0, data: scarf }] },
+      yarns: { create: [{ ownerId, name: "Sandnes Tynn Merinoull", amount: "100 g", position: 0 }] },
     },
+  });
+
+  // The stash: enough grey for the raglan's two smallest sizes, a skein of pink short of
+  // the scarf, a used-up bag, and a yarn no pattern names.
+  await prisma.knitAbbreviation.create({
+    data: { ownerId, short: "2 r sm", meaning: "strik 2 masker ret sammen (hælder mod højre)" },
+  });
+  await prisma.knitStashYarn.createMany({
+    data: [
+      { ownerId, name: "Isager Alpaca 2", color: "Lys grå 2s", batch: "1191", skeins: 7, gramsPerSkein: 50, metersPerSkein: 250, pricePerSkein: 5495 },
+      { ownerId, name: "Isager Silk Mohair", color: "Lys grå 2s", batch: null, skeins: 3, gramsPerSkein: 25, metersPerSkein: 212, pricePerSkein: 6995 },
+      { ownerId, name: "Sandnes Tynn Merinoull", color: "4036 Rosa", batch: "2210", skeins: 1, gramsPerSkein: 50, metersPerSkein: 175, pricePerSkein: 4900 },
+      { ownerId, name: "Drops Baby Merino", color: "Pudder", batch: "45201", skeins: 0, gramsPerSkein: 50, metersPerSkein: 175, pricePerSkein: 2895 },
+      { ownerId, name: "Hjertegarn Lima", color: "Senneps", batch: null, skeins: 4, gramsPerSkein: 50, metersPerSkein: 100, pricePerSkein: null },
+    ],
   });
 
   for (const { yarns, counters, needles, costs, ...project } of projects) {
@@ -475,6 +498,17 @@ async function furnishKnitting(prisma: PrismaClient, ownerId: string) {
         yarns: { create: yarns.map((yarn) => ({ ...yarn, ownerId })) },
         costs: { create: costs.map((line) => ({ ...line, ownerId })) },
         needles: { create: needles.map((needle) => ({ ...needle, ownerId })) },
+        // A note on the step being knitted, and one on a step already done.
+        ...(raglan
+          ? {
+              stepNotes: {
+                create: [
+                  { ownerId, step: 9, text: "Strikkede 2 cm ekstra på ærmet – husk det på det andet." },
+                  { ownerId, step: 3, text: "Brugte pind 3,5 i ribben." },
+                ],
+              },
+            }
+          : {}),
         counters: {
           // A press every quarter hour up to now, so the log and "last counted" have a past.
           create: counters.map((counter) => ({
@@ -504,7 +538,7 @@ export async function seedDemo(prisma: PrismaClient) {
   // Alex keeps the two baby shortcuts on the dashboard with the third place empty; Sam
   // has chosen nothing — so tiles and the empty places are both on screen in one seed.
   const alex = await prisma.user.create({
-    data: { ...DEMO_PEOPLE.alex, passwordHash, dashboardTiles: ["sleep", "feed", ""] },
+    data: { ...DEMO_PEOPLE.alex, passwordHash, dashboardTiles: ["sleep", "feed", "knit"] },
   });
   const sam = await prisma.user.create({ data: { ...DEMO_PEOPLE.sam, passwordHash } });
   const people = { alex, sam };

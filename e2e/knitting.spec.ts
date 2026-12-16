@@ -158,6 +158,9 @@ test("a pattern is read into steps, followed in a size, and a step counted to it
   await expect(steps.locator("[data-knit-step-text]")).toHaveText("Slå 88 (96) 104 m op.");
   await steps.getByRole("radio", { name: "M" }).click();
   await expect(steps.locator("[data-knit-step-text]")).toHaveText("Slå 96 m op.");
+  // A Danish pattern's abbreviation, explained in this English household's words.
+  await steps.locator('[data-knit-abbr="m"]').click();
+  await expect(steps.locator("[data-knit-abbr-meaning]")).toHaveText("m — stitch(es)");
 
   await steps.getByRole("button", { name: /Next step/ }).click();
   await expect(steps.locator("[data-knit-step-text]")).toHaveText("Gentag udtagningsomgangen i alt 4 gange.");
@@ -173,4 +176,59 @@ test("a pattern is read into steps, followed in a size, and a step counted to it
   await page.reload();
   await expect(page.locator("[data-knit-step]")).toHaveAttribute("data-knit-step", "2");
   await expect(page.getByRole("radio", { name: "M" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("the needles come from the pattern, and all move a size for a looser knitter", async ({ page }) => {
+  const { simplePdf, DEMO_PATTERN_PAGES } = await import("../scripts/simple-pdf");
+  await openDialog(page, "New project");
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Name").fill("Raglan");
+  await sheet.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Raglan" })).toBeVisible();
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add a pattern" }).click();
+  await (await chooser).setFiles({ name: "Raglan.pdf", mimeType: "application/pdf", buffer: Buffer.from(simplePdf(DEMO_PATTERN_PAGES)) });
+  const add = page.getByRole("dialog", { name: "Add a pattern" });
+  await add.getByRole("button", { name: "Save the pattern" }).click();
+  await expect(add).toBeHidden();
+  await page.getByRole("button", { name: "Read into steps" }).click();
+  await expect(page.locator('[data-knit-steps="read"]')).toBeVisible();
+
+  await expect(page.getByText("The pattern's gauge: 22 m x 30 omg = 10 x 10 cm")).toBeVisible();
+  await expect(page.getByText("3.5 mm circular, 80 cm")).toBeVisible();
+  await page.getByRole("button", { name: "A size larger" }).click();
+  await expect(page.getByText("3.75 mm circular, 80 cm")).toBeVisible();
+  await expect(page.getByText("4.5 mm circular, 80 cm")).toBeVisible();
+});
+
+test("a yarn band is scanned into the stash, which says what it can knit", async ({ page }) => {
+  await page.goto("/yarn");
+  await openDialog(page, "Add yarn");
+  const sheet = page.getByRole("dialog");
+  // Any picture: the stub reads every one as the same band.
+  const picture = await page.screenshot();
+  await sheet.getByLabel("Scan the band").setInputFiles({ name: "band.png", mimeType: "image/png", buffer: picture });
+  await expect(sheet.getByText("Filled in from the band — check it before saving.")).toBeVisible();
+  await expect(sheet.getByLabel("Yarn", { exact: true })).toHaveValue("Isager Alpaca 2");
+  await expect(sheet.getByLabel("Colour")).toHaveValue("2s");
+  await expect(sheet.getByLabel("Dye lot")).toHaveValue("1184");
+  await sheet.getByRole("button", { name: "Add yarn" }).click();
+  await expect(sheet).toBeHidden();
+
+  const row = page.locator("[data-stash-yarn]");
+  await expect(row).toContainText("Isager Alpaca 2");
+  await expect(row).toContainText("2s · dye lot 1184");
+  await expect(page.locator("[data-can-knit]")).toContainText("What can I knit?");
+});
+
+test("an abbreviation of one's own is kept, the way the glossary matches it", async ({ page }) => {
+  await page.goto("/knitting/abbreviations");
+  await openDialog(page, "Add abbreviation");
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Abbreviation").fill("Slå");
+  await sheet.getByLabel("Meaning").fill("cast on");
+  await sheet.getByRole("button", { name: "Add abbreviation" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator("[data-knit-abbr-row]")).toContainText("slå");
 });

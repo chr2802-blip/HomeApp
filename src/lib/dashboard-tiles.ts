@@ -11,7 +11,7 @@
  */
 
 /** The kinds of tile that are not a particular list, in the order the chooser offers them. */
-export const TILE_KINDS = ["sleep", "feed", "recipe"] as const;
+export const TILE_KINDS = ["sleep", "feed", "recipe", "knit"] as const;
 export type TileKind = (typeof TILE_KINDS)[number];
 
 /** A tile choice: a fixed kind, or one list. */

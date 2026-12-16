@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  shiftNeedleSize,
   formatNeedleSize,
   formatOre,
   knitDays,
@@ -135,5 +136,15 @@ describe("a press's moment", () => {
     expect(pressedLabel(new Date("2026-12-14T23:30:00Z"), now, "DA")).toBe("i dag kl. 00:30");
     expect(pressedLabel(new Date("2026-12-14T20:05:00Z"), now, "DA")).toBe("i går kl. 21:05");
     expect(pressedLabel(new Date("2026-12-14T20:05:00Z"), now, "EN")).toBe("yesterday 21:05");
+  });
+});
+
+describe("moving a needle a size", () => {
+  it("goes to the next size sold, and stays at either end", () => {
+    expect(shiftNeedleSize(350, 1)).toBe(375);
+    expect(shiftNeedleSize(350, -1)).toBe(325);
+    expect(shiftNeedleSize(420, -1)).toBe(400);
+    expect(shiftNeedleSize(2500, 1)).toBe(2500);
+    expect(shiftNeedleSize(150, -1)).toBe(150);
   });
 });

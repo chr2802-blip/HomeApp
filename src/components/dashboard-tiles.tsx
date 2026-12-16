@@ -17,6 +17,7 @@ import { clockWords, durationWords } from "@/lib/baby-words";
 import { setDashboardTiles } from "@/app/actions/nav";
 import { finishBreastFeed, pressBreastSide, pressSleepPause, resumeFeed, resumeSleep, toggleSleep } from "@/app/actions/baby";
 import { RESUME_WITHIN_MS } from "@/lib/baby";
+import { setKnitCount } from "@/app/actions/knitting";
 import { useFollow } from "./use-follow";
 import { CREATE_PARAM } from "./create-button";
 import { BABY } from "@/lib/copy/baby";
@@ -65,6 +66,13 @@ export type TileView =
       resumable: { id: string; endedAt: string; fed: number } | null;
     }
   | { kind: "recipe" }
+  | {
+      kind: "knit";
+      /** The project knitted on last, of those not finished, or null with none on the needles. */
+      project: { id: string; name: string } | null;
+      /** Its counter counted on last, or null where it has none. */
+      counter: { id: string; name: string; count: number; target: number | null } | null;
+    }
   | { kind: "list"; id: string; title: string; face: string | null; open: number; total: number };
 
 /** A list the chooser can offer. */
@@ -553,6 +561,66 @@ function ListTile({ view, say }: { view: Extract<TileView, { kind: "list" }>; sa
   );
 }
 
+/**
+ * The knitting counter counted on last, one press away: the same count the count page
+ * keeps (`setKnitCount`, told the number to land on), so a press here and one there
+ * cannot disagree. The number links to the count page itself.
+ */
+function KnitTile({ view, say }: { view: Extract<TileView, { kind: "knit" }>; say: Say }) {
+  const router = useRouter();
+  const counter = view.counter;
+  const [count, setCount] = useOptimistic(counter?.count ?? 0);
+  if (!view.project) {
+    return (
+      <LinkTile href="/knitting">
+        <Frame glyph="🧶" label={say(TILES.knitLabel)}>
+          <Value>–</Value>
+          <Detail>{say(TILES.knitNothing)}</Detail>
+        </Frame>
+      </LinkTile>
+    );
+  }
+  const href = counter ? `/knitting/${view.project.id}/count?c=${counter.id}` : `/knitting/${view.project.id}`;
+  return (
+    <Frame glyph="🧶" label={view.project.name}>
+      <Link href={href} className="press-text block" data-tile-knit={view.project.id}>
+        <Value>{counter ? count : "–"}</Value>
+        <Detail>
+          {counter
+            ? counter.target
+              ? `${say(TILES.knitOf, { target: String(counter.target) })} · ${counter.name}`
+              : counter.name
+            : say(TILES.knitNoCounter)}
+        </Detail>
+      </Link>
+      <div className="mt-1 flex gap-1">
+        {counter ? (
+          <button
+            type="button"
+            data-tile-knit-count
+            aria-label={say(TILES.knitOneMore, { name: counter.name })}
+            onClick={() => {
+              const next = count + 1;
+              const at = Date.now();
+              startTransition(async () => {
+                setCount(next);
+                if (await setKnitCount(counter.id, next, at).catch(() => false)) router.refresh();
+              });
+            }}
+            className={`${TILE_PILL} ${TILE_PLAIN}`}
+          >
+            <span aria-hidden="true">+1</span>
+          </button>
+        ) : (
+          <Link href={href} className={`${TILE_PILL} ${TILE_PLAIN}`}>
+            {say(TILES.knitOpen)}
+          </Link>
+        )}
+      </div>
+    </Frame>
+  );
+}
+
 function Tile({ view, say, language }: { view: TileView; say: Say; language: HomeLanguage }) {
   switch (view.kind) {
     case "recipe":
@@ -566,6 +634,8 @@ function Tile({ view, say, language }: { view: TileView; say: Say; language: Hom
       );
     case "list":
       return <ListTile view={view} say={say} />;
+    case "knit":
+      return <KnitTile view={view} say={say} />;
     case "sleep":
       return <SleepTile view={view} say={say} language={language} />;
     case "feed":
@@ -577,9 +647,10 @@ const KIND_NAMES: Record<TileKind, Phrase> = {
   sleep: TILES.kindSleep,
   feed: TILES.kindFeed,
   recipe: TILES.kindRecipe,
+  knit: TILES.kindKnit,
 };
-const KIND_GLYPHS: Record<TileKind, string> = { sleep: "💤", feed: "🍼", recipe: "🍲" };
-const SHORTCUTS: readonly TileKind[] = ["sleep", "feed", "recipe"];
+const KIND_GLYPHS: Record<TileKind, string> = { sleep: "💤", feed: "🍼", recipe: "🍲", knit: "🧶" };
+const SHORTCUTS: readonly TileKind[] = ["sleep", "feed", "recipe", "knit"];
 
 /**
  * A place nobody has filled, and the only place the dashboard explains how to fill one —

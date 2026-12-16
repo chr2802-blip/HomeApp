@@ -10,7 +10,8 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
 import { sayIn } from "@/lib/copy/say";
 import { KNIT_PATTERN } from "@/lib/copy/knitting";
-import { clampIndex, readKnitReading, stepCount } from "@/lib/knit-reading";
+import { clampIndex, readKnitReading, stepCount, type KnitReading } from "@/lib/knit-reading";
+import { fillProjectNeedles } from "@/lib/knit-pattern-needles";
 import { MAX_PATTERN_BYTES, formatBytes, partCountFor, readMark, readPatternYarns, type PatternYarn } from "@/lib/knit-pattern";
 
 /**
@@ -93,10 +94,15 @@ export async function finishKnitPattern(id: string, projectId?: string | null): 
 
   await db.knitPattern.update({ where: { id: pattern.id }, data: { complete: true } });
   if (projectId) {
-    await db.knitProject.updateMany({
-      where: { id: projectId },
-      data: { patternId: pattern.id, markPage: null, markY: null, size: null, step: null },
-    });
+    // A new PDF for the project: what pointed into its old pattern's steps lets go of them.
+    await db.$transaction([
+      db.knitProject.updateMany({
+        where: { id: projectId },
+        data: { patternId: pattern.id, markPage: null, markY: null, size: null, step: null },
+      }),
+      db.knitCounter.updateMany({ where: { projectId, step: { not: null } }, data: { step: null } }),
+      db.knitStepNote.deleteMany({ where: { projectId } }),
+    ]);
   }
   refreshPatterns(projectId);
   return ok();
@@ -153,10 +159,12 @@ export async function setKnitProjectPattern(_prev: ActionResult, formData: FormD
 
   const raw = String(formData.get("patternId") ?? "");
   let patternId: string | null = null;
+  let reading: KnitReading | null = null;
   if (raw) {
-    const pattern = await db.knitPattern.findUnique({ where: { id: raw }, select: { id: true, complete: true } });
+    const pattern = await db.knitPattern.findUnique({ where: { id: raw }, select: { id: true, complete: true, reading: true } });
     if (!pattern?.complete) return fail(say(KNIT_PATTERN.gone));
     patternId = pattern.id;
+    reading = readKnitReading(pattern.reading);
   }
   if (patternId !== project.patternId) {
     // The mark, the size and the step all point into the old pattern; a counter made for
@@ -167,7 +175,9 @@ export async function setKnitProjectPattern(_prev: ActionResult, formData: FormD
         data: { patternId, markPage: null, markY: null, size: null, step: null },
       }),
       db.knitCounter.updateMany({ where: { projectId: project.id, step: { not: null } }, data: { step: null } }),
+      db.knitStepNote.deleteMany({ where: { projectId: project.id } }),
     ]);
+    await fillProjectNeedles(db, user.id, [project.id], reading);
   }
   refreshPatterns(project.id);
   return ok();
@@ -237,6 +247,33 @@ export async function setKnitStep(projectId: string, step: number | null): Promi
   const chosen = step === null ? null : clampIndex(step, found.reading.steps.length);
   if (step !== null && chosen !== step) return false;
   await ownDb(user.id).knitProject.update({ where: { id: found.project.id }, data: { step: chosen } });
+  revalidatePath(`/knitting/${found.project.id}`, "layout");
+  return true;
+}
+
+/** A step note is a line or two in the margin, not a page. */
+const MAX_STEP_NOTE = 1_000;
+
+/**
+ * The knitter's own note on one step of the project's pattern ("brugte 3,5 mm her").
+ * Empty text takes the note off. A step past the reading is refused, so a note can only
+ * point at a step there is.
+ */
+export async function saveKnitStepNote(projectId: string, step: number, text: string): Promise<boolean> {
+  const user = await requireHomeUser();
+  const found = await stepsOf(user.id, projectId);
+  if (!found || clampIndex(step, found.reading.steps.length) !== step) return false;
+  const db = ownDb(user.id);
+  const note = text.trim().slice(0, MAX_STEP_NOTE);
+  if (note) {
+    await db.knitStepNote.upsert({
+      where: { projectId_step: { projectId: found.project.id, step } },
+      create: { ownerId: user.id, projectId: found.project.id, step, text: note },
+      update: { text: note },
+    });
+  } else {
+    await db.knitStepNote.deleteMany({ where: { projectId: found.project.id, step } });
+  }
   revalidatePath(`/knitting/${found.project.id}`, "layout");
   return true;
 }

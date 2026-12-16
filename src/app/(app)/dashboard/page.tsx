@@ -27,6 +27,7 @@ import { ComingUpMeals, type MealDay } from "@/components/coming-up-meals";
 import { HomeBanner } from "@/components/home-banner";
 import { DashboardTiles, type TileList, type TileView } from "@/components/dashboard-tiles";
 import { readTiles, tileListId } from "@/lib/dashboard-tiles";
+import { ownDb } from "@/lib/own-db";
 import {
   feedMethodOf,
   lastBreastSide,
@@ -168,6 +169,23 @@ export default async function DashboardPage() {
   const theirs = dueTasks.filter((task) => task.assigneeId && task.assigneeId !== user.id);
 
   const tiles = readTiles(user.dashboardTiles, new Set(allLists.map((list) => list.id)));
+  // Knitting is the person's own, whichever home is on screen — asked only when a tile shows it.
+  const knitCounter = tiles.includes("knit")
+    ? await ownDb(user.id).knitCounter.findFirst({
+        where: { project: { finishedOn: null } },
+        orderBy: { updatedAt: "desc" },
+        select: { id: true, name: true, count: true, target: true, project: { select: { id: true, name: true } } },
+      })
+    : null;
+  const knitProject =
+    knitCounter?.project ??
+    (tiles.includes("knit")
+      ? await ownDb(user.id).knitProject.findFirst({
+          where: { finishedOn: null },
+          orderBy: { updatedAt: "desc" },
+          select: { id: true, name: true },
+        })
+      : null);
   const babyEvents = baby?.events ?? [];
   const memory = baby?.milestones[0] ?? null;
   const runningSleep = babyEvents.find((event) => event.kind === "SLEEP" && !event.endedAt);
@@ -190,6 +208,14 @@ export default async function DashboardPage() {
       const list = allLists.find((l) => l.id === listId)!;
       tileViews[choice] = { kind: "list", id: list.id, title: list.title, face: faceOf(list), open: open.get(list.id) ?? 0, total: list._count.items };
     } else if (choice === "recipe") tileViews[choice] = { kind: "recipe" };
+    else if (choice === "knit")
+      tileViews[choice] = {
+        kind: "knit",
+        project: knitProject,
+        counter: knitCounter
+          ? { id: knitCounter.id, name: knitCounter.name, count: knitCounter.count, target: knitCounter.target }
+          : null,
+      };
     else if (choice === "sleep")
       tileViews[choice] = {
         kind: "sleep",

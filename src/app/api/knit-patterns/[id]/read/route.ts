@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { ownDb } from "@/lib/own-db";
 import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
 import { readKnitPattern } from "@/lib/knit-read";
+import { fillProjectNeedles } from "@/lib/knit-pattern-needles";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     }),
     db.knitProject.updateMany({ where: { id: { in: projectIds } }, data: { size: null, step: null } }),
     db.knitCounter.updateMany({ where: { projectId: { in: projectIds }, step: { not: null } }, data: { step: null } }),
+    db.knitStepNote.deleteMany({ where: { projectId: { in: projectIds } } }),
   ]);
+  await fillProjectNeedles(db, user.id, projectIds, outcome.reading);
 
   revalidatePath("/patterns", "layout");
   for (const projectId of projectIds) revalidatePath(`/knitting/${projectId}`, "layout");

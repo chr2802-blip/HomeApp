@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireHomeUser } from "@/lib/auth";
 import { ownDb } from "@/lib/own-db";
-import { ButtonLink, Card } from "@/components/ui";
+import { Button, ButtonLink, Card } from "@/components/ui";
 import { FormDialog } from "@/components/form-dialog";
 import { ItemMenu } from "@/components/item-menu";
 import { PhotoBanner } from "@/components/photo";
@@ -12,6 +12,7 @@ import {
   addKnitCounter,
   addKnitNeedle,
   deleteKnitCost,
+  shiftKnitNeedles,
   updateKnitCost,
   addKnitYarn,
   deleteKnitNeedle,
@@ -29,6 +30,7 @@ import { KnitPatternAdd } from "@/components/knit-pattern-add";
 import { Chip } from "@/components/pantry-row";
 import { setKnitProjectPattern } from "@/app/actions/knit-patterns";
 import { KnitSteps } from "@/components/knit-steps";
+import { glossaryFor } from "@/lib/knit-glossary";
 import { readKnitReading } from "@/lib/knit-reading";
 import { DATE } from "@/lib/copy/dates";
 import { formatOre, knitDays, mixedLots, needleClashes, needleName, pressedLabel, projectCost, projectStatus, yarnCost } from "@/lib/knitting";
@@ -69,6 +71,7 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
     include: {
       yarns: { orderBy: { createdAt: "asc" } },
       costs: { orderBy: { createdAt: "asc" } },
+      stepNotes: { select: { step: true, text: true } },
       counters: {
         orderBy: { createdAt: "asc" },
         include: { log: { select: { at: true }, orderBy: { at: "desc" }, take: 1 } },
@@ -103,6 +106,15 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
   const days = knitDays(project, today);
   const clashes = needleClashes(everyProject);
   const cost = projectCost(project);
+  const reading = project.pattern ? readKnitReading(project.pattern.reading) : null;
+  const glossary = reading
+    ? glossaryFor({
+        own: await ownDb(user.id).knitAbbreviation.findMany({ select: { short: true, meaning: true } }),
+        pattern: reading.abbreviations,
+        texts: reading.steps.map((one) => one.text),
+        language,
+      })
+    : [];
   const mixed = mixedLots(project.yarns);
 
   return (
@@ -188,9 +200,11 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
           <KnitSteps
             projectId={project.id}
             patternId={project.pattern.id}
-            reading={readKnitReading(project.pattern.reading)}
+            reading={reading}
             size={project.size}
             step={project.step}
+            notes={Object.fromEntries(project.stepNotes.map((note) => [note.step, note.text]))}
+            glossary={glossary}
           />
           </>
         ) : (
@@ -329,6 +343,25 @@ export default async function KnitProjectPage({ params }: { params: Promise<{ id
             </ul>
           )}
         </Card>
+        {(reading?.gauge || project.needles.length > 0) && (
+          <div className="mt-2 space-y-2 px-1" data-needle-gauge>
+            {reading?.gauge && <p className="text-xs text-slate-500">{say(KNIT.gaugeLine, { gauge: reading.gauge })}</p>}
+            {project.needles.length > 0 && (
+              <>
+                {reading && reading.needles.length > 0 && <p className="text-xs text-slate-500">{say(KNIT.needlesFromPattern)}</p>}
+                <form action={shiftKnitNeedles} className="flex gap-2">
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <Button type="submit" name="direction" value="-1" variant="secondary" className="flex-1 text-sm">
+                    − {say(KNIT.needlesDown)}
+                  </Button>
+                  <Button type="submit" name="direction" value="1" variant="secondary" className="flex-1 text-sm">
+                    + {say(KNIT.needlesUp)}
+                  </Button>
+                </form>
+              </>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="mb-6">

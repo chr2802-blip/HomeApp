@@ -26,7 +26,8 @@ const WINDOW_MS = 15 * 60 * 1000;
  * `knit-pattern` counts PDF patterns started (up to 40 MB each, in Postgres): thirty in a
  * quarter of an hour is somebody sharing a folder of them, and only a loop goes past it.
  * `knit-read` (a pattern read into steps by the model) keeps the default eight: each is a
- * paid call over a whole PDF, and a pattern is read once.
+ * paid call over a whole PDF, and a pattern is read once. `yarn-label` (a band photographed
+ * and read) allows thirty: a stash is typed in skein by skein, a bag of twelve at a time.
  *
  * `nemlig-search` counts presses that search Nemlig — a list opened for review, and each
  * "search again" on one row of it, which a fussy shop does a dozen times. `nemlig-send`
@@ -47,6 +48,7 @@ const MAX_ATTEMPTS: Record<string, number> = {
   "aisle-sort": 40,
   photo: 60,
   "knit-pattern": 30,
+  "yarn-label": 30,
   "nemlig-search": 80,
   "nemlig-send": 20,
   "join-link": 20,

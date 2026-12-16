@@ -8,7 +8,7 @@ import { KnitProjectFields } from "@/components/knit-fields";
 import { createKnitProject } from "@/app/actions/knitting";
 import { sayIn, type Say } from "@/lib/copy/say";
 import { KNITTING } from "@/lib/copy/wardrobe";
-import { KNIT, KNIT_STATUS } from "@/lib/copy/knitting";
+import { KNIT, KNIT_STATUS, KNIT_ABBR } from "@/lib/copy/knitting";
 import { STATUS_ORDER, knitDays, needleClashes, projectStatus, type ProjectStatus } from "@/lib/knitting";
 import { readDayInZone, todayInZone } from "@/lib/time";
 import { DATE } from "@/lib/copy/dates";
@@ -98,6 +98,12 @@ export default async function KnittingPage() {
           ))}
         </div>
       )}
+
+      <p className="mt-8 text-center">
+        <Link href="/knitting/abbreviations" className="press-text tap-inline text-sm font-medium text-[var(--accent-text)] underline underline-offset-4">
+          {say(KNIT_ABBR.link)} ›
+        </Link>
+      </p>
 
       <FormDialog
         triggerLabel={say(KNIT.newProject)}

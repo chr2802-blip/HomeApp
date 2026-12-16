@@ -26,6 +26,7 @@ import {
   readNeedleSize,
   readOre,
   readWhole,
+  shiftNeedleSize,
 } from "@/lib/knitting";
 import { namesInWords } from "@/lib/pantry";
 import type { HomeLanguage } from "@prisma/client";
@@ -324,6 +325,7 @@ export async function setKnitCount(counterId: string, count: number, at?: number
   // the counter (or the phone's back) lands on the count as it was before counting.
   revalidatePath(`/knitting/${counter.projectId}`);
   revalidatePath("/knitting");
+  revalidatePath("/dashboard");
   return true;
 }
 
@@ -389,4 +391,27 @@ export async function deleteKnitNeedle(formData: FormData) {
   if (!needle) return;
   await db.knitNeedle.delete({ where: { id: needle.id } });
   refreshKnitting(needle.projectId);
+}
+
+/**
+ * Every needle on a project one size up or down — for a knitter whose gauge is not the
+ * pattern's, which moves them all together. A plain `(formData)`: it acts on an id and a
+ * direction, with nothing typed to report on.
+ */
+export async function shiftKnitNeedles(formData: FormData) {
+  const user = await requireHomeUser();
+  const db = ownDb(user.id);
+  const direction = formData.get("direction") === "1" ? 1 : formData.get("direction") === "-1" ? -1 : null;
+  if (!direction) return;
+  const project = await db.knitProject.findUnique({
+    where: { id: String(formData.get("projectId")) },
+    select: { id: true, needles: { select: { id: true, size: true } } },
+  });
+  if (!project) return;
+  await db.$transaction(
+    project.needles.map((needle) =>
+      db.knitNeedle.update({ where: { id: needle.id }, data: { size: shiftNeedleSize(needle.size, direction) } }),
+    ),
+  );
+  refreshKnitting(project.id);
 }

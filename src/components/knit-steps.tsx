@@ -2,14 +2,16 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { KnitStepText } from "./knit-step-text";
+import type { GlossEntry } from "@/lib/knit-glossary";
 import { useLanguage } from "@/components/language-provider";
 import { sayIn } from "@/lib/copy/say";
 import { KNIT_PATTERN } from "@/lib/copy/knitting";
-import { Button } from "@/components/ui";
+import { Button, Textarea } from "@/components/ui";
 import { Modal, ModalBody, ModalFooter } from "@/components/modal";
 import { AiOverlay, type AiWait } from "@/components/ai-overlay";
 import { clampIndex, stepCount, stepSections, stepText, type KnitReading } from "@/lib/knit-reading";
-import { countKnitStep, setKnitSize, setKnitStep } from "@/app/actions/knit-patterns";
+import { countKnitStep, saveKnitStepNote, setKnitSize, setKnitStep } from "@/app/actions/knit-patterns";
 import type { KnitReadResponse } from "@/app/api/knit-patterns/[id]/read/route";
 
 /** The typical wait, mirrored from `KNIT_READ_SECONDS` (that module pulls in the SDK). */
@@ -29,12 +31,18 @@ export function KnitSteps({
   reading,
   size,
   step,
+  notes = {},
+  glossary = [],
 }: {
   projectId: string;
   patternId: string;
   reading: KnitReading | null;
   size: number | null;
   step: number | null;
+  /** The knitter's notes on the steps, by step index. */
+  notes?: Record<number, string>;
+  /** The abbreviations the steps may use, explained (`glossaryFor`). */
+  glossary?: GlossEntry[];
 }) {
   const say = sayIn(useLanguage());
   const router = useRouter();
@@ -45,6 +53,35 @@ export function KnitSteps({
   const [shownSize, setShownSize] = useOptimistic(size);
   const [shownStep, setShownStep] = useOptimistic(step);
   const [counting, setCounting] = useState(false);
+  const [shownNotes, setShownNote] = useOptimistic(notes, (all, [index, text]: [number, string]) => {
+    const next = { ...all };
+    if (text.trim()) next[index] = text.trim();
+    else delete next[index];
+    return next;
+  });
+  const [noteFor, setNoteFor] = useState<number | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteError, setNoteError] = useState(false);
+
+  function openNote(index: number) {
+    setNoteDraft(shownNotes[index] ?? "");
+    setNoteError(false);
+    setNoteFor(index);
+  }
+
+  function saveNote(index: number, text: string) {
+    setNoteFor(null);
+    startTransition(async () => {
+      setShownNote([index, text]);
+      const saved = await saveKnitStepNote(projectId, index, text);
+      if (!saved) {
+        setNoteError(true);
+        setNoteDraft(text);
+        setNoteFor(index);
+      }
+      router.refresh();
+    });
+  }
 
   const wait: AiWait = {
     title: say(KNIT_PATTERN.readTitle),
@@ -166,9 +203,31 @@ export function KnitSteps({
             </p>
             {currentStep.section && <p className="truncate text-xs text-slate-500">{currentStep.section}</p>}
           </div>
-          <p className="mt-2 text-lg leading-snug whitespace-pre-line" data-knit-step-text>
-            {stepText(currentStep, shownSize, sizeCount)}
-          </p>
+          <KnitStepText
+            text={stepText(currentStep, shownSize, sizeCount)}
+            glossary={glossary}
+            className="mt-2 text-lg leading-snug"
+          />
+          {shownNotes[current] ? (
+            <button
+              type="button"
+              onClick={() => openNote(current)}
+              className="press-card mt-3 flex w-full gap-2 rounded-xl bg-[color-mix(in_srgb,var(--accent)_8%,white)] p-3 text-left text-sm text-slate-700"
+              data-knit-step-note
+            >
+              <span aria-hidden>📝</span>
+              <span className="min-w-0 flex-1 whitespace-pre-line">{shownNotes[current]}</span>
+              <span className="sr-only">{say(KNIT_PATTERN.editNote)}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openNote(current)}
+              className="press-text tap-inline mt-2 text-sm text-[var(--accent-text)]"
+            >
+              📝 {say(KNIT_PATTERN.addNote)}
+            </button>
+          )}
           {target !== null && (
             <Button type="button" variant="secondary" className="mt-3 w-full" onClick={count} disabled={counting}>
               {say(KNIT_PATTERN.countStep, { n: target, what: currentStep.what ?? say(KNIT_PATTERN.times) })}
@@ -225,7 +284,12 @@ export function KnitSteps({
                       }`}
                     >
                       <span className="w-6 shrink-0 font-semibold text-slate-400 tabular-nums">{index + 1}</span>
-                      <span className="min-w-0 whitespace-pre-line">{stepText(one, shownSize, sizeCount)}</span>
+                      <span className="min-w-0">
+                        <span className="block whitespace-pre-line">{stepText(one, shownSize, sizeCount)}</span>
+                        {shownNotes[index] && (
+                          <span className="mt-1 block text-xs whitespace-pre-line text-slate-500">📝 {shownNotes[index]}</span>
+                        )}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -239,10 +303,59 @@ export function KnitSteps({
           )}
         </ModalBody>
         <ModalFooter>
-          <Button type="button" variant="secondary" onClick={read} disabled={reading_}>
-            ✨ {say(KNIT_PATTERN.readAgain)}
-          </Button>
+          <div className="w-full">
+            {Object.keys(shownNotes).length > 0 && (
+              <p className="mb-2 text-xs text-slate-500">{say(KNIT_PATTERN.notesGoOnRead)}</p>
+            )}
+            <Button type="button" variant="secondary" onClick={read} disabled={reading_}>
+              ✨ {say(KNIT_PATTERN.readAgain)}
+            </Button>
+          </div>
         </ModalFooter>
+      </Modal>
+
+      <Modal
+        open={noteFor !== null}
+        onClose={() => setNoteFor(null)}
+        title={say(KNIT_PATTERN.noteTitle, { n: (noteFor ?? 0) + 1 })}
+      >
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (noteFor !== null) saveNote(noteFor, noteDraft);
+          }}
+        >
+          <ModalBody>
+            <Textarea
+              aria-label={say(KNIT_PATTERN.noteTitle, { n: (noteFor ?? 0) + 1 })}
+              value={noteDraft}
+              onChange={(event) => setNoteDraft(event.target.value)}
+              rows={4}
+              maxLength={1000}
+              placeholder={say(KNIT_PATTERN.notePlaceholder)}
+              autoFocus
+              data-knit-note-field
+            />
+          </ModalBody>
+          <ModalFooter>
+            {noteError && (
+              <p role="alert" className="mb-2 w-full text-sm text-red-600">
+                {say(KNIT_PATTERN.noteFailed)}
+              </p>
+            )}
+            <div className="flex w-full gap-2">
+              <Button type="submit" className="flex-1">
+                {say(KNIT_PATTERN.saveNote)}
+              </Button>
+              {noteFor !== null && shownNotes[noteFor] && (
+                <Button type="button" variant="secondary" onClick={() => saveNote(noteFor, "")}>
+                  {say(KNIT_PATTERN.removeNote)}
+                </Button>
+              )}
+            </div>
+          </ModalFooter>
+        </form>
       </Modal>
       {overlay}
     </div>
