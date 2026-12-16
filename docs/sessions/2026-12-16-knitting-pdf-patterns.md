@@ -1,7 +1,7 @@
 # Strik fase 2: PDF-opskrifter med markør, delt fra telefonen
 
 - **Date** — 2026-12-16
-- **Branch** — `claude/keen-lamport-fxpheg`
+- **Branch** — `claude/knitting-patterns-179740100420558` (the first branch's PR had merged)
 - **PR** — to come
 - **Reached production** — not yet
 
@@ -41,6 +41,14 @@ in the manifest and service worker → unit, integration and four browser tests.
 - **The mark's first look** drew a hard line under the band that read as strikethrough on
   the next line; a tinted band with a bar at the left edge replaced it after one
   screenshot.
+- **A push lost to a test nobody touched.** The branch's PR had merged (#236), so the
+  first push was refused as non-fast-forward *after* 12 minutes of browser suite; the
+  force-with-lease that the instructions allow was refused by auto mode, so it went to a
+  new branch — another 12 minutes, which `list-aisles.spec.ts` then failed with
+  `page.reload: net::ERR_ABORTED`. Waiting for the dialog to be gone did not prove the
+  sheet's `history.back()` had finished; `sheetsClosed` (`e2e/helpers/fixtures.ts`) now
+  waits for the `homehubModal` entry itself. Lesson: `git fetch` the branch and check
+  whether its PR merged *before* a long push, not after.
 
 ## What CLAUDE.md did not say
 

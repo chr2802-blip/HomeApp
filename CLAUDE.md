@@ -2106,6 +2106,10 @@ integration suite run at every level; only the browser suite (~11 min of the ~14
   that routes without it.
 - **A password is hashed once per password, not once per user**, and `loginAs` puts the
   cookie straight into the browser; `auth.spec.ts` still drives the real form.
+- **A reload or `goto` right after a sheet closes waits on `sheetsClosed(page)`**, not on
+  the dialog being gone: the sheet takes its history entry off by a `history.back()` a
+  moment later, and a navigation started under that traverse is aborted
+  (`net::ERR_ABORTED`) — under a loaded full suite, never alone.
 - **A flaky test is worse than no test: fix the race, do not add a timeout.** The hook refuses
   an `it.only` in either suite (it exports `TEST_GATE`, read by `forbidOnly`/`allowOnly`).
 - **A test's 5s covers every `await import(…)` / `vi.importActual(…)` inside its body.** A
