@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendPushToUsers } from "@/lib/push";
-import { endOfDayInZone } from "@/lib/time";
+import { endOfDayInZone, todayInZone } from "@/lib/time";
+import { notAwayOn } from "@/lib/holiday";
 import { UNFINISHED } from "@/lib/tasks";
 import { presentsCronSecret } from "@/lib/cron-secret";
 import {
@@ -61,6 +62,8 @@ async function sendDueReminders() {
       // A one-off that has been done keeps the date it was due, which is now in the
       // past — so without this it would be reminded about every day, for ever.
       ...UNFINISHED,
+      // A home on holiday hears nothing until the day it is home again.
+      home: notAwayOn(todayInZone(now)),
     },
   });
 

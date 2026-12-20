@@ -18,7 +18,7 @@ import { dayWorkload } from "@/lib/day-work";
 import { DayRing } from "@/components/day-ring";
 import { Collapsible } from "@/components/collapsible";
 import { tonightsDinner } from "@/lib/recipe-suggestion";
-import { endOfDayInZone, readDayInZone, todayInZone, weekDays } from "@/lib/time";
+import { endOfDayInZone, formatInZone, readDayInZone, todayInZone, weekDays } from "@/lib/time";
 import { sayIn } from "@/lib/copy/say";
 import { DASHBOARD } from "@/lib/copy/dashboard";
 import { DATE } from "@/lib/copy/dates";
@@ -39,6 +39,10 @@ import {
   type BreastDetails,
 } from "@/lib/baby";
 import { MEMORY_YEARS, memoryLine, yearsAgoDays } from "@/lib/baby-milestones";
+import { holidayOf, spreadAfterHoliday } from "@/lib/holiday";
+import { HolidayCard } from "@/components/holiday-card";
+import { canAdministerCurrentHome } from "@/lib/access";
+import { HOLIDAY } from "@/lib/copy/holiday";
 
 /** How far back the tiles look for the last sleep or feed; past this they just offer to start. */
 const BABY_LOOKBACK_MS = 3 * 24 * 3600_000;
@@ -113,7 +117,7 @@ export default async function DashboardPage() {
   // The six days after today — tonight is already the dinner row in "Today".
   const ahead = weekDays(today).slice(1);
 
-  const [dueTasks, open, day, streak, dinner, plans, allLists, baby] = await Promise.all([
+  const [dueOrAway, open, day, streak, dinner, plans, allLists, baby, holiday] = await Promise.all([
     db.task.findMany({
       // A one-off already done is not due, however long its date has been in the past.
       where: { nextDueAt: { lte: endOfToday }, ...UNFINISHED },
@@ -157,7 +161,27 @@ export default async function DashboardPage() {
         },
       },
     }),
+    holidayOf(user.homeId, today),
   ]);
+
+  // On holiday nothing is due here: the jobs wait on /tasks, and the ring would only be
+  // a fraction of work nobody is home to do (`src/lib/holiday.ts`).
+  const away = holiday?.kind === "away";
+  const dueTasks = away ? [] : dueOrAway;
+  // Just home: the jobs that fell due meanwhile, offered spread over the week. Asked of
+  // every unfinished task only then, since the spread counts what the week already holds.
+  const spreads =
+    holiday?.kind === "back"
+      ? spreadAfterHoliday(
+          (
+            await db.task.findMany({
+              where: UNFINISHED,
+              select: { id: true, title: true, intervalDays: true, nextDueAt: true, assigneeId: true },
+            })
+          ).map((task) => ({ ...task, dueDay: formatInZone(task.nextDueAt, "yyyy-MM-dd") })),
+          today,
+        )
+      : [];
 
   /*
    * An unassigned task belongs to the whole household, so it is one of yours too — the
@@ -297,7 +321,9 @@ export default async function DashboardPage() {
                 baby's milestone on this date in an earlier year wins the whole day (it
                 comes once a year); then a streak running; otherwise the day in words. */}
             <p className="mt-1 text-xs text-slate-500">
-              {memory
+              {away
+                ? say(HOLIDAY.awayLine, { day: readDayInZone(holiday.homeAgainOn, DATE.weekdayDayMonth, user.homeLanguage) })
+                : memory
                 ? memoryLine(memory, today, user.homeLanguage)
                 : streak.weeks > 0
                 ? streakLine(streak, user.homeLanguage)
@@ -312,7 +338,7 @@ export default async function DashboardPage() {
                   )}
             </p>
           </div>
-          <DayRing day={day} homeId={user.homeId} today={today} language={user.homeLanguage} />
+          {!away && <DayRing day={day} homeId={user.homeId} today={today} language={user.homeLanguage} />}
         </header>
 
         <DashboardTiles tiles={tiles} views={tileViews} lists={tileLists} drawnAt={now.getTime()} />
@@ -330,16 +356,24 @@ export default async function DashboardPage() {
         <h2 className="mb-2 text-sm font-semibold text-slate-500 uppercase">
           {say(DASHBOARD.today)}
         </h2>
+        {holiday?.kind === "back" && (
+          <HolidayCard
+            holiday={holiday}
+            spreads={spreads}
+            canEnd={canAdministerCurrentHome(user)}
+            language={user.homeLanguage}
+          />
+        )}
         {/* A day whose jobs were all done is a different sentence from a day that had
             none: the first is the household's doing, and worth saying — dinner or not. */}
-        {dueTasks.length === 0 && day.done > 0 && (
+        {!away && dueTasks.length === 0 && day.done > 0 && (
           <p className="mb-2 flex items-center gap-2 text-sm font-medium text-[var(--accent-text)]">
             <span aria-hidden="true">🎉</span>
             {say(DASHBOARD.todayAllDone)}
           </p>
         )}
         {!dinner && dueTasks.length === 0 ? (
-          day.done > 0 ? null : <p className="text-sm text-slate-500">{say(DASHBOARD.nothingToday)}</p>
+          day.done > 0 && !away ? null : <p className="text-sm text-slate-500">{say(DASHBOARD.nothingToday)}</p>
         ) : (
           <Card padded={false} className="divide-y divide-slate-100">
             {dinner && <DinnerRow dinner={dinner} language={user.homeLanguage} />}

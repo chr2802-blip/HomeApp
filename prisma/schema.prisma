@@ -77,6 +77,15 @@ model Home {
    * app decorating somebody else's home.
    */
   seasonal  Boolean      @default(false)
+  /**
+   * The household's holiday: the day it is home again, as "yyyy-MM-dd" in the home's own
+   * zone (like `MealPlan.date`), or null for no holiday. Before that day the home is away —
+   * no reminders, and no due tasks on the dashboard; from that day for `HOMECOMING_DAYS`
+   * it is just back, and the jobs that fell due meanwhile are offered spread out. One date
+   * and no flag beside it: a holiday ends by itself, so nobody has to remember to switch
+   * the reminders back on. Read only through `holidayState` (`src/lib/holiday.ts`).
+   */
+  homeAgainOn String?
   createdAt DateTime     @default(now())
 
   /// Everybody who belongs to this home, and what each of them may do in it.

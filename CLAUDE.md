@@ -709,6 +709,20 @@ inferred from a blank interval — a number that failed to arrive would otherwis
 recurring task into a one-off with nobody saying so. A form that does not mention it is
 read as recurring, which is what every task was before one-offs existed.
 
+### A household on holiday is one date, and coming home is the same date
+
+`Home.homeAgainOn` is the day the household is home again ("yyyy-MM-dd", the home's zone),
+booked on `/tasks` by its admins ("Holiday", `startHoliday`) — and nothing else.
+`holidayState` (`src/lib/holiday.ts`) reads it: before the day the home is **away** — the
+reminder job skips it (`notAwayOn`) and the dashboard draws no due tasks and no day ring,
+just "Enjoy the holiday" under the greeting; from the day, for `HOMECOMING_DAYS`, it is
+**back**, and `HolidayCard` offers the overdue recurring jobs spread over the first week
+(`spreadAfterHoliday`, sent through the analysis's own `shiftTasksDue`) or "No thanks"
+(`dismissHomecoming`, anybody, clears the date). **No flag beside the date**: a holiday
+ends by itself, so nobody can forget to switch the reminders back on. "We are home"
+(`endHoliday`) sets the date to today, which is a homecoming like any other. A holiday
+hides tasks and never moves one; one-offs are never spread.
+
 ### Dates go through `src/lib/time.ts`
 
 The household runs on one clock (`TIME_ZONE`, currently `Europe/Copenhagen`), never the
