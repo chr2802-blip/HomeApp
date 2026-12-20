@@ -7,9 +7,14 @@ import {
 } from "@/app/actions/tasks";
 import { Card, EmptyState, Input, Label, PageHeader, Textarea } from "@/components/ui";
 import { FINISHED, UNFINISHED, isFinished } from "@/lib/tasks";
-import { formatInZone, todayInZone } from "@/lib/time";
+import { formatInZone, shiftDay, todayInZone } from "@/lib/time";
 import { analyseBalance } from "@/lib/task-balance";
 import { TaskBalance } from "@/components/task-balance";
+import { HolidayCard } from "@/components/holiday-card";
+import { holidayOf, spreadAfterHoliday } from "@/lib/holiday";
+import { startHoliday } from "@/app/actions/holiday";
+import { canAdministerCurrentHome } from "@/lib/access";
+import { HOLIDAY } from "@/lib/copy/holiday";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
 import { TASKS } from "@/lib/copy/tasks";
@@ -133,7 +138,7 @@ export default async function TasksPage() {
    * history of one-offs, and there is no reason to carry years of finished jobs across
    * just to put them in the second list.
    */
-  const [todo, done, memberships] = await Promise.all([
+  const [todo, done, memberships, holiday] = await Promise.all([
     db.task.findMany({ where: UNFINISHED, orderBy: { nextDueAt: "asc" }, include: assignee }),
     db.task.findMany({
       where: FINISHED,
@@ -149,7 +154,9 @@ export default async function TasksPage() {
       orderBy: { user: { name: "asc" } },
       select: { user: { select: { id: true, name: true } } },
     }),
+    holidayOf(user.homeId, today),
   ]);
+  const canAdmin = canAdministerCurrentHome(user);
 
   const members = memberships.map((membership) => membership.user);
   const say = sayIn(user.homeLanguage);
@@ -157,19 +164,16 @@ export default async function TasksPage() {
   // How the jobs fall over the coming weeks — worked out here, on every visit, because
   // it is arithmetic on rows already fetched; the button only shows it. Offered once
   // there is anything that repeats, since one-offs alone have no rhythm to even out.
-  const balance = todo.some((task) => task.intervalDays)
-    ? analyseBalance(
-        todo.map((task) => ({
-          id: task.id,
-          title: task.title,
-          intervalDays: task.intervalDays,
-          dueDay: formatInZone(task.nextDueAt, "yyyy-MM-dd"),
-          assigneeId: task.assigneeId,
-        })),
-        members,
-        today,
-      )
-    : null;
+  const balanceTasks = todo.map((task) => ({
+    id: task.id,
+    title: task.title,
+    intervalDays: task.intervalDays,
+    dueDay: formatInZone(task.nextDueAt, "yyyy-MM-dd"),
+    assigneeId: task.assigneeId,
+  }));
+  const balance = todo.some((task) => task.intervalDays) ? analyseBalance(balanceTasks, members, today) : null;
+  // Just home: where the jobs that fell due meanwhile are best spread (`src/lib/holiday.ts`).
+  const spreads = holiday?.kind === "back" ? spreadAfterHoliday(balanceTasks, today) : [];
 
   return (
     <>
@@ -178,6 +182,31 @@ export default async function TasksPage() {
         description={say(TASKS.description)}
         action={
           <div className="flex items-center gap-2">
+          {/* Booking a holiday silences everybody's reminders, so it is the home's admins'.
+              Not offered while one runs: the card below says how to end it. */}
+          {canAdmin && holiday?.kind !== "away" && (
+            <FormDialog
+              triggerLabel={say(HOLIDAY.button)}
+              triggerVariant="secondary"
+              triggerIcon="none"
+              title={say(HOLIDAY.title)}
+              submitLabel={say(HOLIDAY.start)}
+              action={startHoliday}
+            >
+              <p className="text-sm text-slate-600">{say(HOLIDAY.explain)}</p>
+              <div className="space-y-1">
+                <Label htmlFor="homeAgainOn">{say(HOLIDAY.homeAgainLabel)}</Label>
+                <Input
+                  id="homeAgainOn"
+                  name="homeAgainOn"
+                  type="date"
+                  min={shiftDay(today, 1)}
+                  defaultValue={shiftDay(today, 7)}
+                  required
+                />
+              </div>
+            </FormDialog>
+          )}
           {balance && (
             <TaskBalance
               balance={balance}
@@ -214,6 +243,10 @@ export default async function TasksPage() {
           </div>
         }
       />
+
+      {holiday && (
+        <HolidayCard holiday={holiday} spreads={spreads} canEnd={canAdmin} language={user.homeLanguage} />
+      )}
 
       {todo.length === 0 && done.length === 0 ? (
         <EmptyState art="home">{say(TASKS.empty)}</EmptyState>

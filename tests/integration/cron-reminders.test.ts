@@ -58,6 +58,26 @@ describe("authorisation", () => {
 });
 
 describe("choosing which tasks to notify about", () => {
+  /** A home on holiday hears nothing until the day it is home again (`Home.homeAgainOn`). */
+  it("says nothing to a home on holiday, and resumes on the day it is home again", async () => {
+    const { todayInZone, shiftDay } = await import("@/lib/time");
+    const today = todayInZone();
+    const { home, member } = await createHomeWithMembers();
+    const other = await createHomeWithMembers();
+    await createTask({ homeId: home.id, createdById: member.id, title: "Away", nextDueAt: daysAgo(1) });
+    await createTask({ homeId: other.home.id, createdById: other.member.id, title: "Home", nextDueAt: daysAgo(1) });
+    await prisma.home.update({ where: { id: home.id }, data: { homeAgainOn: shiftDay(today, 1) } });
+
+    expect(await (await GET(request(CRON_SECRET))).json()).toMatchObject({ tasksDue: 1 });
+    expect(sendPushToUsers).toHaveBeenCalledTimes(1);
+    expect(sendPushToUsers).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ body: "Home" }), expect.any(Array));
+
+    sendPushToUsers.mockClear();
+    await prisma.home.update({ where: { id: home.id }, data: { homeAgainOn: today } });
+    expect(await (await GET(request(CRON_SECRET))).json()).toMatchObject({ tasksDue: 1 });
+    expect(sendPushToUsers).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ body: "Away" }), expect.any(Array));
+  });
+
   it("notifies about a task that is due today or overdue", async () => {
     const { home, member } = await createHomeWithMembers();
     await createTask({
