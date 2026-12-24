@@ -715,7 +715,8 @@ read as recurring, which is what every task was before one-offs existed.
 booked on `/tasks` by its admins ("Holiday", `startHoliday`) — and nothing else.
 `holidayState` (`src/lib/holiday.ts`) reads it: before the day the home is **away** — the
 reminder job skips it (`notAwayOn`) and the dashboard draws no due tasks and no day ring,
-just "Enjoy the holiday" under the greeting; from the day, for `HOMECOMING_DAYS`, it is
+just "Enjoy the holiday" under the greeting and, with no dinner planned either, the
+`HolidayCard` in place of "Nothing needs doing"; from the day, for `HOMECOMING_DAYS`, it is
 **back**, and `HolidayCard` offers the overdue recurring jobs spread over the first week
 (`spreadAfterHoliday`, sent through the analysis's own `shiftTasksDue`) or "No thanks"
 (`dismissHomecoming`, anybody, clears the date). **No flag beside the date**: a holiday
