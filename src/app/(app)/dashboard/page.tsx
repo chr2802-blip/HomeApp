@@ -373,7 +373,18 @@ export default async function DashboardPage() {
           </p>
         )}
         {!dinner && dueTasks.length === 0 ? (
-          day.done > 0 && !away ? null : <p className="text-sm text-slate-500">{say(DASHBOARD.nothingToday)}</p>
+          // Away with no dinner planned, the holiday itself is what today holds: the same
+          // card as on /tasks, so "We are home" is a press away from the front page too.
+          away ? (
+            <HolidayCard
+              holiday={holiday}
+              spreads={spreads}
+              canEnd={canAdministerCurrentHome(user)}
+              language={user.homeLanguage}
+            />
+          ) : day.done > 0 ? null : (
+            <p className="text-sm text-slate-500">{say(DASHBOARD.nothingToday)}</p>
+          )
         ) : (
           <Card padded={false} className="divide-y divide-slate-100">
             {dinner && <DinnerRow dinner={dinner} language={user.homeLanguage} />}
