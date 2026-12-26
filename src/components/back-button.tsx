@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { backHref } from "@/lib/back-link";
+import { useModules } from "./modules-provider";
+import { LISTS_UP_PARAM, backHref } from "@/lib/back-link";
 import { followFinger, isStandalone, letsGoBack, startsAtEdge, swipeIntent } from "@/lib/edge-swipe";
 import { PAGE_ID, PageLeaving, closeNext } from "./page-transition";
 
@@ -68,7 +69,9 @@ export function BackButton() {
     replacing = false;
   }, [pathname]);
 
-  const href = backHref(pathname);
+  const up = backHref(pathname);
+  const pantry = useModules().includes("pantry");
+  const href = up === "/lists" && !pantry ? `/lists?${LISTS_UP_PARAM}` : up;
 
   /** Back, without the arrow's link: for the swipe. */
   const goBack = useCallback(() => {

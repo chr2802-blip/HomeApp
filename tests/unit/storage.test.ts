@@ -1,10 +1,23 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { Prisma } from "@prisma/client";
 import { STORAGE_KINDS, formatBytes, formatShare } from "@/lib/storage";
 import { STORAGE_KIND_LABELS } from "@/lib/copy/settings";
 
 const stylesheet = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+
+describe("what is weighed", () => {
+  it("counts every table that belongs to a home or to a person's own things", () => {
+    // A table left out is not an error anywhere: the total is simply short.
+    const query = readFileSync(path.join(process.cwd(), "src/lib/storage.ts"), "utf8");
+    const weighed = Prisma.dmmf.datamodel.models
+      .filter((model) => model.fields.some((field) => field.name === "homeId" || field.name === "ownerId"))
+      .map((model) => model.name);
+    expect(weighed.length).toBeGreaterThan(20);
+    expect(weighed.filter((name) => !query.includes(`FROM "${name}"`))).toEqual([]);
+  });
+});
 
 describe("formatBytes", () => {
   it("counts in thousands, the way every other app reports a picture's size", () => {

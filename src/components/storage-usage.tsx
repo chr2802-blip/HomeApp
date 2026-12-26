@@ -32,6 +32,9 @@ const KIND_COLOR: Record<StorageKind, string> = {
   recipes: "var(--chart-recipes)",
   lists: "var(--chart-lists)",
   tasks: "var(--chart-tasks)",
+  baby: "var(--chart-baby)",
+  wardrobe: "var(--chart-wardrobe)",
+  knitting: "var(--chart-knitting)",
   rest: "var(--chart-rest)",
 };
 

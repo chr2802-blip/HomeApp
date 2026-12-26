@@ -77,6 +77,7 @@ test("every button and link on the household's pages presses in and is at least 
     "/meals",
     "/pantry",
     "/settings",
+    "/settings/modules",
     "/settings/members",
     "/settings/categories",
     "/settings/done",

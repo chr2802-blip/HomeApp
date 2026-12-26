@@ -3,8 +3,7 @@ import { canAdministerCurrentHome } from "@/lib/access";
 import type { ModuleKey } from "@/lib/modules";
 import { ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { sayIn } from "@/lib/copy/say";
-import { APP } from "@/lib/copy/app";
-import { MODULE_COPY } from "@/lib/copy/modules";
+import { MODULE_COPY, MODULE_NAMES } from "@/lib/copy/modules";
 
 /**
  * The layout of every page belonging to a module (`tests/unit/modules.test.ts` holds each
@@ -18,11 +17,11 @@ export function moduleLayout(key: ModuleKey) {
     const say = sayIn(user.homeLanguage);
     return (
       <>
-        <PageHeader title={say(MODULE_COPY.offTitle, { module: say(APP.nav[key]) })} />
+        <PageHeader title={say(MODULE_COPY.offTitle, { module: say(MODULE_NAMES[key]) })} />
         <EmptyState>
           <p>{say(MODULE_COPY.offBody)}</p>
           {canAdministerCurrentHome(user) ? (
-            <ButtonLink href="/settings" className="mt-4">
+            <ButtonLink href="/settings/modules" className="mt-4">
               {say(MODULE_COPY.toSettings)}
             </ButtonLink>
           ) : (

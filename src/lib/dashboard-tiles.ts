@@ -23,7 +23,7 @@ export const TILE_MODULE: Record<TileKind, ModuleKey> = {
   recipe: "food",
   random: "food",
   // The sheet it opens stands on the pantry's page.
-  cook: "lists",
+  cook: "pantry",
   plan: "food",
   task: "tasks",
   knit: "knitting",

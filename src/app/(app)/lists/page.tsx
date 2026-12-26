@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { requireHomeUser } from "@/lib/auth";
+import { LISTS_UP_PARAM } from "@/lib/back-link";
 import { homeDb } from "@/lib/home-db";
 import { openItemCounts } from "@/lib/list-counts";
 import { createList } from "@/app/actions/lists";
@@ -12,7 +14,11 @@ import { ListDirectory, type ListSummary } from "@/components/list-directory";
 import { sayIn } from "@/lib/copy/say";
 import { LISTS } from "@/lib/copy/lists";
 
-export default async function ListsPage() {
+export default async function ListsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireHomeUser();
   const say = sayIn(user.homeLanguage);
 
@@ -28,6 +34,16 @@ export default async function ListsPage() {
     }),
     openItemCounts(user.homeId),
   ]);
+
+  // One list and no pantry beside it: an overview of one thing is a page in the way, so
+  // the tab is the list. Not when something asked for this page's "+" (`?new`), and a way
+  // back out of the list (`?up`) leads past here rather than into it again.
+  const only = lists.length === 1 && !user.modules.includes("pantry") ? lists[0]! : null;
+  if (only) {
+    const query = await searchParams;
+    if (query[LISTS_UP_PARAM] !== undefined) redirect("/dashboard");
+    if (query.new === undefined) redirect(`/lists/${only.id}`);
+  }
 
   const summaries: ListSummary[] = lists.map((list) => ({
       id: list.id,

@@ -37,8 +37,14 @@ pantry's "What can we cook"): there was no list of them. CLAUDE.md now has one.
 for measurements nobody went back for: production measured 6.1s and 9.9s. Both are set
 now, and a reader without a name on Admin → System fails a unit test.
 
+Storage silently left out every table added after the first few (knitting patterns, clothes):
+nothing tied the query to the schema. `tests/unit/storage.test.ts` now walks it.
+
 ## Decided rather than known
 
 - Members of a home with a module off get no "ask your admin" button, only the way home.
+- With one list and the pantry off, `/lists?new` still shows the overview: that is where "New list" lives.
+- Pink is `#d63384`: a paler one could not carry white words on its buttons.
+- Clothes and knitting belong to a person, so Storage charges them to the first home that person joined.
 - A home whose food is switched off is not told about recipes shared with it.
 - The knitting wait is paced from three calls only.

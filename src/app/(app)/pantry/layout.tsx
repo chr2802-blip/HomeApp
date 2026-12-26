@@ -1,3 +1,3 @@
 import { moduleLayout } from "@/components/module-layout";
 
-export default moduleLayout("lists");
+export default moduleLayout("pantry");

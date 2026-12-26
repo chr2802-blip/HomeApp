@@ -171,7 +171,7 @@ export function HomeMenu({
                   {/* First, and drawn for everybody: the pantry is this household's
                       cupboard rather than its configuration, and the person who finds the
                       rice jar empty is not necessarily the person who runs the house. */}
-                  {modules.includes("lists") && (
+                  {modules.includes("pantry") && (
                     <Link href="/pantry" role="menuitem" onClick={close} className={entry}>
                       {say(APP.homeMenu.pantry)}
                     </Link>

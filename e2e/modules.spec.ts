@@ -11,7 +11,7 @@ test("a module switched off in Settings is gone until it is switched on again", 
   const bar = page.locator("nav.app-bottombar");
   await expect(bar.getByRole("link", { name: "Lists" })).toBeVisible();
 
-  await page.goto("/settings");
+  await page.goto("/settings/modules");
   const lists = page.getByRole("switch", { name: "Lists" });
   await expect(lists).toHaveAttribute("aria-checked", "true");
   await lists.click();
@@ -23,16 +23,49 @@ test("a module switched off in Settings is gone until it is switched on again", 
   await page.goto("/lists");
   await expect(page.getByRole("heading", { name: "Lists is switched off" })).toBeVisible();
   await page.goto("/pantry");
-  await expect(page.getByRole("heading", { name: "Lists is switched off" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Supplies is switched off" })).toBeVisible();
   await openHomeMenu(page);
   await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Pantry" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Supplies" })).toHaveCount(0);
 
-  await page.goto("/settings");
+  await page.goto("/settings/modules");
   await page.getByRole("switch", { name: "Lists" }).click();
   await expect(bar.getByRole("link", { name: "Lists" })).toBeVisible();
   await page.goto("/lists");
   await expect(page.getByRole("heading", { name: "Lists", level: 1 })).toBeVisible();
+});
+
+test("without the pantry, a home's only list is what the Lists tab opens", async ({ page, loginAs }) => {
+  const db = prisma();
+  const home = await db.home.findFirstOrThrow({ where: { name: HOME_NAME } });
+  const admin = await db.user.findFirstOrThrow({ where: { email: ACCOUNTS.admin.email } });
+  const groceries = await db.list.create({ data: { homeId: home.id, createdById: admin.id, title: "Groceries" } });
+
+  await page.setViewportSize({ width: 390, height: 780 });
+  await loginAs(ACCOUNTS.admin);
+  await page.goto("/lists");
+  await expect(page.getByRole("heading", { name: "Lists", level: 1 })).toBeVisible();
+
+  await page.goto("/settings/modules");
+  await page.getByRole("switch", { name: "Supplies" }).click();
+  await expect(page.getByRole("switch", { name: "Supplies" })).toHaveAttribute("aria-checked", "false");
+  await expect.poll(async () => (await db.home.findUniqueOrThrow({ where: { id: home.id } })).hiddenModules).toEqual(["pantry"]);
+
+  await page.locator("nav.app-bottombar").getByRole("link", { name: "Lists" }).click();
+  await expect(page.getByRole("heading", { name: "Groceries", level: 1 })).toBeVisible();
+
+  // Opened with nothing behind it, the arrow leads out rather than back into the list.
+  await page.goto(`/lists/${groceries.id}`);
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  // A second list is still made from the "+", and then there is an overview to show.
+  await page.goto("/lists?new");
+  await expect(page.getByRole("dialog", { name: "New list" })).toBeVisible();
+  await db.list.create({ data: { homeId: home.id, createdById: admin.id, title: "Packing" } });
+  await page.goto("/lists");
+  await expect(page.getByRole("heading", { name: "Lists", level: 1 })).toBeVisible();
+  await expect(page.locator("main nav")).toHaveCount(0);
 });
 
 test("a home with everything off still has its front page and the way to Settings", async ({ page, loginAs }) => {

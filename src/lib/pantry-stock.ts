@@ -1,5 +1,14 @@
 import { homeDb } from "./home-db";
 import type { PantryStock } from "./pantry";
+import { modulesOn } from "./modules";
+import { prisma } from "./prisma";
+
+/** Whether a home keeps a pantry. Switched off it answers for nothing: a line left off the
+ *  shop by a cupboard nobody can see would simply have gone missing. */
+async function keepsPantry(homeId: string): Promise<boolean> {
+  const home = await prisma.home.findUnique({ where: { id: homeId }, select: { hiddenModules: true } });
+  return modulesOn(home?.hiddenModules).includes("pantry");
+}
 
 /**
  * Everything the home says it has in, as keys.
@@ -12,6 +21,7 @@ import type { PantryStock } from "./pantry";
  * from that may reach a client component the way `stripStocked` and `pantryNote` do.
  */
 export async function stockedKeys(homeId: string): Promise<Set<string>> {
+  if (!(await keepsPantry(homeId))) return new Set();
   const stocked = await homeDb(homeId).pantryItem.findMany({
     where: { quantity: { gt: 0 } },
     select: { key: true },
@@ -25,6 +35,7 @@ export async function stockedKeys(homeId: string): Promise<Set<string>> {
  * back.
  */
 export async function pantryStock(homeId: string): Promise<{ stock: PantryStock; ids: Map<string, string> }> {
+  if (!(await keepsPantry(homeId))) return { stock: new Map(), ids: new Map() };
   const entries = await homeDb(homeId).pantryItem.findMany({
     select: { id: true, key: true, quantity: true, measure: true },
   });

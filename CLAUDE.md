@@ -90,7 +90,7 @@ and deleted afterwards. A new kind of thing on screen wants a row in
 It hides Next's dev overlay ("1 Issue"), which otherwise sits over the tab bar in every
 phone shot — a hydration warning between `SnackbarProvider` and `KitchenProvider` that
 predates the nav. Facts a hand-written seed still needs: a `List`'s name is `title`;
-`HomeTheme` is `SLATE`, `OCEAN`, `INDIGO`, `VIOLET`, `PLUM`, `SAND` — there is no green; a
+`HomeTheme` is `SLATE`, `OCEAN`, `INDIGO`, `VIOLET`, `PLUM`, `PINK`, `SAND` — there is no green; a
 user's homes are `memberships: { create: … }` and the pointer `activeHome`; a script with
 top-level `await` must be `.mts`, because `tsx` compiles a `.ts` as CommonJS here.
 `PantryCategory` is `SPICES`, `OIL_VINEGAR`, `SAUCES`, `BAKING`, `DRY_GOODS`, `TINS_JARS`,
@@ -210,8 +210,9 @@ its icon, its `APP.nav` label — and `PINNABLE_TABS` if it may go in the bar.
 
 ### A home switches off the parts of the app it does not use
 
-A module is a tab beside Home (`MODULES` in `src/lib/modules.ts`: food, lists with the
-pantry, tasks, baby, wardrobe, knitting), switched by the home's admins on `/settings`
+A module is a tab beside Home (`MODULES` in `src/lib/modules.ts`: food, lists, tasks, baby,
+wardrobe, knitting), or the pantry, which is a part of the lists (`PART_OF`: off whenever
+they are), switched by the home's admins on `/settings/modules`
 (`ModuleSwitches`, `setHomeModule`).
 
 - **What is stored is what is *off*** (`Home.hiddenModules`), so a home that never chose has
@@ -222,6 +223,12 @@ pantry, tasks, baby, wardrobe, knitting), switched by the home's admins on `/set
   pill, the pantry in the side menu, the tiles (`tileIsOn`), the dashboard's blocks, "Add to
   list", the reminder job and the share notification all do. **Something new that shows or
   links to another module's things asks too.**
+- **A pantry switched off answers for nothing** (`src/lib/pantry-stock.ts`): a recipe's lines
+  all go on the list and nothing is counted down.
+- **With the pantry off and exactly one list, `/lists` is that list** (a redirect), except
+  for `?new`, which wants the page's "+". The back arrow asks for `/lists?up`, which goes on
+  to the dashboard rather than back into the list, and `sw.js` opens the one kept list when
+  `/lists` is asked for offline.
 - **Every path of a module has a `layout.tsx` made by `moduleLayout(key)`**, which says the
   module is off where an old link lands; `tests/unit/modules.test.ts` fails on a tab's path
   without one. Settings keeps showing everything.
@@ -247,8 +254,9 @@ from the session instead (the recipe-category ones do) asks `canAdministerCurren
 **Never pair `requireAdmin` with the active home**: that combination reads as a check
 and admits an admin of the flat to everything in the summer house.
 
-**`/settings` is five tabs, each its own address** (`SETTINGS_TABS` in
-`src/lib/settings-tabs.ts`): Home (`/settings` — the home card and Nemlig), People
+**`/settings` is six tabs, each its own address** (`SETTINGS_TABS` in
+`src/lib/settings-tabs.ts`): Home (`/settings` — the home card and Nemlig), Modules
+(`/settings/modules`), People
 (`/settings/members` — members and invites), Categories (`/settings/categories` — recipe
 categories and pantry shelves), Done (`/settings/done`) and Status (`/settings/status` —
 reminders, storage, AI spending). They are a row of `SECTIONS` in `section-tabs.tsx`, so
@@ -259,7 +267,7 @@ guard and the header are `settings/layout.tsx`, asked through `settingsHome()`
 (`src/lib/settings-home.ts`, `cache`d), so a tab cannot forget the
 `canAdministerHome` check. **An action that changes anything Settings draws revalidates
 `revalidatePath("/settings", "layout")`**, never the bare path, which would refresh one tab
-of five. Every tab's back arrow leads out of Settings (`backHref`), not to the first tab.
+of six. Every tab's back arrow leads out of Settings (`backHref`), not to the first tab.
 
 `/profile` is the third thing, and it belongs to nobody's home: a person's name,
 password, picture and notifications, one page however many households they are in. It is
@@ -329,7 +337,7 @@ Home card on `/settings`, and named in the header so nobody adds milk to the wro
   inside them.** Green is "added", red "about to be deleted", amber "overdue", in every
   home, and none of the themes is any of the three.
 - **The charts' palette is fixed** (`--chart-recipes`, `--chart-lists`, `--chart-tasks`,
-  `--chart-rest`) and none of the four is green, red or amber either. The exception is the
+  `--chart-baby`, `--chart-wardrobe`, `--chart-knitting`, `--chart-rest`) and none of them is green, red or amber either. The exception is the
   super admin's across-homes ring, where a slice *is* a household and wears its `data-theme`.
 - The app is laid out under the phone's bars (`viewportFit: "cover"`), so the header, the
   tab bar and `main` each pad past their own `env(safe-area-inset-*)`. Every inset is zero
@@ -796,8 +804,11 @@ the only thing that knows what a row actually occupies.
 - **A whole row (`t.*`) for everything except `Photo`, whose two blobs are measured column
   by column.** `pg_column_size(p.*)` builds the composite and so fetches every picture in
   the home through the connection in order to weigh it.
-- **A picture counts towards the thing showing it**, which is why the slices are Recipes,
-  Lists and Tasks and not Photos. What is left over is `rest`.
+- **A picture counts towards the thing showing it**, which is why the slices are the
+  modules (the pantry among the lists) and not Photos. What is left over is `rest`.
+- **A wardrobe and knitting are a person's (`ownerId`), charged to the first home they
+  joined** — one home each, so the homes add up to the installation. A new table with a
+  `homeId` or `ownerId` goes in the union; `tests/unit/storage.test.ts` names one left out.
 - The home is bound into the query rather than carried by `homeDb`, which scopes Prisma's
   model calls and has nothing to say about raw SQL. `getInstallationStorage` names no home
   at all and is the super admin's alone.

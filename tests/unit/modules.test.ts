@@ -22,6 +22,15 @@ describe("a home's modules", () => {
     expect(withModule(["food", "baby", "gone"], "food", true)).toEqual(["baby"]);
   });
 
+  it("switch the pantry off alone, and always with the lists it is part of", () => {
+    expect(modulesOn(["pantry"])).toEqual(MODULES.filter((key) => key !== "pantry"));
+    expect(modulesOn(["lists"])).not.toContain("pantry");
+    // Its own answer is kept meanwhile, so it comes back as it was.
+    expect(withModule(["lists", "pantry"], "lists", true)).toEqual(["pantry"]);
+    expect(pathIsOn("/pantry", modulesOn(["pantry"]))).toBe(false);
+    expect(pathIsOn("/lists", modulesOn(["pantry"]))).toBe(true);
+  });
+
   it("decide which pages may be drawn, and never the ones outside them", () => {
     const on = modulesOn(["lists"]);
     expect(pathIsOn("/pantry", on)).toBe(false);
@@ -39,7 +48,7 @@ describe("a home's modules", () => {
       for (const path of [href, ...also].filter((path) => path.split("/").length === 2)) {
         const file = `src/app/(app)${path}/layout.tsx`;
         expect(existsSync(file), file).toBe(true);
-        expect(readFileSync(file, "utf8")).toContain(`moduleLayout("${key}")`);
+        expect(readFileSync(file, "utf8")).toContain(`moduleLayout("${path === "/pantry" ? "pantry" : key}")`);
       }
     }
   });
@@ -60,6 +69,7 @@ describe("what a person chose, in a home with modules off", () => {
     expect(readTiles(["sleep", "random", "task"], undefined, modulesOn(["baby"]))).toEqual([null, "random", "task"]);
     // Cooking from the pantry needs both halves.
     expect(readTiles(["cook"], undefined, modulesOn(["food"]))[0]).toBeNull();
+    expect(readTiles(["cook"], undefined, modulesOn(["pantry"]))[0]).toBeNull();
     expect(readTiles(["cook"], undefined, modulesOn(["lists"]))[0]).toBeNull();
     expect(readTiles(["cook"], undefined, modulesOn([]))[0]).toBe("cook");
   });

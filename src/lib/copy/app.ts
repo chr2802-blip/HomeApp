@@ -37,10 +37,11 @@ export const APP = {
     knittingProjects: { EN: "Projects", DA: "Projekter" },
     yarn: { EN: "Yarn", DA: "Garn" },
     patterns: { EN: "Patterns", DA: "Opskrifter" },
-    // Settings' tabs (`SETTINGS_TABS`): five to a pill, so one short word each.
+    // Settings' tabs (`SETTINGS_TABS`): six to a pill, so one short word each.
     home: { EN: "Home", DA: "Hjem" },
+    modules: { EN: "Modules", DA: "Moduler" },
     members: { EN: "People", DA: "Personer" },
-    categories: { EN: "Sorting", DA: "Kategorier" },
+    categories: { EN: "Sorting", DA: "Sortering" },
     done: { EN: "Done", DA: "Klaret" },
     status: { EN: "Status", DA: "Status" },
   },

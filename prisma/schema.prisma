@@ -45,6 +45,7 @@ enum HomeTheme {
   VIOLET
   PLUM
   SAND
+  PINK
 }
 
 /**

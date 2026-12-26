@@ -56,8 +56,8 @@ export async function getHomeReminderStatus(homeId: string, now: Date = new Date
 
   const [memberCount, subscriptions, lastNotified, overdue, nextDue] = await Promise.all([
     db.homeMember.count(),
-    // Push subscriptions hang off a user, not a home, so this one names the home itself.
-    prisma.pushSubscription.count({ where: { user: { memberships: { some: { homeId } } } } }),
+    // People, not subscriptions: somebody with a phone and two browsers has three of those.
+    db.homeMember.count({ where: { user: { pushSubscriptions: { some: {} } } } }),
     db.task.findFirst({
       where: { lastNotifiedAt: { not: null } },
       orderBy: { lastNotifiedAt: "desc" },

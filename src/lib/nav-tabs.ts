@@ -50,7 +50,7 @@ function isPinnable(value: unknown): value is PinnableTab {
  */
 export function readPins(
   stored: readonly unknown[] | null | undefined,
-  available: readonly PinnableTab[] = PINNABLE_TABS,
+  available: readonly string[] = PINNABLE_TABS,
 ): PinnableTab[] {
   const pins: PinnableTab[] = [];
   for (const value of stored ?? []) {

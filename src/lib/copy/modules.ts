@@ -1,8 +1,9 @@
 import type { ModuleKey } from "@/lib/modules";
+import { APP } from "./app";
 import type { Phrase } from "./say";
 
 /** Switching parts of the app off for one home: the card on `/settings`, and the page
- *  somebody meets who opens one that is off. The names are the tabs' own (`APP.nav`). */
+ *  somebody meets who opens one that is off. */
 export const MODULE_COPY = {
   heading: { EN: "Modules", DA: "Moduler" },
   hint: {
@@ -18,10 +19,22 @@ export const MODULE_COPY = {
   toHome: { EN: "Go to the front page", DA: "Gå til forsiden" },
 } as const satisfies Record<string, Phrase>;
 
+/** What each is called: a tab by its own name, the pantry as the side menu says it. */
+export const MODULE_NAMES: Record<ModuleKey, Phrase> = {
+  food: APP.nav.food,
+  lists: APP.nav.lists,
+  pantry: APP.homeMenu.pantry,
+  tasks: APP.nav.tasks,
+  baby: APP.nav.baby,
+  wardrobe: APP.nav.wardrobe,
+  knitting: APP.nav.knitting,
+};
+
 /** What goes with each module, under its name on the card. */
 export const MODULE_HINTS = {
   food: { EN: "Recipes, meal plan and dinner", DA: "Opskrifter, madplan og aftensmad" },
-  lists: { EN: "Lists and the pantry", DA: "Lister og forråd" },
+  lists: { EN: "Shopping, packing and the rest", DA: "Indkøb, pakning og alt andet" },
+  pantry: { EN: "What you have in at home", DA: "Det, I har derhjemme" },
   tasks: { EN: "Jobs and their reminders", DA: "Opgaver og påmindelser om dem" },
   baby: { EN: "Log, charts and milestones", DA: "Logbog, grafer og milepæle" },
   wardrobe: { EN: "Clothes and outfits", DA: "Tøj og outfits" },
