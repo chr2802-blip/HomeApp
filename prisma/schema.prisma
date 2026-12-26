@@ -45,6 +45,7 @@ enum HomeTheme {
   VIOLET
   PLUM
   SAND
+  PINK
 }
 
 /**
@@ -86,6 +87,12 @@ model Home {
    * the reminders back on. Read only through `holidayState` (`src/lib/holiday.ts`).
    */
   homeAgainOn String?
+  /**
+   * The modules (tabs — `MODULES` in `src/lib/modules.ts`) this household has switched off.
+   * What is off is listed rather than what is on, so a home that never chose has everything
+   * and a tab added later arrives switched on. Hidden, never deleted.
+   */
+  hiddenModules String[] @default([])
   createdAt DateTime     @default(now())
 
   /// Everybody who belongs to this home, and what each of them may do in it.

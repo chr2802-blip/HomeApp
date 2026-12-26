@@ -138,6 +138,38 @@ describe("a home's storage", () => {
     expect(after.kinds.lists).toBeGreaterThan(before.kinds.lists);
   });
 
+  it("weighs a person's knitting and clothes in the first home they joined, and only there", async () => {
+    const { home, user } = await homeWithOwner();
+    const later = await createHome();
+    await joinHome({ userId: user.id, homeId: later.id, role: "USER" });
+
+    const pdf = pngBytes(600, 600, { noisy: true });
+    await prisma.knitPattern.create({
+      data: {
+        ownerId: user.id, name: "Hat", fileName: "hat.pdf", size: pdf.length, partCount: 1, complete: true,
+        parts: { create: { ownerId: user.id, index: 0, data: pdf } },
+      },
+    });
+    const photo = await storedPhoto(home.id);
+    await prisma.wardrobeItem.create({ data: { ownerId: user.id, name: "Coat", kind: "OUTERWEAR", photoId: photo.id } });
+
+    const first = await getHomeStorage(home.id);
+    expectAbout(first.kinds.knitting, pdf.length);
+    expectAbout(first.kinds.wardrobe, photo.size);
+    expect((await getHomeStorage(later.id)).kinds).toMatchObject({ knitting: 0, wardrobe: 0 });
+    expect((await getInstallationStorage()).kinds.knitting).toBe(first.kinds.knitting);
+  });
+
+  it("gives the baby a slice of its own, and the pantry to the lists", async () => {
+    const { home } = await homeWithOwner();
+    await prisma.baby.create({ data: { homeId: home.id, name: "Bo" } });
+    await prisma.pantryItem.create({ data: { homeId: home.id, name: "Salt", key: "salt" } });
+
+    const { kinds } = await getHomeStorage(home.id);
+    expect(kinds.baby).toBeGreaterThan(0);
+    expect(kinds.lists).toBeGreaterThan(0);
+  });
+
   it("never counts another household's rows", async () => {
     const theirs = await homeWithOwner();
     await createRecipe({ homeId: theirs.home.id, createdById: theirs.user.id });

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Modal, ModalBody } from "@/components/modal";
+import { useModules } from "@/components/modules-provider";
+import { pathIsOn } from "@/lib/modules";
 import { useLanguage } from "@/components/language-provider";
 import { SHEET_EXIT_MS } from "@/lib/motion";
 import { sayIn } from "@/lib/copy/say";
@@ -91,7 +93,7 @@ export type { CreateChoice };
  * sheet per kind of thing and not a copy of it here.
  */
 export function CreateMenu({
-  choices = CREATE_CHOICES,
+  choices: all = CREATE_CHOICES,
   inBar = false,
 }: {
   choices?: CreateChoice[];
@@ -106,6 +108,8 @@ export function CreateMenu({
   const [open, setOpen] = useState(false);
   // Dismissed, the drawer slides away on its own, and the "+" stays above it until it has
   // gone — dropping behind it halfway makes the button flicker.
+  const modules = useModules();
+  const choices = all.filter((choice) => pathIsOn(choice.href, modules));
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!leaving) return;
@@ -117,6 +121,8 @@ export function CreateMenu({
     setLeaving(true);
   };
 
+  // A home that has switched off everything the "+" makes has nothing to start from here.
+  if (choices.length === 0) return null;
   return (
     <>
       {inBar ? (

@@ -8,6 +8,7 @@ import { prisma } from "./prisma";
 import { DEFAULT_THEME } from "./theme";
 import { DEFAULT_LANGUAGE } from "./language";
 import { readPins, type PinnableTab } from "./nav-tabs";
+import { modulesOn, type ModuleKey } from "./modules";
 import { readBabyTiles, type BabyTile } from "./baby-tiles";
 
 const COOKIE = "homehub_session";
@@ -72,6 +73,8 @@ export type Membership = {
   language: HomeLanguage;
   /** Whether it wears the season in its header. */
   seasonal: boolean;
+  /** The modules it has switched off, as stored — read through `modulesOn`. */
+  hiddenModules: string[];
   role: MemberRole;
 };
 
@@ -110,6 +113,8 @@ export type SessionUser = {
    * a super admin, looking into a household they are not in, ever is.
    */
   homeRole: MemberRole | null;
+  /** The modules that home has switched on (`src/lib/modules.ts`) — all of them with no home open. */
+  modules: ModuleKey[];
   /** The two tabs this person keeps in the tab bar (`readPins`), whichever home is open. */
   navPins: PinnableTab[];
   /** The dashboard's three tiles as stored — `readTiles` against the home's lists on the page. */
@@ -146,12 +151,12 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     include: {
-      activeHome: { select: { id: true, name: true, photoId: true, theme: true, language: true, seasonal: true } },
+      activeHome: { select: { id: true, name: true, photoId: true, theme: true, language: true, seasonal: true, hiddenModules: true } },
       memberships: {
         orderBy: { createdAt: "asc" },
         select: {
           role: true,
-          home: { select: { id: true, name: true, photoId: true, theme: true, language: true, seasonal: true } },
+          home: { select: { id: true, name: true, photoId: true, theme: true, language: true, seasonal: true, hiddenModules: true } },
         },
       },
     },
@@ -178,6 +183,8 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     homes[0] ??
     null;
 
+  const modules = modulesOn(active?.hiddenModules);
+
   return {
     id: user.id,
     email: user.email,
@@ -196,7 +203,8 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     homeLanguage: active?.language ?? DEFAULT_LANGUAGE,
     homeSeasonal: active?.seasonal ?? false,
     homeRole: homes.find((home) => home.id === active?.id)?.role ?? null,
-    navPins: readPins(user.navPins),
+    modules,
+    navPins: readPins(user.navPins, modules),
     dashboardTiles: user.dashboardTiles,
     babyTiles: readBabyTiles(user.babyTiles),
   };

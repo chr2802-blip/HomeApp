@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isInTab, navItemsFor } from "./nav-items";
 import { usePendingHref } from "./use-pending-href";
+import { useModules } from "./modules-provider";
 import { useLanguage } from "./language-provider";
 import { useLeaveHome } from "./home-banner";
 import { PageLeaving, motionBetween } from "./page-transition";
@@ -12,12 +13,13 @@ import { PageLeaving, motionBetween } from "./page-transition";
 export function NavLinks() {
   const pathname = usePathname();
   const language = useLanguage();
+  const modules = useModules();
   const { pending, pressed } = usePendingHref();
   const leaveHome = useLeaveHome(pathname);
 
   return (
     <nav className="hidden items-center gap-1 text-sm md:flex">
-      {navItemsFor(language).map((item) => {
+      {navItemsFor(language, modules).map((item) => {
         const active = isInTab(item, pathname);
         // One lit at a time, and it moves on the tap: see `usePendingHref`.
         const lit = pending ? pending === item.href : active;

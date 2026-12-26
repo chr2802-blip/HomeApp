@@ -13,6 +13,8 @@ export const HOMES = {
     EN: "You are not in a home yet. Somebody in one can send you an invitation link.",
     DA: "I er ikke i et hjem endnu. Nogen i et hjem kan sende jer et invitationslink.",
   },
+  inOtherHome: { EN: "This is in {home}, another of your homes.", DA: "Det her ligger i {home}, et andet af dine hjem." },
+  goToHome: { EN: "Go to {home}", DA: "Skift til {home}" },
   youRunThisHome: { EN: "You run this home", DA: "I administrerer dette hjem" },
   member: { EN: "Member", DA: "Medlem" },
   active: { EN: "Active", DA: "Aktivt" },

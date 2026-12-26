@@ -17,7 +17,7 @@ import { prisma } from "./prisma";
  */
 
 /** The kinds a home's storage divides into. The order is the order they are drawn in. */
-export const STORAGE_KINDS = ["recipes", "lists", "tasks", "rest"] as const;
+export const STORAGE_KINDS = ["recipes", "lists", "tasks", "baby", "wardrobe", "knitting", "rest"] as const;
 
 export type StorageKind = (typeof STORAGE_KINDS)[number];
 
@@ -25,9 +25,12 @@ export type StorageKind = (typeof STORAGE_KINDS)[number];
  * What each kind is, in one sentence: a picture counts towards the thing holding it, so
  * a recipe's photo is part of that recipe — "how much does a recipe cost us" answered
  * without its picture is off by a factor of a hundred and tells nobody anything. `rest`
- * is what is left — the home record, who is in it, who is invited, what it keeps in the
- * pantry, the home's own picture, the members' own pictures that happen to be filed
+ * is what is left — the home record, who is in it, who is invited, the home's own picture, the members' own pictures that happen to be filed
  * here, and uploads nothing points at yet.
+ *
+ * A kind per module, with the pantry counted among the lists it is a part of.
+ * A wardrobe and a knitting basket are a person's rather than a home's, and are charged to
+ * the first home that person joined: one home each, so the homes still add up to the whole.
  *
  * What each kind is *called* is `STORAGE_KIND_LABELS` in `src/lib/copy/settings.ts`,
  * one per language rather than here.
@@ -56,7 +59,7 @@ export type InstallationStorage = HomeStorage & {
 type Row = { homeId: string; kind: string; bytes: bigint | number };
 
 function emptyTotals(): KindTotals {
-  return { recipes: 0, lists: 0, tasks: 0, rest: 0 };
+  return { recipes: 0, lists: 0, tasks: 0, baby: 0, wardrobe: 0, knitting: 0, rest: 0 };
 }
 
 function isKind(value: string): value is StorageKind {
@@ -79,6 +82,10 @@ function isKind(value: string): value is StorageKind {
  */
 function breakdown(scope: Prisma.Sql) {
   return Prisma.sql`
+    WITH owner_home AS (
+      SELECT DISTINCT ON ("userId") "userId", "homeId"
+      FROM "HomeMember" ORDER BY "userId", "createdAt", "homeId"
+    )
     SELECT "homeId", kind, SUM(bytes)::bigint AS bytes
     FROM (
       SELECT r."homeId" AS "homeId", 'recipes' AS kind, pg_column_size(r.*) AS bytes
@@ -110,7 +117,63 @@ function breakdown(scope: Prisma.Sql) {
       UNION ALL
       SELECT v."homeId", 'rest', pg_column_size(v.*) FROM "InviteLink" v
       UNION ALL
-      SELECT y."homeId", 'rest', pg_column_size(y.*) FROM "PantryItem" y
+      SELECT x."homeId", 'recipes', pg_column_size(x.*) FROM "MealPlan" x
+      UNION ALL
+      SELECT x."homeId", 'recipes', pg_column_size(x.*) FROM "RecipeShare" x
+      UNION ALL
+      SELECT x."homeId", 'lists', pg_column_size(x.*) FROM "AisleChoice" x
+      UNION ALL
+      SELECT x."homeId", 'lists', pg_column_size(x.*) FROM "NemligChoice" x
+      UNION ALL
+      SELECT l."homeId", 'lists', pg_column_size(x.*)
+        FROM "ListCategory" x JOIN "List" l ON l.id = x."listId"
+      UNION ALL
+      SELECT x."homeId", 'lists', pg_column_size(x.*) FROM "PantryItem" x
+      UNION ALL
+      SELECT x."homeId", 'lists', pg_column_size(x.*) FROM "PantryShelf" x
+      UNION ALL
+      SELECT x."homeId", 'tasks', pg_column_size(x.*) FROM "TaskCompletion" x
+      UNION ALL
+      SELECT x."homeId", 'baby', pg_column_size(x.*) FROM "Baby" x
+      UNION ALL
+      SELECT x."homeId", 'baby', pg_column_size(x.*) FROM "BabyEvent" x
+      UNION ALL
+      SELECT x."homeId", 'baby', pg_column_size(x.*) FROM "BabyGrowth" x
+      UNION ALL
+      SELECT x."homeId", 'baby', pg_column_size(x.*) FROM "BabyMilestone" x
+      UNION ALL
+      SELECT o."homeId", 'wardrobe', pg_column_size(x.*) FROM "WardrobeItem" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitProject" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitYarn" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitCost" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitCounter" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitCountLog" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitNeedle" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitPattern" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitPatternYarn" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitStashYarn" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitStepNote" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.*) FROM "KnitAbbreviation" x JOIN owner_home o ON o."userId" = x."ownerId"
+      -- A pattern's PDF, weighed by its column alone, for the reason the pictures are.
+      UNION ALL
+      SELECT o."homeId", 'knitting', pg_column_size(x.data) FROM "KnitPatternPart" x JOIN owner_home o ON o."userId" = x."ownerId"
+      UNION ALL
+      SELECT x."homeId", 'rest', pg_column_size(x.*) FROM "NemligAccount" x
+      UNION ALL
+      SELECT x."homeId", 'rest', pg_column_size(x.*) FROM "ClearedWeek" x
+      UNION ALL
+      SELECT x."homeId", 'rest', pg_column_size(x.*) FROM "AiUsage" x
       UNION ALL
       -- A picture is charged to whatever is showing it, and to the home only once:
       -- the first match wins, so a photo that somehow ended up on two things is still
@@ -121,6 +184,10 @@ function breakdown(scope: Prisma.Sql) {
           WHEN EXISTS (SELECT 1 FROM "Recipe" r WHERE r."photoId" = p.id) THEN 'recipes'
           WHEN EXISTS (SELECT 1 FROM "List" l WHERE l."photoId" = p.id) THEN 'lists'
           WHEN EXISTS (SELECT 1 FROM "Task" t WHERE t."photoId" = p.id) THEN 'tasks'
+          WHEN EXISTS (SELECT 1 FROM "PantryItem" x WHERE x."photoId" = p.id) THEN 'lists'
+          WHEN EXISTS (SELECT 1 FROM "BabyMilestone" x WHERE x."photoId" = p.id) THEN 'baby'
+          WHEN EXISTS (SELECT 1 FROM "WardrobeItem" x WHERE x."photoId" = p.id) THEN 'wardrobe'
+          WHEN EXISTS (SELECT 1 FROM "KnitProject" x WHERE x."photoId" = p.id) THEN 'knitting'
           ELSE 'rest'
         END,
         pg_column_size(p.bytes) + pg_column_size(p."thumbBytes")

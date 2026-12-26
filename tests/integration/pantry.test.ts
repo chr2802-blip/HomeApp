@@ -418,6 +418,17 @@ describe("what a recipe on a list takes out of the cupboard", () => {
     expect(await textsOnList()).toEqual(["Kylling"]);
   });
 
+  it("answers for nothing, and is not counted down, in a home that has switched its pantry off", async () => {
+    const list = await listFor();
+    await keepIn("Ris", 5);
+    await prisma.home.update({ where: { id: home.id }, data: { hiddenModules: ["pantry"] } });
+    const recipe = await recipeFor({ ingredients: "300 g ris\nKylling" });
+
+    expect(await addRecipeIngredients(formData({ recipeId: recipe.id, listId: list.id }))).toEqual({ ok: true });
+    expect((await textsOnList()).sort()).toEqual(["Kylling", "Ris"]);
+    expect(await stockOf("Ris")).toBe(5);
+  });
+
   it("counts half a time as a use", async () => {
     const list = await listFor();
     await keepIn("Ris", 2);

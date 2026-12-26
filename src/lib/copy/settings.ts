@@ -6,8 +6,11 @@ import type { Phrase, Plural } from "./say";
  *  `src/lib/storage.ts` without a label here fails to compile. */
 export const STORAGE_KIND_LABELS = {
   recipes: { EN: "Recipes", DA: "Opskrifter" },
-  lists: { EN: "Lists", DA: "Lister" },
+  lists: { EN: "Lists & supplies", DA: "Lister og forråd" },
   tasks: { EN: "Tasks", DA: "Opgaver" },
+  baby: { EN: "Baby", DA: "Baby" },
+  wardrobe: { EN: "Wardrobe", DA: "Garderobe" },
+  knitting: { EN: "Knitting", DA: "Strik" },
   rest: { EN: "Everything else", DA: "Alt andet" },
 } as const satisfies Record<StorageKind, Phrase>;
 
@@ -38,6 +41,7 @@ export const SETTINGS = {
       INDIGO: { EN: "Indigo", DA: "Indigo" },
       VIOLET: { EN: "Violet", DA: "Violet" },
       PLUM: { EN: "Plum", DA: "Blomme" },
+      PINK: { EN: "Pink", DA: "Lyserød" },
       SAND: { EN: "Sand", DA: "Sand" },
     },
   },

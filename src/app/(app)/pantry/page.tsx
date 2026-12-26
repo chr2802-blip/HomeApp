@@ -116,6 +116,11 @@ export default async function PantryPage() {
         <EmptyState art="jars">
           <p>{say(PANTRY.empty)}</p>
           <p className="mt-2">{say(PANTRY.emptyHint)}</p>
+          {/* Here as well: the dashboard's tile opens its sheet on arrival, and what is
+              typed into it answers on its own. */}
+          <div className="mt-4 flex justify-center">
+            <PantryCook />
+          </div>
         </EmptyState>
       </PantryShelves>
     </>

@@ -135,8 +135,8 @@ export const STORAGE = {
     DA: "Målt som Postgres gemmer det, efter komprimering. Indekser og databasens egen overhead er ikke talt med, så hele databasen er altid noget større end dette.",
   },
   pictureCountsToward: {
-    EN: "A picture counts towards whatever is showing it.",
-    DA: "Et billede tæller med under det, der viser det.",
+    EN: "A picture counts towards whatever is showing it. Clothes and knitting count in the first home their owner joined.",
+    DA: "Et billede tæller med under det, der viser det. Tøj og strik tæller i det første hjem, ejeren kom med i.",
   },
 } as const satisfies Record<string, Phrase | Plural>;
 
@@ -156,6 +156,8 @@ export const AI_TIMES = {
   import: { EN: "Import", DA: "Import" },
   save: { EN: "Save", DA: "Gem" },
   pantrySort: { EN: "Supply shelves", DA: "Forrådets hylder" },
+  knitRead: { EN: "Knitting pattern", DA: "Strikkeopskrift" },
+  yarnLabel: { EN: "Yarn band", DA: "Garnbanderole" },
   aisleSort: { EN: "Shop aisles", DA: "Butikkens afdelinger" },
   calls: {
     EN: { one: "{count} call", other: "{count} calls" },

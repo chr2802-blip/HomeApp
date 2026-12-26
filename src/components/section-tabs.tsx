@@ -6,6 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { letsGoBack, sidewaysIntent } from "@/lib/edge-swipe";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
+import { useModules } from "./modules-provider";
+import { pathIsOn } from "@/lib/modules";
 import { useLanguage } from "./language-provider";
 import { usePendingHref } from "./use-pending-href";
 import { PAGE_ID, PageLeaving, motionBetween } from "./page-transition";
@@ -75,8 +77,13 @@ export function SectionTabs() {
   const router = useRouter();
   // Where the address is, as a segment's href: a pager's page is its path and `?tab=`.
   const here = pagerAddress(pathname, tab);
-  const section =
+  // Without what this home has switched off, and none where that leaves nothing to choose
+  // between or the page itself is off (it says so instead).
+  const modules = useModules();
+  const whole =
     SECTIONS.find((s) => s.some((seg) => seg.href === here)) ?? SECTIONS.find((s) => s.some((seg) => seg.href === pathname));
+  const shownSegments = pathIsOn(pathname, modules) ? whole?.filter((seg) => pathIsOn(seg.href, modules)) : undefined;
+  const section = shownSegments && shownSegments.length > 1 ? shownSegments : undefined;
   const pager = section ? isPager(section) : false;
 
   const shown = pager ? here : (pending ?? pathname);
@@ -131,7 +138,7 @@ export function SectionTabs() {
             }}
             aria-current={active ? "page" : undefined}
             className={`press-button relative min-w-0 flex-1 truncate rounded-full py-2 text-center font-semibold ${
-              // Five to a pill (Settings) is too many for the size two are drawn at.
+              // Six to a pill (Settings) is too many for the size two are drawn at.
               section.length > 3 ? "px-0.5 text-xs" : "text-sm"
             } ${
               index === at ? "text-white" : "text-slate-500"

@@ -21,6 +21,7 @@ import { tonightsDinner } from "@/lib/recipe-suggestion";
 import { endOfDayInZone, formatInZone, readDayInZone, todayInZone, weekDays } from "@/lib/time";
 import { sayIn } from "@/lib/copy/say";
 import { DASHBOARD } from "@/lib/copy/dashboard";
+import type { ModuleKey } from "@/lib/modules";
 import { DATE } from "@/lib/copy/dates";
 import { CreateMenu } from "@/components/create-button";
 import { ComingUpMeals, type MealDay } from "@/components/coming-up-meals";
@@ -117,8 +118,10 @@ export default async function DashboardPage() {
   // The six days after today — tonight is already the dinner row in "Today".
   const ahead = weekDays(today).slice(1);
 
+  // What the home has switched off is not asked for, and so draws nothing below.
+  const has = (key: ModuleKey) => user.modules.includes(key);
   const [dueOrAway, open, day, streak, dinner, plans, allLists, baby, holiday] = await Promise.all([
-    db.task.findMany({
+    !has("tasks") ? [] : db.task.findMany({
       // A one-off already done is not due, however long its date has been in the past.
       where: { nextDueAt: { lte: endOfToday }, ...UNFINISHED },
       orderBy: { nextDueAt: "asc" },
@@ -129,16 +132,16 @@ export default async function DashboardPage() {
     // Both sides of today's work, and which side a task falls on — see lib/day-work.
     dayWorkload(user.homeId, now),
     homeStreak(user.homeId),
-    tonightsDinner(user.homeId, user.homeLanguage),
-    db.mealPlan.findMany({
+    has("food") ? tonightsDinner(user.homeId, user.homeLanguage) : null,
+    !has("food") ? [] : db.mealPlan.findMany({
       where: { date: { in: ahead } },
       select: { date: true, leftoverOf: true, recipe: { select: { id: true, title: true, photoId: true } } },
     }),
     // Every list, for the tiles: a list can be one, and the chooser offers them all.
-    db.list.findMany({ orderBy: { title: "asc" }, select: { id: true, title: true, emoji: true, _count: { select: { items: true } } } }),
+    !has("lists") ? [] : db.list.findMany({ orderBy: { title: "asc" }, select: { id: true, title: true, emoji: true, _count: { select: { items: true } } } }),
     // The baby, anything of its running, and the last few days of timers — for the sleep
     // and feed tiles, which say how long since the last one when nothing runs.
-    db.baby.findFirst({
+    !has("baby") ? null : db.baby.findFirst({
       orderBy: { createdAt: "asc" },
       select: {
         trackSleep: true,
@@ -161,7 +164,7 @@ export default async function DashboardPage() {
         },
       },
     }),
-    holidayOf(user.homeId, today),
+    has("tasks") ? holidayOf(user.homeId, today) : null,
   ]);
 
   // On holiday nothing is due here: the jobs wait on /tasks, and the ring would only be
@@ -192,7 +195,9 @@ export default async function DashboardPage() {
   const mine = dueTasks.filter((task) => !task.assigneeId || task.assigneeId === user.id);
   const theirs = dueTasks.filter((task) => task.assigneeId && task.assigneeId !== user.id);
 
-  const tiles = readTiles(user.dashboardTiles, new Set(allLists.map((list) => list.id)));
+  const tiles = readTiles(user.dashboardTiles, new Set(allLists.map((list) => list.id)), user.modules);
+  const planDays = weekDays(today);
+  const plannedDays = tiles.includes("plan") ? await db.mealPlan.count({ where: { date: { in: planDays } } }) : 0;
   // Knitting is the person's own, whichever home is on screen — asked only when a tile shows it.
   const knitCounter = tiles.includes("knit")
     ? await ownDb(user.id).knitCounter.findFirst({
@@ -231,7 +236,8 @@ export default async function DashboardPage() {
     if (listId) {
       const list = allLists.find((l) => l.id === listId)!;
       tileViews[choice] = { kind: "list", id: list.id, title: list.title, face: faceOf(list), open: open.get(list.id) ?? 0, total: list._count.items };
-    } else if (choice === "recipe") tileViews[choice] = { kind: "recipe" };
+    } else if (choice === "recipe" || choice === "random" || choice === "cook" || choice === "task") tileViews[choice] = { kind: choice };
+    else if (choice === "plan") tileViews[choice] = { kind: "plan", planned: plannedDays, days: planDays.length };
     else if (choice === "knit")
       tileViews[choice] = {
         kind: "knit",
@@ -325,7 +331,7 @@ export default async function DashboardPage() {
                 ? say(HOLIDAY.awayLine, { day: readDayInZone(holiday.homeAgainOn, DATE.weekdayDayMonth, user.homeLanguage) })
                 : memory
                 ? memoryLine(memory, today, user.homeLanguage)
-                : streak.weeks > 0
+                : has("lists") && streak.weeks > 0
                 ? streakLine(streak, user.homeLanguage)
                 : dayLine(
                     {
@@ -338,7 +344,7 @@ export default async function DashboardPage() {
                   )}
             </p>
           </div>
-          {!away && <DayRing day={day} homeId={user.homeId} today={today} language={user.homeLanguage} />}
+          {has("tasks") && !away && <DayRing day={day} homeId={user.homeId} today={today} language={user.homeLanguage} />}
         </header>
 
         <DashboardTiles tiles={tiles} views={tileViews} lists={tileLists} drawnAt={now.getTime()} />
@@ -350,9 +356,10 @@ export default async function DashboardPage() {
         Everything that is today's business in one card: the dinner, then what is due for
         you, then — folded, with its count — what is due for somebody else. A group is
         drawn only when there is something in it; a heading whose body is always
-        "nothing due" teaches nobody anything.
+        "nothing due" teaches nobody anything. Nothing of it in a home with neither the
+        tasks nor the food switched on.
       */}
-      <section className="mt-4">
+      {(has("tasks") || has("food")) && <section className="mt-4">
         <h2 className="mb-2 text-sm font-semibold text-slate-500 uppercase">
           {say(DASHBOARD.today)}
         </h2>
@@ -366,7 +373,7 @@ export default async function DashboardPage() {
         )}
         {/* A day whose jobs were all done is a different sentence from a day that had
             none: the first is the household's doing, and worth saying — dinner or not. */}
-        {!away && dueTasks.length === 0 && day.done > 0 && (
+        {has("tasks") && !away && dueTasks.length === 0 && day.done > 0 && (
           <p className="mb-2 flex items-center gap-2 text-sm font-medium text-[var(--accent-text)]">
             <span aria-hidden="true">🎉</span>
             {say(DASHBOARD.todayAllDone)}
@@ -382,7 +389,7 @@ export default async function DashboardPage() {
               canEnd={canAdministerCurrentHome(user)}
               language={user.homeLanguage}
             />
-          ) : day.done > 0 ? null : (
+          ) : has("tasks") && day.done > 0 ? null : (
             <p className="text-sm text-slate-500">{say(DASHBOARD.nothingToday)}</p>
           )
         ) : (
@@ -421,7 +428,7 @@ export default async function DashboardPage() {
             )}
           </Card>
         )}
-      </section>
+      </section>}
 
       {/*
         The rest of the week's dinners, so "what are we eating on Thursday" and "do we

@@ -168,3 +168,13 @@ test("logging out takes this browser's copy of the household with it", async ({ 
     )
     .toBe(0);
 });
+
+/* Without a pantry a home's only list is what `/lists` opens, so no overview is ever kept. */
+test("the Lists address opens the only list with no connection too", async ({ page, context }) => {
+  await prisma().home.updateMany({ where: { name: HOME_NAME }, data: { hiddenModules: ["pantry"] } });
+  const list = await seedList("Groceries", ["Milk"]);
+  await openWithWorker(page, list.id);
+  await context.setOffline(true);
+  await page.goto("/lists");
+  await expect(page.getByRole("heading", { name: "Groceries", level: 1 })).toBeVisible();
+});

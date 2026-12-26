@@ -84,7 +84,7 @@ test.describe("a home's own storage", () => {
     // The legend names every kind, including the ones this home has nothing of: a row
     // that vanishes at zero reads as a kind that is not counted rather than as one that
     // is empty.
-    for (const kind of ["Recipes", "Lists", "Tasks", "Everything else"]) {
+    for (const kind of ["Recipes", "Lists & supplies", "Tasks", "Baby", "Wardrobe", "Knitting", "Everything else"]) {
       await expect(section.getByText(kind, { exact: true })).toBeVisible();
     }
 

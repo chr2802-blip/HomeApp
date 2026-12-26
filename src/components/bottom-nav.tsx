@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { MenuIcon, navItemsFor, type NavItem } from "./nav-items";
 import { NavPins, useNavPins } from "./nav-pins";
 import { usePendingHref } from "./use-pending-href";
+import { useModules } from "./modules-provider";
 import { useLanguage } from "./language-provider";
 import { useLeaveHome } from "./home-banner";
 import { PageLeaving, motionBetween } from "./page-transition";
@@ -13,7 +14,7 @@ import { CreateMenu } from "./create-button";
 import { Modal, ModalBody } from "./modal";
 import { sayIn } from "@/lib/copy/say";
 import { NAV } from "@/lib/copy/nav";
-import { litPlace, type PinnableTab } from "@/lib/nav-tabs";
+import { litPlace, PIN_SLOTS, type PinnableTab } from "@/lib/nav-tabs";
 
 type Pill = { x: number; y: number; moved: boolean };
 
@@ -35,18 +36,21 @@ export function BottomNav({ pins: stored }: { pins: PinnableTab[] }) {
   const pathname = usePathname();
   const language = useLanguage();
   const say = sayIn(language);
-  const all = navItemsFor(language);
+  const all = navItemsFor(language, useModules());
   const [pins, setPins] = useNavPins(stored);
   const [menuOpen, setMenuOpen] = useState(false);
   const { pending, pressed } = usePendingHref();
   const leaveHome = useLeaveHome(pathname);
 
   const byKey = new Map(all.map((item) => [item.key, item]));
-  const links: NavItem[] = [byKey.get("dashboard")!, ...pins.map((pin) => byKey.get(pin)!)];
+  const links: NavItem[] = [byKey.get("dashboard")!, ...pins.flatMap((pin) => byKey.get(pin) ?? [])];
   // The places in the bar, in order: the links, then the menu.
   const places = [...links.map((item) => item.key as string), "menu"];
   const lit = menuOpen ? "menu" : litPlace(pending ?? pathname, pins);
   const litIndex = places.indexOf(lit);
+  // Home, then the pins' places — kept when the home has fewer tabs on than there are
+  // places, so the "+" stays in the middle.
+  const slots = Array.from({ length: 1 + PIN_SLOTS }, (_, index) => links[index] ?? null);
   const middle = 2;
 
   const list = useRef<HTMLUListElement>(null);
@@ -71,7 +75,7 @@ export function BottomNav({ pins: stored }: { pins: PinnableTab[] }) {
     const observer = new ResizeObserver(measure);
     for (const li of ul.children) observer.observe(li);
     return () => observer.disconnect();
-  }, [litIndex]);
+  }, [litIndex, places.length]);
 
   const face = (index: number, Icon: NavItem["icon"], label: string) => {
     const on = index === litIndex;
@@ -117,8 +121,8 @@ export function BottomNav({ pins: stored }: { pins: PinnableTab[] }) {
             style={{ translate: `${pill.x - 24}px ${pill.y - 14}px`, scale: "1.1" }}
           />
         )}
-        {links.map((item, index) => (
-          <Fragment key={item.key}>
+        {slots.map((item, index) => (
+          <Fragment key={item?.key ?? `empty-${index}`}>
             {/*
              * The middle, kept for the page's "+" (`CreateFab`). A page with nothing of its
              * own to make shows the bar's `CreateMenu` here instead, so the "+" is a place to
@@ -130,7 +134,7 @@ export function BottomNav({ pins: stored }: { pins: PinnableTab[] }) {
               </li>
             )}
             <li className="relative min-w-0 flex-1">
-              <Link
+              {item && <Link
                 href={item.href}
                 prefetch
                 onClick={(event) => {
@@ -145,7 +149,7 @@ export function BottomNav({ pins: stored }: { pins: PinnableTab[] }) {
               >
                 {face(index, item.icon, item.label)}
                 <PageLeaving motion={motionBetween(pathname, item.href)} />
-              </Link>
+              </Link>}
             </li>
           </Fragment>
         ))}

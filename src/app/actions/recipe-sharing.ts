@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireHomeUser } from "@/lib/auth";
 import { homeDb } from "@/lib/home-db";
+import { tellHomesOfShares } from "@/lib/recipe-share-push";
 import { endShares } from "@/lib/recipe-sharing";
 import { readCategoryChoice, RECIPE_IDS_FIELD, SHARE_HOMES_FIELD, SHARED_BEFORE_FIELD } from "@/lib/recipes";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
@@ -47,12 +49,28 @@ export async function shareRecipes(_prev: ActionResult, formData: FormData): Pro
   const known = await prisma.home.count({ where: { id: { in: ticked, not: user.homeId } } });
   if (known !== ticked.length) return fail(say(RECIPES.shareHomeGone));
 
+  // Read before the write, so a home hears only about what is new to it.
+  // eslint-disable-next-line no-restricted-syntax -- the other homes' rows, for this home's own recipes
+  const already = await prisma.recipeShare.findMany({
+    where: { recipeId: { in: recipeIds }, homeId: { in: ticked } },
+    select: { recipeId: true, homeId: true },
+  });
+  const had = new Set(already.map((row) => `${row.recipeId}|${row.homeId}`));
+
   // eslint-disable-next-line no-restricted-syntax -- written into the homes shared with; the recipes were checked as this home's own above
   await prisma.recipeShare.createMany({
     data: recipeIds.flatMap((recipeId) => ticked.map((homeId) => ({ recipeId, homeId }))),
     skipDuplicates: true,
   });
   for (const homeId of dropped) await endShares(recipeIds, homeId);
+
+  const fresh = ticked
+    .map((homeId) => ({ homeId, recipeIds: recipeIds.filter((id) => !had.has(`${id}|${homeId}`)) }))
+    .filter((home) => home.recipeIds.length > 0);
+  if (fresh.length > 0) {
+    // After the answer, so whoever shares never waits for somebody else's phone.
+    after(() => tellHomesOfShares({ fromHomeId: user.homeId, byUserId: user.id, shares: fresh }));
+  }
 
   refreshRecipeViews(recipeIds);
   return ok(say(RECIPES.shareSaved));

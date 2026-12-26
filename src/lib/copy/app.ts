@@ -37,10 +37,11 @@ export const APP = {
     knittingProjects: { EN: "Projects", DA: "Projekter" },
     yarn: { EN: "Yarn", DA: "Garn" },
     patterns: { EN: "Patterns", DA: "Opskrifter" },
-    // Settings' tabs (`SETTINGS_TABS`): five to a pill, so one short word each.
+    // Settings' tabs (`SETTINGS_TABS`): six to a pill, so one short word each.
     home: { EN: "Home", DA: "Hjem" },
+    modules: { EN: "Modules", DA: "Moduler" },
     members: { EN: "People", DA: "Personer" },
-    categories: { EN: "Sorting", DA: "Kategorier" },
+    categories: { EN: "Sorting", DA: "Sortering" },
     done: { EN: "Done", DA: "Klaret" },
     status: { EN: "Status", DA: "Status" },
   },
@@ -65,6 +66,11 @@ export const APP = {
     tasksDue: {
       EN: { one: "{count} task due", other: "{count} tasks due" },
       DA: { one: "{count} opgave forfalder", other: "{count} opgaver forfalder" },
+    },
+    /** Recipes another home has shared; the body names them. */
+    recipesShared: {
+      EN: { one: "{home} shared {count} recipe with you", other: "{home} shared {count} recipes with you" },
+      DA: { one: "{home} har delt {count} opskrift med jer", other: "{home} har delt {count} opskrifter med jer" },
     },
     testBody: { EN: "Notifications are working.", DA: "Notifikationerne virker." },
     /** A cook-mode timer run out on a phone whose page was not running; the title is the

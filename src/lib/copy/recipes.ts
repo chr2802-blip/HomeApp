@@ -214,6 +214,7 @@ export const RECIPES = {
   saveChanges: { EN: "Save changes", DA: "Gem ændringer" },
 
   // The recipe's own page
+  randomAgain: { EN: "Find another", DA: "Find en anden" },
   startCooking: { EN: "Start cooking", DA: "Begynd madlavning" },
   goToLink: { EN: "Go to link", DA: "Gå til linket" },
   ingredientsHeading: { EN: "Ingredients", DA: "Ingredienser" },

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { SWITCH_TO_FIELD, switchTarget } from "@/lib/other-home";
 import { prisma } from "@/lib/prisma";
 import {
   createSession,
@@ -267,7 +268,7 @@ export async function switchHome(formData: FormData) {
 
   await prisma.user.update({ where: { id: user.id }, data: { activeHomeId: homeId } });
   revalidatePath("/", "layout");
-  redirect("/dashboard");
+  redirect(switchTarget(formData.get(SWITCH_TO_FIELD)));
 }
 
 /**

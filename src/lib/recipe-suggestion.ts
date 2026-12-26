@@ -45,6 +45,14 @@ async function pickAndStore(homeId: string, today: string, exclude?: string) {
   return recipeId;
 }
 
+/**
+ * A recipe at random for the "Random recipe" tile, by the same rule "Find new" picks by —
+ * and nothing is written: it is something to look at, not a dinner decided.
+ */
+export async function randomRecipeId(homeId: string, exclude?: string): Promise<string | null> {
+  return pickFrom(await eligibleRecipeIds(homeId), exclude) ?? null;
+}
+
 type RecipeFace = { id: string; title: string; description: string | null; photoId: string | null };
 const RECIPE_FACE = { id: true, title: true, description: true, photoId: true } as const;
 

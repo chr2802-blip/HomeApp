@@ -326,6 +326,18 @@ describe("what counts as overdue", () => {
     expect((await getSystemStats()).totals.tasks).toBe(1);
   });
 
+  it("counts the people who are told, not the phones they are told on", async () => {
+    const { home, member } = await createHomeWithMembers();
+    for (const n of [1, 2, 3])
+      await prisma.pushSubscription.create({
+        data: { userId: member.id, endpoint: `https://push.example/${n}`, p256dh: "k", auth: "a" },
+      });
+
+    const status = await getHomeReminderStatus(home.id);
+    expect(status.subscriptions).toBe(1);
+    expect(status.subscriptions).toBeLessThanOrEqual(status.memberCount);
+  });
+
   it("keeps a finished one-off out of what is coming next", async () => {
     const { home, member } = await createHomeWithMembers();
     await createTask({

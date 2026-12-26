@@ -63,7 +63,8 @@ async function sendDueReminders() {
       // past — so without this it would be reminded about every day, for ever.
       ...UNFINISHED,
       // A home on holiday hears nothing until the day it is home again.
-      home: notAwayOn(todayInZone(now)),
+      // Nor one that has switched its tasks off: they are hidden, and so are quiet.
+      home: { ...notAwayOn(todayInZone(now)), NOT: { hiddenModules: { has: "tasks" } } },
     },
   });
 

@@ -10,6 +10,7 @@
  */
 export const SETTINGS_TABS = [
   { href: "/settings", key: "home" },
+  { href: "/settings/modules", key: "modules" },
   { href: "/settings/members", key: "members" },
   { href: "/settings/categories", key: "categories" },
   { href: "/settings/done", key: "done" },

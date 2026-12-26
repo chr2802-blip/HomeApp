@@ -256,7 +256,13 @@ async function pageFromNetworkThenCache(request, url) {
     return response;
   } catch {
     const kept = await cache.match(pageKey(url));
-    return kept ?? (await offlinePage());
+    if (kept) return kept;
+    // A home with one list is sent past the overview, so there is none kept: the list is.
+    if (url.pathname === "/lists") {
+      const lists = (await cache.keys()).filter((key) => /^\/lists\/[^/]+$/.test(new URL(key.url).pathname));
+      if (lists.length === 1) return Response.redirect(lists[0].url, 302);
+    }
+    return offlinePage();
   }
 }
 

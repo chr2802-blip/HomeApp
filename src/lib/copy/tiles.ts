@@ -6,6 +6,10 @@ export const TILES = {
   kindSleep: { EN: "Start sleep", DA: "Start søvn" },
   kindFeed: { EN: "Start breastfeed", DA: "Start amning" },
   kindRecipe: { EN: "Create recipe", DA: "Opret opskrift" },
+  kindRandom: { EN: "Random recipe", DA: "Tilfældig opskrift" },
+  kindCook: { EN: "What can we cook?", DA: "Hvad kan vi lave?" },
+  kindPlan: { EN: "Meal plan", DA: "Madplan" },
+  kindTask: { EN: "New task", DA: "Ny opgave" },
   kindKnit: { EN: "Knitting counter", DA: "Strikketæller" },
 
   // On the tiles themselves.
@@ -36,6 +40,17 @@ export const TILES = {
   knitNothing: { EN: "nothing on the needles", DA: "intet på pindene" },
   knitOpen: { EN: "Open", DA: "Åbn" },
   knitOneMore: { EN: "Count one more on {name}", DA: "Tæl én mere på {name}" },
+  randomLabel: { EN: "Recipe", DA: "Opskrift" },
+  randomGo: { EN: "Surprise", DA: "Overrask" },
+  randomHint: { EN: "a random one", DA: "en tilfældig" },
+  cookLabel: { EN: "Cook", DA: "Lav mad" },
+  cookGo: { EN: "Get ideas", DA: "Få idéer" },
+  cookHint: { EN: "from the pantry", DA: "ud fra forrådet" },
+  planLabel: { EN: "Meal plan", DA: "Madplan" },
+  planOf: { EN: "{planned}/{days}", DA: "{planned}/{days}" },
+  planHint: { EN: "days planned", DA: "dage planlagt" },
+  taskLabel: { EN: "Task", DA: "Opgave" },
+  taskHint: { EN: "a new job", DA: "en ny opgave" },
   newRecipe: { EN: "New recipe", DA: "Ny opskrift" },
   newRecipeHint: { EN: "by hand or a link", DA: "selv eller link" },
   listOpen: {

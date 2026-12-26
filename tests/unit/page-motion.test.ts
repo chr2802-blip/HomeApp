@@ -7,7 +7,7 @@ import { followFinger, letsGoBack, sidewaysIntent, startsAtEdge, swipeIntent } f
 // The app's own tabs and sections, written out here so a reorder of the bar is a choice
 // this test is told about.
 const TABS = [["/dashboard"], ["/recipes", "/meals"], ["/lists", "/pantry"], ["/tasks"]];
-const SETTINGS = ["/settings", "/settings/members", "/settings/categories", "/settings/done", "/settings/status"];
+const SETTINGS = ["/settings", "/settings/modules", "/settings/members", "/settings/categories", "/settings/done", "/settings/status"];
 const SECTIONS = [["/recipes", "/meals"], ["/lists", "/pantry"], SETTINGS];
 const motion = (from: string, to: string) => pageMotion(from, to, TABS, SECTIONS);
 

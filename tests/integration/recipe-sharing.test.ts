@@ -3,6 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const sendPushToUsers = vi.hoisted(() => vi.fn(async () => 1));
 vi.mock("@/lib/push", () => ({ sendPushToUsers }));
 
+// `after` needs a request to run after; here a test runs what it was handed itself.
+const deferred = vi.hoisted(() => [] as (() => unknown)[]);
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => unknown) => void deferred.push(task),
+}));
+
 import { prisma } from "@/lib/prisma";
 import { fileSharedRecipe, removeSharedRecipe, shareRecipes } from "@/app/actions/recipe-sharing";
 import {
@@ -49,6 +56,7 @@ let recipe: Awaited<ReturnType<typeof createRecipe>>;
 
 beforeEach(async () => {
   sendPushToUsers.mockClear();
+  deferred.length = 0;
   ours = await createHomeWithMembers();
   theirs = await createHomeWithMembers();
   recipe = await createRecipe({ homeId: ours.home.id, createdById: ours.member.id, title: "Lasagne" });
@@ -62,6 +70,72 @@ const shares = async () =>
 
 const titlesIn = async (homeId: string) =>
   (await recipeReach(homeId).findMany({ orderBy: { title: "asc" } })).map((found) => found.title);
+
+describe("telling the homes a recipe was shared with", () => {
+  const pushes = async () => {
+    await Promise.all(deferred.splice(0).map((task) => task()));
+    const calls = sendPushToUsers.mock.calls as unknown as [string[], { title: string; body: string; url: string }][];
+    return calls.map(([to, payload]) => ({ to: [...to].sort(), ...payload }));
+  };
+  const everybody = (home: typeof theirs) => [home.admin.id, home.member.id].sort();
+
+  it("tells everybody there, in that home's language, where to find it", async () => {
+    await prisma.home.update({ where: { id: theirs.home.id }, data: { language: "DA" } });
+    await signIn(ours.member);
+    await submit(shareRecipes, { recipeIds: [recipe.id], shareHomes: [theirs.home.id] });
+
+    expect(sendPushToUsers).not.toHaveBeenCalled();
+    expect(await pushes()).toEqual([
+      {
+        to: everybody(theirs),
+        title: `${ours.home.name} har delt 1 opskrift med jer`,
+        body: "Lasagne",
+        url: `/recipes/${recipe.id}?home=${theirs.home.id}`,
+      },
+    ]);
+  });
+
+  it("says several in one notification, and only what is new to that home", async () => {
+    const soup = await createRecipe({ homeId: ours.home.id, createdById: ours.member.id, title: "Soup" });
+    const third = await createHomeWithMembers();
+    await share();
+    await signIn(ours.member);
+    await submit(shareRecipes, { recipeIds: [recipe.id, soup.id], shareHomes: [theirs.home.id, third.home.id] });
+
+    const sent = await pushes();
+    expect(sent.find((push) => push.to.includes(theirs.member.id))).toMatchObject({ body: "Soup" });
+    expect(sent.find((push) => push.to.includes(third.member.id))).toMatchObject({
+      title: `${ours.home.name} shared 2 recipes with you`,
+      body: "Lasagne and Soup",
+      url: `/recipes?home=${third.home.id}`,
+    });
+
+    // Saved again with nothing new, nobody hears a thing.
+    sendPushToUsers.mockClear();
+    await submit(shareRecipes, { recipeIds: [recipe.id, soup.id], shareHomes: [theirs.home.id, third.home.id] });
+    expect(await pushes()).toEqual([]);
+  });
+
+  it("does not tell whoever shared it, nor a home with its recipes switched off", async () => {
+    const quiet = await createHomeWithMembers();
+    await prisma.home.update({ where: { id: quiet.home.id }, data: { hiddenModules: ["food"] } });
+    await joinHome({ userId: ours.member.id, homeId: theirs.home.id });
+    await signIn(ours.member);
+    await submit(shareRecipes, { recipeIds: [recipe.id], shareHomes: [theirs.home.id, quiet.home.id] });
+    expect((await pushes()).map((push) => push.to)).toEqual([everybody(theirs)]);
+  });
+
+  it("shares all the same when nobody can be reached", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    sendPushToUsers.mockRejectedValueOnce(new Error("push service down"));
+    await signIn(ours.member);
+    await submit(shareRecipes, { recipeIds: [recipe.id], shareHomes: [theirs.home.id] });
+    await pushes();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("recipe_share_push_failed"));
+    expect(await shares()).toHaveLength(1);
+    log.mockRestore();
+  });
+});
 
 describe("shareRecipes", () => {
   it("shows many recipes in many homes, once each, from any member", async () => {

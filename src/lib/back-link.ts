@@ -9,6 +9,12 @@ import { TAB_PATHS_BY_KEY } from "./nav-tabs";
 const ROOTS = new Set(Object.values(TAB_PATHS_BY_KEY).flatMap(({ href, also = [] }) => [href, ...also]));
 
 /**
+ * On the lists' address: come to by the back arrow. A home with one list and no pantry is
+ * sent straight into that list, and an arrow leading there would lead nowhere.
+ */
+export const LISTS_UP_PARAM = "up";
+
+/**
  * Where the header's back arrow leads when there is no page of the app behind this one to
  * step back to (opened from a push, a shared link or a fresh start of the installed app):
  * one segment up the URL, so the target is the same however the page was reached. `null`

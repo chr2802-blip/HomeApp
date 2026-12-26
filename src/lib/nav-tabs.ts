@@ -43,16 +43,23 @@ function isPinnable(value: unknown): value is PinnableTab {
  * The pins as stored, made into exactly `PIN_SLOTS` distinct tabs: anything unknown or
  * repeated is dropped, and a short list is filled from the defaults. So an account that
  * never chose, and one holding a tab the app no longer has, both read sensibly.
+ *
+ * `available` is what the home on screen has switched on: a pin it has off gives its place
+ * to another tab while that home is open, and a home with fewer than `PIN_SLOTS` on has
+ * fewer pins.
  */
-export function readPins(stored: readonly unknown[] | null | undefined): PinnableTab[] {
+export function readPins(
+  stored: readonly unknown[] | null | undefined,
+  available: readonly string[] = PINNABLE_TABS,
+): PinnableTab[] {
   const pins: PinnableTab[] = [];
   for (const value of stored ?? []) {
     if (pins.length === PIN_SLOTS) break;
-    if (isPinnable(value) && !pins.includes(value)) pins.push(value);
+    if (isPinnable(value) && available.includes(value) && !pins.includes(value)) pins.push(value);
   }
   for (const fallback of [...DEFAULT_PINS, ...PINNABLE_TABS]) {
     if (pins.length === PIN_SLOTS) break;
-    if (!pins.includes(fallback)) pins.push(fallback);
+    if (available.includes(fallback) && !pins.includes(fallback)) pins.push(fallback);
   }
   return pins;
 }

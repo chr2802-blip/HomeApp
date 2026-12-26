@@ -39,7 +39,7 @@ export const READ_TIMEOUT_MS = 240_000;
 export const READ_MAX_RETRIES = 0;
 
 /** The typical wait, for `AiOverlay`'s pacing — not a ceiling. */
-export const KNIT_READ_SECONDS = 45;
+export const KNIT_READ_SECONDS = 12;
 
 /**
  * The API takes a request of 32 MB, and base64 makes the PDF a third larger. A pattern
