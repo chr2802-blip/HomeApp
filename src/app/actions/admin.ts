@@ -240,7 +240,12 @@ export async function deleteHome(formData: FormData) {
   const homeId = String(formData.get("homeId") ?? "");
 
   // Its members keep their accounts and their other homes; what goes is this household.
-  await prisma.home.delete({ where: { id: homeId } });
+  // The headings it filed other homes' shared recipes under go first: those recipes stay,
+  // and a pairing left pointing at a deleted heading would refuse the whole delete.
+  await prisma.$transaction([
+    prisma.recipeCategoryLink.deleteMany({ where: { category: { homeId } } }),
+    prisma.home.delete({ where: { id: homeId } }),
+  ]);
   revalidatePath("/", "layout");
   revalidatePath("/admin/homes");
   revalidatePath("/homes");

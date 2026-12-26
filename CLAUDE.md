@@ -844,7 +844,7 @@ takes the sheet with it a moment after it opened. Draw the sheet beside `ItemMen
 Holding a card (`useLongPress`, `src/components/use-long-press.ts`) starts choosing with
 it, and is the only way in — "Choose several" in the three dots was removed by the
 household's choice (2026-12-07); then a tap adds or removes one. `RecipeSelectionBar` floats above the tab bar with Delete,
-Categories, Add to list and Cancel, and `data-choosing` stands the page's "+" down while
+Categories, Add to list, Share and Cancel, and `data-choosing` stands the page's "+" down while
 it is there. Filing only ever **adds** headings (`addRecipesToCategories`), so no recipe
 can end up under none; deleting asks first (`deleteRecipes`); a list gets each recipe once
 through `writeRecipesToList` (`addRecipesIngredients`), pantry and all. Every action
@@ -857,6 +857,31 @@ Their sheets are drawn once by `RecipeDirectory`, not per card and never inside 
 (`RecipeRatingSheet`, `RecipeAddToListSheet`; `AddToListMenu` takes `open` for a sheet with
 no trigger of its own). The multiplier changes only what the pantry gives up, never the
 list's text, so a test of it asks the pantry.
+
+### A recipe lives in one home and can be shown in others
+
+`RecipeShare` is one row per recipe per home it is shared **with**; the recipe itself stays
+in `Recipe.homeId`. **Nothing is copied**, which is why an edit is seen everywhere at once
+and why the ratings are everybody's together. `src/lib/recipe-sharing.ts` is the one place
+that crosses homes for it.
+
+- **What a home *has* is `recipeReach(homeId)`; what it *owns* is `homeDb(homeId).recipe`.**
+  Pages, the meal plan, "add to list", the pantry's "what can we cook" and the timers read
+  through the first (reads only, a write throws); editing, deleting, preparing the steps and
+  resetting ratings stay with the second, or `recipeInScope`. A new reader that uses `homeDb`
+  simply never shows a shared recipe. By id across somebody's homes it is `readableRecipe`.
+- **`RecipeCategoryLink` holds every home's headings for a recipe**, so anything reading or
+  clearing them says whose: `category: { homeId }`. A shared recipe always stands under
+  "Shared with us" and may be filed under the home's own headings as well, or none.
+- **A share ends only through `endShares`**, from either side: it takes that home's headings,
+  planned days and list notes on the recipe along, and never touches a home's own recipe.
+  `deleteHome` clears the home's headings on others' recipes first, because
+  `RecipeCategoryLink.categoryId` is `NoAction` and those recipes stay.
+- **Any member shares, with any home on the installation** (the household's choice), and only
+  the home it lives in: a recipe shared with you is not shared on. Nobody is asked at the
+  other end; they press Remove. So the share sheet shows every home's name and colour, and
+  nothing else about it. Which homes have a recipe is shown only to its own.
+- A shared recipe's picture is served to the homes it is shared with (`/api/photos/<id>`).
 
 ### A recipe's rating is every rating ever given, averaged
 
@@ -877,7 +902,7 @@ the hearts always inserts, never updates.
   person's own newest rating, not the average.
 - The card's meta line is **time · ♥ average**. It used to say "Includes a video"; that went.
 - Hearts are the home's `--accent`, never red: red means "about to be deleted".
-- **A home's admins can reset a recipe's ratings** — every row, everybody's — from the
+- **The admins of the home a recipe lives in can reset its ratings** — every row, everybody's — from the
   rating sheet (`resetRecipeRatings`). It is gated by `assertHomeAdmin` on the recipe's own
   home, never `requireAdmin`. The confirmation is asked inside the sheet rather than in a
   second sheet stacked on it: two `Modal`s each push a history entry and listen for
@@ -1648,7 +1673,7 @@ dashboard and `/meals` agree because they are reading the same one.
 - "Find new" replaces `recipeId` for today, prefers a recipe other than the one showing, and
   revalidates `/meals` alongside the dashboard.
 - A category's `excludeFromSuggestion` keeps a recipe out **only when every heading it is
-  filed under has it** (`isSuggestible` / `SUGGESTIBLE` in `src/lib/meal-suggestions.ts`,
+  filed under has it** (`isSuggestible` / `suggestibleIn` in `src/lib/meal-suggestions.ts`,
   one rule for "Find new", the meal plan's suggestions *and* its whole picker). "Baby food"
   alone is never offered; "Baby food" and "Dinner" is. The picker still shows such a recipe
   on a day that already holds it, because the chosen row always survives.

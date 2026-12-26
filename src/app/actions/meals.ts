@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireHomeUser } from "@/lib/auth";
 import { homeDb } from "@/lib/home-db";
+import { recipeReach } from "@/lib/recipe-sharing";
 import { dueAtDaysFrom, dueAtOn, mealWeekStartOn, todayInZone, weekDays } from "@/lib/time";
 import { PLAN_FIELD, PLAN_OUT, leftoversDay } from "@/lib/meals";
 import { readTimes, TIMES_FIELD } from "@/lib/recipes";
@@ -79,9 +80,9 @@ export async function planMeal(_prev: ActionResult, formData: FormData): Promise
   // turned back into a recipe later starts as written.
   const times = recipeId ? readTimes(formData.get(TIMES_FIELD)) : 1;
 
-  // Asked through `homeDb`, so another household's recipe is simply not found: the check
+  // Asked through `recipeReach` (this home's and those shared with it), so another household's recipe is simply not found: the check
   // is the query rather than a comparison somebody has to remember to write.
-  if (recipeId && !(await db.recipe.findUnique({ where: { id: recipeId } }))) {
+  if (recipeId && !(await recipeReach(user.homeId).findUnique({ where: { id: recipeId } }))) {
     return fail(say(MEALS.notARecipeInHome));
   }
 

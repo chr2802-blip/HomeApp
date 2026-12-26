@@ -1,5 +1,6 @@
 import { requireHomeUser } from "@/lib/auth";
 import { homeDb } from "@/lib/home-db";
+import { recipeReach } from "@/lib/recipe-sharing";
 import { planMeal, resetMealWeek } from "@/app/actions/meals";
 import { addMealPlanIngredients } from "@/app/actions/lists";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
@@ -181,7 +182,7 @@ export default async function MealsPage({
     // up in. `ingredients` rides along for the ranking and the search box both: it is the
     // recipe's own text and not its picture, so the whole home's worth of it is a page of
     // words.
-    db.recipe.findMany({
+    recipeReach(user.homeId).findMany({
       orderBy: { title: "asc" },
       select: {
         id: true,
@@ -189,7 +190,10 @@ export default async function MealsPage({
         description: true,
         photoId: true,
         ingredients: true,
-        categories: { select: { category: { select: { excludeFromSuggestion: true } } } },
+        categories: {
+          where: { category: { homeId: user.homeId } },
+          select: { category: { select: { excludeFromSuggestion: true } } },
+        },
       },
     }),
     // What the household has actually been cooking, most recent first. A home keeps ten

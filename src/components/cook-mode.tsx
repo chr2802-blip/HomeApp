@@ -91,9 +91,10 @@ export function CookMode({
   steps: CookStep[];
   ingredients: string[];
   prepared: boolean;
-  prepareAction: FormAction;
-  /** Saves one step corrected by hand (`editCookStep`). */
-  editStepAction: FormAction;
+  /** Null for a recipe another home has shared: only its own home changes it. */
+  prepareAction: FormAction | null;
+  /** Saves one step corrected by hand (`editCookStep`). Null like `prepareAction`. */
+  editStepAction: FormAction | null;
   /** How many times over this is being made — the amounts arrive already scaled; this is
    *  only for saying so, and for taking the same number back to the recipe page. */
   times: number;
@@ -451,7 +452,7 @@ export function CookMode({
             step={step}
             running={own.some((timer) => timer.step === page - 1)}
             onStartTimer={(minutes) => start(page - 1, minutes)}
-            onEdit={() => setEditing(page - 1)}
+            onEdit={editStepAction && (() => setEditing(page - 1))}
             language={language}
           />
         )}
@@ -470,15 +471,17 @@ export function CookMode({
         </Button>
       </footer>
 
-      <StepEditor
-        index={editing}
-        step={editing === null ? undefined : steps[editing]}
-        ingredients={ingredients}
-        recipeId={recipeId}
-        action={editStepAction}
-        onClose={() => setEditing(null)}
-        language={language}
-      />
+      {editStepAction && (
+        <StepEditor
+          index={editing}
+          step={editing === null ? undefined : steps[editing]}
+          ingredients={ingredients}
+          recipeId={recipeId}
+          action={editStepAction}
+          onClose={() => setEditing(null)}
+          language={language}
+        />
+      )}
 
       <CookPicker
         open={picking}
@@ -512,7 +515,7 @@ function MiseEnPlace({
   servings: number | null;
   prepared: boolean;
   recipeId: string;
-  prepareAction: FormAction;
+  prepareAction: FormAction | null;
   hasSteps: boolean;
   language: HomeLanguage;
 }) {
@@ -544,7 +547,7 @@ function MiseEnPlace({
         </ul>
       )}
 
-      {hasSteps && (
+      {hasSteps && prepareAction && (
         <PrepareOffer
           recipeId={recipeId}
           action={prepareAction}
@@ -611,7 +614,8 @@ function StepPage({
   step: CookStep;
   running: boolean;
   onStartTimer: (minutes: number) => void;
-  onEdit: () => void;
+  /** Null where the recipe is not this home's to correct. */
+  onEdit: (() => void) | null;
   language: HomeLanguage;
 }) {
   const say = sayIn(language);
@@ -620,16 +624,18 @@ function StepPage({
     <div className="mx-auto max-w-xl">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-[var(--accent)]">{say(RECIPES.stepNumber, { number })}</p>
-        <button
-          type="button"
-          onClick={onEdit}
-          className="press-button -my-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-        >
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {say(RECIPES.editStep)}
-        </button>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="press-button -my-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          >
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {say(RECIPES.editStep)}
+          </button>
+        )}
       </div>
       <p className="mt-3 text-xl leading-relaxed break-words">{step.text}</p>
 

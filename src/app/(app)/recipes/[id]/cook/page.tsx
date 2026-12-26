@@ -4,6 +4,7 @@ import { editCookStep, prepareRecipeSteps } from "@/app/actions/recipes";
 import { requireHomeUser } from "@/lib/auth";
 import { cookSteps, isPrepared } from "@/lib/cook";
 import { homeDb } from "@/lib/home-db";
+import { recipeReach } from "@/lib/recipe-sharing";
 import { todayInZone } from "@/lib/time";
 import { ingredientLines, readTimes, TIMES_PARAM } from "@/lib/recipes";
 import { scaleIngredient } from "@/lib/ingredient-line";
@@ -35,14 +36,15 @@ export default async function CookPage({
   const asked = (await searchParams)[TIMES_PARAM];
   const user = await requireHomeUser();
 
-  // Scoped to the caller's home, so another home's id simply finds nothing —
+  // Scoped to the caller's home and what is shared with it, so another home's id simply finds nothing —
   // indistinguishable from a record that never existed, which is the point.
   const db = homeDb(user.homeId);
-  const recipe = await db.recipe.findUnique({
+  const reach = recipeReach(user.homeId);
+  const recipe = await reach.findUnique({
     where: { id },
     // `photoId` and not the photo: a picture is served from /api/photos, never carried
     // through a page. Nothing here shows one anyway — the dish is what is on the hob.
-    select: { id: true, title: true, ingredients: true, instructions: true, cookSteps: true, servings: true },
+    select: { id: true, homeId: true, title: true, ingredients: true, instructions: true, cookSteps: true, servings: true },
   });
   if (!recipe) notFound();
 
@@ -50,7 +52,7 @@ export default async function CookPage({
   // because the second dish is usually the one that goes with it. Titles only — a
   // household's recipes are dozens, not thousands, and the picker filters as typed.
   const [recipes, tonight] = await Promise.all([
-    db.recipe.findMany({ select: { id: true, title: true }, orderBy: { title: "asc" } }),
+    reach.findMany({ select: { id: true, title: true }, orderBy: { title: "asc" } }),
     db.mealPlan.findUnique({
       where: { homeId_date: { homeId: user.homeId, date: todayInZone() } },
       select: { recipeId: true },
@@ -78,8 +80,9 @@ export default async function CookPage({
       times={times}
       servings={recipe.servings}
       prepared={isPrepared(recipe)}
-      prepareAction={prepareRecipeSteps}
-      editStepAction={editCookStep}
+      // A recipe shared with this home is corrected by the home it lives in.
+      prepareAction={recipe.homeId === user.homeId ? prepareRecipeSteps : null}
+      editStepAction={recipe.homeId === user.homeId ? editCookStep : null}
       recipes={recipes}
       tonightId={tonight?.recipeId ?? null}
     />

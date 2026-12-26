@@ -21,12 +21,19 @@ import { addRecipeIngredients } from "@/app/actions/lists";
 import { RecipeSelectionBar } from "@/components/recipe-selection-bar";
 import { MenuItem } from "@/components/context-menu";
 import type { ListChoice } from "@/components/add-to-list-menu";
+import { RecipeShareSheet } from "@/components/recipe-share-sheet";
+import { sharedRecipeMenu, SharedRecipeFields } from "@/components/shared-recipe";
+import type { ShareTarget } from "@/lib/recipe-sharing";
 import { useLongPress } from "@/components/use-long-press";
 import { tick } from "@/lib/haptics";
 
 export type RecipeSummary = {
   id: string;
   title: string;
+  /** The home that shared it, by name; null for this home's own. */
+  from: string | null;
+  /** The homes this home shares it with. Empty for one shared with us. */
+  sharedWith: string[];
   /** Every heading it is filed under. A recipe under two appears under both. */
   categoryIds: string[];
   /** The recipe's picture, if it has one. Only the id: the card fetches the thumbnail. */
@@ -50,6 +57,10 @@ export type RecipeSummary = {
 export type RecipeCategorySummary = { id: string; name: string };
 
 const ALL = "all";
+/** The heading every recipe from another home stands under, filed elsewhere or not. */
+const SHARED = "shared";
+
+type SheetKind = "rate" | "add" | "plan" | "share";
 
 type TimeFilter = "all" | "quick" | "slow";
 
@@ -81,11 +92,14 @@ function matchesTimeFilter(totalTimeMinutes: number | null, filter: TimeFilter):
 export function RecipeDirectory({
   recipes,
   categories,
+  homes,
   lists,
   canReset,
 }: {
   recipes: RecipeSummary[];
   categories: RecipeCategorySummary[];
+  /** The other homes a recipe can be shared with. */
+  homes: ShareTarget[];
   /** The lists that track amounts, for putting chosen recipes on one. */
   lists: ListChoice[];
   /** Whether this person runs the home, and so may clear a recipe's ratings. */
@@ -102,8 +116,8 @@ export function RecipeDirectory({
   // two controls, drawn here once rather than per card because a menu entry cannot own
   // a sheet. `recipe` outlives `open` so the sheet keeps its contents while it closes;
   // `opening` counts openings, so the multiplier starts at 1× every time.
-  const [sheet, setSheet] = useState<{ kind: "rate" | "add" | "plan"; recipe: RecipeSummary; open: boolean; opening: number } | null>(null);
-  const openSheet = (kind: "rate" | "add" | "plan", recipe: RecipeSummary) =>
+  const [sheet, setSheet] = useState<{ kind: SheetKind; recipe: RecipeSummary; open: boolean; opening: number } | null>(null);
+  const openSheet = (kind: SheetKind, recipe: RecipeSummary) =>
     setSheet((current) => ({ kind, recipe, open: true, opening: (current?.opening ?? 0) + 1 }));
   const closeSheet = () => setSheet((current) => current && { ...current, open: false });
   const language = useLanguage();
@@ -115,7 +129,7 @@ export function RecipeDirectory({
     const inCategory =
       categoryId === ALL
         ? recipes
-        : recipes.filter((recipe) => recipe.categoryIds.includes(categoryId));
+        : recipes.filter((recipe) => isUnder(recipe, categoryId));
     const inTime = inCategory.filter((recipe) =>
       matchesTimeFilter(recipe.totalTimeMinutes, timeFilter),
     );
@@ -135,11 +149,15 @@ export function RecipeDirectory({
   // letting it carry more than one — except while a filter is on, where the chosen
   // heading is the only one the reader asked about and seeing the recipe again under
   // its other ones would read as the filter having been ignored.
-  const groups = categories
+  // "Shared with us" comes first: it is where a recipe somebody just sent turns up.
+  const sharedCount = recipes.filter((recipe) => recipe.from !== null).length;
+  const headings =
+    sharedCount > 0 ? [{ id: SHARED, name: say(RECIPES.sharedWithUs) }, ...categories] : categories;
+  const groups = headings
     .filter((category) => categoryId === ALL || category.id === categoryId)
     .map((category) => ({
       category,
-      recipes: matches.filter((recipe) => recipe.categoryIds.includes(category.id)),
+      recipes: matches.filter((recipe) => isUnder(recipe, category.id)),
     }))
     .filter((group) => group.recipes.length > 0);
 
@@ -153,12 +171,14 @@ export function RecipeDirectory({
 
   // One recipe counts once under every heading it is filed under, so the numbers on
   // the filters match what pressing them shows rather than adding up to the total.
-  const counts = new Map(categories.map((category) => [category.id, 0]));
+  const counts = new Map(headings.map((heading) => [heading.id, 0]));
   for (const recipe of recipes) {
     for (const id of recipe.categoryIds) {
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
   }
+
+  if (sharedCount > 0) counts.set(SHARED, sharedCount);
 
   // Drawn only once something in the home actually has a time to filter by — a row of
   // chips that always turns up empty is a row not worth being offered.
@@ -177,6 +197,9 @@ export function RecipeDirectory({
       <PhotoCover photoId={recipe.photoId} alt="" />
       <div className="p-3 sm:p-5">
         <p className="pr-7 font-medium sm:pr-9">{recipe.title}</p>
+        {recipe.from !== null && (
+          <p className="mt-0.5 truncate text-xs text-slate-500">{say(RECIPES.sharedFrom, { home: recipe.from })}</p>
+        )}
         {recipe.description && (
           <p className="mt-1 line-clamp-2 text-sm text-slate-600">
             {recipe.description}
@@ -262,7 +285,7 @@ export function RecipeDirectory({
           onClick={() => setCategoryId(ALL)}
           language={language}
         />
-        {categories.map((category) => (
+        {headings.map((category) => (
           <FilterChip
             key={category.id}
             label={category.name}
@@ -389,12 +412,19 @@ export function RecipeDirectory({
                         name="recipeId"
                         id={recipe.id}
                         label={recipe.title}
-                        editTitle={say(RECIPES.editRecipe)}
-                        editAction={updateRecipe}
-                        editOverlay={recipeSaveOverlay(language, recipe)}
                         extraFields={<input type="hidden" name={STAY_FIELD} value="1" />}
-                        deleteAction={deleteRecipe}
-                        deleteMessage={say(RECIPES.deleteRecipeMessage, { title: recipe.title })}
+                        {...(recipe.from === null
+                          ? {
+                              editTitle: say(RECIPES.editRecipe),
+                              editAction: updateRecipe,
+                              editOverlay: recipeSaveOverlay(language, recipe),
+                              deleteAction: deleteRecipe,
+                              deleteMessage: [
+                                say(RECIPES.deleteRecipeMessage, { title: recipe.title }),
+                                ...(recipe.sharedWith.length > 0 ? [say(RECIPES.bulkDeleteSharedToo)] : []),
+                              ].join(" "),
+                            }
+                          : sharedRecipeMenu(language, { title: recipe.title, from: recipe.from }))}
                         extraItems={
                           <>
                             <MenuItem icon="heart" onSelect={() => openSheet("rate", recipe)}>
@@ -406,11 +436,25 @@ export function RecipeDirectory({
                               </MenuItem>
                             )}
                             <AddToMealPlanMenuItem onSelect={() => openSheet("plan", recipe)} />
+                            {recipe.from === null && (
+                              <MenuItem icon="share" onSelect={() => openSheet("share", recipe)}>
+                                {say(RECIPES.share)}
+                              </MenuItem>
+                            )}
                           </>
                         }
                         className="absolute top-2 right-2 bg-white/80 backdrop-blur-sm"
                       >
-                        <RecipeFields recipe={recipe} categories={categories} language={language} />
+                        {recipe.from === null ? (
+                          <RecipeFields recipe={recipe} categories={categories} language={language} />
+                        ) : (
+                          <SharedRecipeFields
+                            from={recipe.from}
+                            categories={categories}
+                            selected={recipe.categoryIds}
+                            language={language}
+                          />
+                        )}
                       </ItemMenu>
                     )}
                   </Card>
@@ -425,8 +469,9 @@ export function RecipeDirectory({
         // While choosing, the bar takes the place the page's "+" would float in once the
         // tab bar has scrolled away — `data-choosing` stands the "+" down (globals.css).
         <RecipeSelectionBar
-          chosen={[...chosen]}
+          chosen={recipes.filter((recipe) => chosen.has(recipe.id))}
           categories={categories}
+          homes={homes}
           lists={lists}
           onDone={() => setChosen(null)}
         />
@@ -440,7 +485,7 @@ export function RecipeDirectory({
           average={sheet.recipe.rating?.average ?? null}
           count={sheet.recipe.rating?.count ?? 0}
           lastHearts={sheet.recipe.lastHearts}
-          canReset={canReset}
+          canReset={canReset && sheet.recipe.from === null}
         />
       )}
       {sheet && (
@@ -462,8 +507,22 @@ export function RecipeDirectory({
           onClose={closeSheet}
         />
       )}
+      {sheet && (
+        <RecipeShareSheet
+          key={`share-${sheet.opening}`}
+          recipes={[sheet.recipe]}
+          homes={homes}
+          open={sheet.open && sheet.kind === "share"}
+          onClose={closeSheet}
+        />
+      )}
     </>
   );
+}
+
+/** Whether a recipe stands under a heading — one of the home's, or "Shared with us". */
+function isUnder(recipe: RecipeSummary, headingId: string) {
+  return headingId === SHARED ? recipe.from !== null : recipe.categoryIds.includes(headingId);
 }
 
 /**

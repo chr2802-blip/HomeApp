@@ -183,7 +183,7 @@ export async function isSignedByQstash(signature: string | null, body: string): 
  * Sends the push for a timer that has run out. Read with no session, so the recipe's
  * title and its home's language come from the rows; `prisma` directly, because the only
  * identity here is the one the message carries, and the question asked of it is whether
- * that person still belongs to the recipe's home — somebody removed from the household
+ * that person still belongs to a home that has the recipe — its own, or one it is shared with — somebody removed from the household
  * mid-dinner is not told about its pasta.
  *
  * Answers how many devices it reached, zero where it chose not to send at all.
@@ -194,21 +194,22 @@ export async function ringTimer(timer: TimerPush, now: number): Promise<number> 
   // Plain prisma on purpose: QStash calls this with no session, so there is no home to
   // scope by until the recipe names one; whether the person still belongs to it is
   // asked of that home below.
+  const home = {
+    select: {
+      language: true,
+      members: { where: { userId: timer.userId }, select: { userId: true } },
+    },
+  } as const;
   const recipe = await prisma.recipe.findUnique({
     where: { id: timer.recipeId },
-    select: {
-      title: true,
-      home: {
-        select: {
-          language: true,
-          members: { where: { userId: timer.userId }, select: { userId: true } },
-        },
-      },
-    },
+    select: { title: true, home, shares: { select: { home } } },
   });
-  if (!recipe || recipe.home.members.length === 0) return 0;
+  const theirs = [recipe?.home, ...(recipe?.shares.map((share) => share.home) ?? [])].find(
+    (candidate) => candidate && candidate.members.length > 0,
+  );
+  if (!recipe || !theirs) return 0;
 
-  const say = sayIn(recipe.home.language);
+  const say = sayIn(theirs.language);
   const query = timer.times !== 1 ? `?${TIMES_PARAM}=${timer.times}` : "";
   return sendPushToUsers([timer.userId], {
     title: recipe.title,

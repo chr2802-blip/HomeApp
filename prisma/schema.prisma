@@ -100,6 +100,8 @@ model Home {
   tasks            Task[]
   taskCompletions  TaskCompletion[]
   recipes          Recipe[]
+  /// Recipes another home has shared with this one — see RecipeShare.
+  sharedRecipes    RecipeShare[]
   recipeCategories RecipeCategory[]
   /// The weeks this household cleared a list in — see ClearedWeek.
   clearedWeeks     ClearedWeek[]
@@ -613,14 +615,18 @@ model Recipe {
   home       Home                 @relation(fields: [homeId], references: [id], onDelete: Cascade)
   createdBy  User                 @relation(fields: [createdById], references: [id], onDelete: Cascade)
   photo      Photo?               @relation(fields: [photoId], references: [id], onDelete: SetNull)
-  /// Every heading this recipe is filed under; at least one, often more.
+  /// Every heading this recipe is filed under; at least one of its own home's, often more.
+  /// A home it is shared with files it under *its* headings with rows of its own here, so
+  /// anything reading them says which home's it means (`category: { homeId }`).
   categories RecipeCategoryLink[]
   /// The list items this recipe's ingredients have been added to.
   listItems  ListItemSource[]
   /// The days a household has planned to cook this on (see MealPlan).
   mealPlans  MealPlan[]
-  /// Every time somebody has rated it (RecipeRating).
+  /// Every time somebody has rated it, in any home that has it (RecipeRating).
   ratings    RecipeRating[]
+  /// The other homes this recipe is shared with (RecipeShare).
+  shares     RecipeShare[]
 
   @@index([homeId])
   @@index([createdById])
@@ -652,6 +658,25 @@ model RecipeRating {
 
   @@index([recipeId])
   @@index([userId])
+}
+
+/**
+ * A recipe shown in a home it does not belong to. There is still one recipe: it lives in
+ * `Recipe.homeId`, only that home edits it, and an edit is seen everywhere at once because
+ * nothing was copied. `homeId` here is the home it is shared *with*, never its own. Read
+ * through `src/lib/recipe-sharing.ts`, and ended only by `endShares` there, which takes
+ * what the home had hung on the recipe along with it.
+ */
+model RecipeShare {
+  recipeId  String
+  homeId    String
+  createdAt DateTime @default(now())
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  home   Home   @relation(fields: [homeId], references: [id], onDelete: Cascade)
+
+  @@id([recipeId, homeId])
+  @@index([homeId])
 }
 
 /**

@@ -51,6 +51,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return owner !== null;
   };
 
+  /*
+   * And a recipe's picture is seen wherever the recipe is: it stays filed under the home
+   * the recipe lives in, and the homes it is shared with draw the same card.
+   */
+  const isOnASharedRecipe = async (id: string) =>
+    (await prisma.recipeShare.count({
+      where: { recipe: { photoId: id }, homeId: { in: [user.homeId!, ...user.homes.map((home) => home.id)] } },
+    })) > 0;
+
   const thumb = new URL(request.url).searchParams.get("size") === "thumb";
 
   /*
@@ -60,7 +69,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
    */
   const found = await prisma.photo.findUnique({ where: { id }, select: { homeId: true } });
   if (!found) return new Response("Not found", { status: 404 });
-  if (!reachable(found.homeId) && !(await isHousematesOwnPicture(id))) {
+  if (!reachable(found.homeId) && !(await isHousematesOwnPicture(id)) && !(await isOnASharedRecipe(id))) {
     return new Response("Not found", { status: 404 });
   }
 

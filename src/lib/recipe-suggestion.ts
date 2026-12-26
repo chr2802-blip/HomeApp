@@ -1,16 +1,17 @@
 import type { HomeLanguage } from "@prisma/client";
 import { homeDb } from "./home-db";
 import { leftoversLabel } from "./meals";
-import { SUGGESTIBLE } from "./meal-suggestions";
+import { suggestibleIn } from "./meal-suggestions";
+import { recipeReach } from "./recipe-sharing";
 import { todayInZone } from "./time";
 
 /**
  * Every recipe this home may be suggested for dinner — everything except what is filed
- * only under categories an admin has excluded (`SUGGESTIBLE`, the meal plan's rule too).
+ * only under categories an admin has excluded (`suggestibleIn`, the meal plan's rule too).
  */
 async function eligibleRecipeIds(homeId: string) {
-  const recipes = await homeDb(homeId).recipe.findMany({
-    where: SUGGESTIBLE,
+  const recipes = await recipeReach(homeId).findMany({
+    where: suggestibleIn(homeId),
     select: { id: true },
   });
   return recipes.map((recipe) => recipe.id);

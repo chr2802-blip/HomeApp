@@ -27,7 +27,10 @@ export type MealSuggestion = {
  * `excludeFromSuggestion`: "Baby food" alone is never dinner, but a dish filed under
  * "Baby food" and "Dinner" is somebody saying it is both. A recipe always has at least
  * one heading; one with none (which the actions refuse) is offered rather than hidden.
- * `SUGGESTIBLE` is the same sentence as a `where` clause.
+ * `suggestibleIn` is the same sentence as a `where` clause.
+ *
+ * The headings are the asking home's own: a shared recipe also carries the ones its other
+ * homes filed it under, and what they keep out of their dinners is not this home's choice.
  */
 export function isSuggestible(recipe: {
   categories: { category: { excludeFromSuggestion: boolean } }[];
@@ -38,13 +41,13 @@ export function isSuggestible(recipe: {
   );
 }
 
-/** `isSuggestible` as a Prisma `where` on a recipe. */
-export const SUGGESTIBLE = {
+/** `isSuggestible` as a Prisma `where` on a recipe, asked of one home's headings. */
+export const suggestibleIn = (homeId: string) => ({
   OR: [
-    { categories: { some: { category: { excludeFromSuggestion: false } } } },
-    { categories: { none: {} } },
+    { categories: { some: { category: { homeId, excludeFromSuggestion: false } } } },
+    { categories: { none: { category: { homeId } } } },
   ],
-};
+});
 
 /** How many suggestions a day is offered. Three is a choice; ten is a second recipes page. */
 export const SUGGESTION_COUNT = 3;

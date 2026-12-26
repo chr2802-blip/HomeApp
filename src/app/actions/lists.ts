@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { requireHomeUser } from "@/lib/auth";
 import { assertHomeAccess } from "@/lib/access";
 import { homeDb } from "@/lib/home-db";
+import { readableRecipe, recipeReach } from "@/lib/recipe-sharing";
 import { homeScoped } from "@/lib/scoped";
 import { announceListsChanged } from "@/lib/realtime";
 import { readForm, requiredText } from "@/lib/form";
@@ -71,13 +72,6 @@ function listChanged(list: ChangedList) {
 
 // eslint-disable-next-line no-restricted-syntax -- found by id across every home the caller belongs to (not only the one on screen); homeScoped then asserts access
 const listInScope = homeScoped("List", (id) => prisma.list.findUnique({ where: { id } }));
-/**
- * The recipe an ingredient run is copying from, checked the same way a list is. Both
- * ids arrive from the same press, so both are checked against the caller's homes: a
- * recipe from one household must not be able to write into another's shopping.
- */
-// eslint-disable-next-line no-restricted-syntax -- found by id across every home the caller belongs to (not only the one on screen); homeScoped then asserts access
-const recipeInScope = homeScoped("Recipe", (id) => prisma.recipe.findUnique({ where: { id } }));
 
 /** An absent amount means one, which is what a list that ignores them always sends. */
 const amount = z
@@ -650,7 +644,8 @@ export async function addRecipeIngredients(
 ): Promise<ActionResult | PantryDecision> {
   const user = await requireHomeUser();
   const say = sayIn(user.homeLanguage);
-  const recipe = await recipeInScope(String(formData.get("recipeId")));
+  // Both ids arrive from one press, so both are checked against the caller's homes.
+  const recipe = await readableRecipe(user, String(formData.get("recipeId")));
   const list = await listInScope(String(formData.get("listId")));
 
   if (dedupedIngredients(recipe.ingredients).size === 0) {
@@ -696,7 +691,7 @@ export async function addMealPlanIngredients(
   });
   if (plans.length === 0) return fail(say(LISTS.nothingCookedThisWeek));
 
-  const recipes = await db.recipe.findMany({
+  const recipes = await recipeReach(user.homeId).findMany({
     where: { id: { in: [...new Set(plans.map((plan) => plan.recipeId!))] } },
     select: { id: true, ingredients: true },
   });
@@ -732,7 +727,7 @@ export async function addMealPlanIngredients(
  * from their own pages.
  *
  * The ids arrive comma-joined in one field (`AddToListMenu` carries plain strings) and
- * are looked up through `homeDb`, so another home's id is simply not found; a press
+ * are looked up through `recipeReach`, so another home's id is simply not found; a press
  * naming none that are this home's is refused.
  */
 export async function addRecipesIngredients(
@@ -746,7 +741,7 @@ export async function addRecipesIngredients(
     .map((id) => id.trim())
     .filter(Boolean);
 
-  const recipes = await homeDb(user.homeId).recipe.findMany({
+  const recipes = await recipeReach(user.homeId).findMany({
     where: { id: { in: ids } },
     select: { id: true, ingredients: true },
   });

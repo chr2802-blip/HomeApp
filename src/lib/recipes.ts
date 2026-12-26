@@ -27,6 +27,12 @@ export const STAY_FIELD = "stay";
 /** One entry per recipe chosen on the recipe list, for filing many at once. */
 export const RECIPE_IDS_FIELD = "recipeIds";
 
+/** The homes ticked in the share sheet, one entry per home. */
+export const SHARE_HOMES_FIELD = "shareHomes";
+/** The homes that were ticked when the sheet opened — one of these no longer ticked is
+ *  one to stop sharing with, and a home never ticked is left as it was. */
+export const SHARED_BEFORE_FIELD = "sharedBefore";
+
 /** The fields of a step edited by hand in action mode (`editCookStep`): which step, its
  *  text, one `uses` entry per ingredient ticked, and its timer in minutes. */
 export const STEP_FIELD = "step";

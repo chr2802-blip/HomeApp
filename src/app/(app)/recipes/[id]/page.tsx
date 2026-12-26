@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireHomeUser } from "@/lib/auth";
 import { canAdministerCurrentHome } from "@/lib/access";
 import { homeDb } from "@/lib/home-db";
+import { recipeReach } from "@/lib/recipe-sharing";
+import { sharedRecipeMenu, SharedRecipeFields } from "@/components/shared-recipe";
 import { deleteRecipe, updateRecipe } from "@/app/actions/recipes";
 import { addRecipeIngredients } from "@/app/actions/lists";
 import { Badge, ButtonLink, Card } from "@/components/ui";
@@ -38,15 +40,18 @@ export default async function RecipePage({
 
   const db = homeDb(user.homeId);
 
-  // Scoped to the caller's home, so another home's id simply finds nothing —
+  // Scoped to the caller's home and what is shared with it, so another home's id simply finds nothing —
   // indistinguishable from a record that never existed, which is the point.
   const [recipe, categories, lists] = await Promise.all([
-    db.recipe.findUnique({
+    recipeReach(user.homeId).findUnique({
       where: { id },
       // Alphabetical, like the picker and the headings on the recipes page: the order
       // a recipe's own categories were ticked in means nothing to the next reader.
       include: {
+        home: { select: { name: true } },
+        shares: { select: { home: { select: { name: true } } }, orderBy: { home: { name: "asc" } } },
         categories: {
+          where: { category: { homeId: user.homeId } },
           select: { category: { select: { id: true, name: true } } },
           orderBy: { category: { name: "asc" } },
         },
@@ -76,6 +81,8 @@ export default async function RecipePage({
   const instructions = instructionLines(recipe.instructions);
   const videoHref = safeExternalHref(recipe.videoUrl);
   const rating = ratingSummary(recipe.ratings);
+  const own = recipe.homeId === user.homeId;
+  const categoryIds = recipe.categories.map((filed) => filed.category.id);
   const lastHearts = recipe.ratings.find((given) => given.userId === user.id)?.hearts ?? null;
 
   return (
@@ -94,6 +101,13 @@ export default async function RecipePage({
               {timeLabel(recipe.totalTimeMinutes, user.homeLanguage)}
             </p>
           )}
+          {(!own || recipe.shares.length > 0) && (
+            <p className="mt-1 text-sm text-slate-500">
+              {own
+                ? say(RECIPES.sharedWith, { homes: recipe.shares.map((share) => share.home.name).join(", ") })
+                : say(RECIPES.sharedFrom, { home: recipe.home.name })}
+            </p>
+          )}
           {recipe.description && <p className="mt-1 text-sm text-slate-500">{recipe.description}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -104,29 +118,42 @@ export default async function RecipePage({
             average={rating?.average ?? null}
             count={rating?.count ?? 0}
             lastHearts={lastHearts}
-            canReset={canAdministerCurrentHome(user)}
+            canReset={own && canAdministerCurrentHome(user)}
           />
           <RecipeMenu
             recipeId={recipe.id}
             label={recipe.title}
-            editTitle={say(RECIPES.editRecipe)}
-            editAction={updateRecipe}
-            editOverlay={recipeSaveOverlay(user.homeLanguage, {
-              ...recipe,
-              inFormat: isInFormat(recipe.cookSteps),
-            })}
-            deleteAction={deleteRecipe}
-            deleteMessage={say(RECIPES.deleteRecipeMessage, { title: recipe.title })}
             className="-mr-2"
+            {...(own
+              ? {
+                  editTitle: say(RECIPES.editRecipe),
+                  editAction: updateRecipe,
+                  editOverlay: recipeSaveOverlay(user.homeLanguage, {
+                    ...recipe,
+                    inFormat: isInFormat(recipe.cookSteps),
+                  }),
+                  deleteAction: deleteRecipe,
+                  deleteMessage: [
+                    say(RECIPES.deleteRecipeMessage, { title: recipe.title }),
+                    ...(recipe.shares.length > 0 ? [say(RECIPES.bulkDeleteSharedToo)] : []),
+                  ].join(" "),
+                }
+              : sharedRecipeMenu(user.homeLanguage, { title: recipe.title, from: recipe.home.name }))}
           >
-            <RecipeFields
-              recipe={{
-                ...recipe,
-                categoryIds: recipe.categories.map((filed) => filed.category.id),
-              }}
-              categories={categories}
-              language={user.homeLanguage}
-            />
+            {own ? (
+              <RecipeFields
+                recipe={{ ...recipe, categoryIds }}
+                categories={categories}
+                language={user.homeLanguage}
+              />
+            ) : (
+              <SharedRecipeFields
+                from={recipe.home.name}
+                categories={categories}
+                selected={categoryIds}
+                language={user.homeLanguage}
+              />
+            )}
           </RecipeMenu>
         </div>
       </div>
