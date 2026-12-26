@@ -13,6 +13,7 @@ import {
   type AmbiguousLine,
   type PantryDecision,
 } from "@/lib/pantry";
+import { useModules } from "@/components/modules-provider";
 import { useLanguage } from "@/components/language-provider";
 import { useSnackbar } from "@/components/snackbar";
 import { sayIn } from "@/lib/copy/say";
@@ -87,6 +88,7 @@ export function AddToListMenu({
 }) {
   const [pending, startAdding] = useTransition();
   const [decision, setDecision] = useState<Decision | null>(null);
+  const listsOn = useModules().includes("lists");
   const language = useLanguage();
   const say = sayIn(language);
   const notify = useSnackbar();
@@ -177,6 +179,8 @@ export function AddToListMenu({
     </ModalBody>
   );
 
+  // A home that has switched its lists off has nowhere to add to.
+  if (!listsOn) return null;
   return (
     <div className={sheet ? "contents" : "flex flex-col items-end gap-1"}>
       {sheet && open !== undefined ? (

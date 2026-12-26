@@ -6,6 +6,9 @@ import { PhotoField } from "@/components/photo-field";
 import { ThemeField } from "@/components/theme-field";
 import { LanguageField } from "@/components/language-field";
 import { SeasonalField } from "@/components/seasonal-field";
+import { ModuleSwitches } from "@/components/module-switches";
+import { modulesOn } from "@/lib/modules";
+import { MODULE_COPY } from "@/lib/copy/modules";
 import { settingsHome } from "@/lib/settings-home";
 import { sayIn } from "@/lib/copy/say";
 import { SETTINGS } from "@/lib/copy/settings";
@@ -64,6 +67,14 @@ export default async function SettingsHomePage() {
               <SeasonalField defaultOn={home.seasonal} language={home.language} />
             </div>
           </ActionForm>
+        </Card>
+      </section>
+
+      <section className="mb-8">
+        <h2 className="mb-1 text-sm font-semibold text-slate-500 uppercase">{say(MODULE_COPY.heading)}</h2>
+        <p className="mb-3 text-sm text-slate-500">{say(MODULE_COPY.hint)}</p>
+        <Card padded={false} className="overflow-hidden">
+          <ModuleSwitches homeId={home.id} on={modulesOn(home.hiddenModules)} />
         </Card>
       </section>
 

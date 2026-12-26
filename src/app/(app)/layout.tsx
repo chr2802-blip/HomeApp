@@ -10,6 +10,7 @@ import { HomeLink, HomeMenu } from "@/components/home-menu";
 import { OfflineSupport } from "@/components/offline-support";
 import { ResumeCooking } from "@/components/resume-cooking";
 import { KitchenProvider, KitchenTimers } from "@/components/kitchen";
+import { ModulesProvider } from "@/components/modules-provider";
 import { LanguageProvider } from "@/components/language-provider";
 import { SnackbarProvider } from "@/components/snackbar";
 import { SEASON_MARK, seasonOn } from "@/lib/season";
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <LanguageProvider language={user.homeLanguage}>
+      <ModulesProvider modules={user.modules}>
       <SnackbarProvider>
         {/* Above every page, because a timer on the hob does not stop for a change of
             screen — see `components/kitchen.tsx`. */}
@@ -88,6 +90,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </KitchenProvider>
       </SnackbarProvider>
+      </ModulesProvider>
     </LanguageProvider>
   );
 }

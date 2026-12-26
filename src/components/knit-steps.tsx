@@ -15,7 +15,7 @@ import { countKnitStep, saveKnitStepNote, setKnitSize, setKnitStep } from "@/app
 import type { KnitReadResponse } from "@/app/api/knit-patterns/[id]/read/route";
 
 /** The typical wait, mirrored from `KNIT_READ_SECONDS` (that module pulls in the SDK). */
-const READ_SECONDS = 45;
+const READ_SECONDS = 12;
 
 /**
  * A project's pattern as steps: the size it is knitted in, the step the knitter is on

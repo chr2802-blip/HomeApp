@@ -234,3 +234,10 @@ export function pantryUses(times: number): number {
 export function portionsFor(servings: number | null, times: number): number | null {
   return servings === null ? null : Math.max(1, Math.round(servings * times));
 }
+
+/** The page that draws a recipe at random and goes to it. */
+export const RANDOM_RECIPE_PATH = "/recipes/random";
+/** On a recipe's address: it was drawn at random, so another draw is offered. */
+export const RANDOM_PARAM = "random";
+/** On the drawing page's address: the recipe not to draw again. */
+export const RANDOM_NOT_PARAM = "not";

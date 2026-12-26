@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { refreshTonightsDinner, tonightsDinner } from "@/lib/recipe-suggestion";
+import { randomRecipeId, refreshTonightsDinner, tonightsDinner } from "@/lib/recipe-suggestion";
 import { findNewSuggestedRecipe } from "@/app/actions/recipe-suggestion";
 import { planMeal } from "@/app/actions/meals";
 import { PLAN_FIELD, PLAN_OUT, leftoversChoice } from "@/lib/meals";
@@ -29,6 +29,25 @@ const planToday = (recipeId: string) =>
 
 const stored = () =>
   prisma.mealPlan.findUniqueOrThrow({ where: { homeId_date: { homeId: home.id, date: today() } } });
+
+describe("randomRecipeId", () => {
+  it("draws one of the home's own suggestible recipes, not the one turned down, and plans nothing", async () => {
+    const other = await createHomeWithMembers();
+    await createRecipe({ homeId: other.home.id, createdById: other.member.id });
+    expect(await randomRecipeId(home.id)).toBeNull();
+
+    const babyFood = await createRecipeCategory({ homeId: home.id });
+    await prisma.recipeCategory.update({ where: { id: babyFood.id }, data: { excludeFromSuggestion: true } });
+    await createRecipe({ homeId: home.id, createdById: member.id, categoryIds: [babyFood.id] });
+    const one = await createRecipe({ homeId: home.id, createdById: member.id });
+    expect(await randomRecipeId(home.id)).toBe(one.id);
+    expect(await randomRecipeId(home.id, one.id)).toBe(one.id);
+
+    const two = await createRecipe({ homeId: home.id, createdById: member.id });
+    for (let i = 0; i < 5; i++) expect(await randomRecipeId(home.id, one.id)).toBe(two.id);
+    expect(await prisma.mealPlan.count()).toBe(0);
+  });
+});
 
 describe("tonightsDinner", () => {
   it("returns null for a home with no recipes", async () => {

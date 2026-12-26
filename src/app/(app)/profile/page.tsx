@@ -34,7 +34,7 @@ export default async function ProfilePage() {
     ? await homeDb(user.homeId).list.findMany({ orderBy: { title: "asc" }, select: { id: true, title: true, emoji: true } })
     : [];
   const tileLists = lists.map((list) => ({ id: list.id, title: list.title, face: faceOf(list) }));
-  const tiles = readTiles(user.dashboardTiles, new Set(lists.map((list) => list.id)));
+  const tiles = readTiles(user.dashboardTiles, new Set(lists.map((list) => list.id)), user.modules);
 
   return (
     <>

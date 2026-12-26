@@ -18,6 +18,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import { useModules } from "./modules-provider";
 import { useLanguage } from "./language-provider";
 import { SECTIONS } from "./section-tabs";
 import { isInTab, navItemsFor, type NavItem } from "./nav-items";
@@ -291,6 +292,7 @@ function GripIcon() {
 /** The same choice on `/profile`, where it is a setting rather than a way somewhere. */
 export function NavPinsSetting({ pins: stored }: { pins: PinnableTab[] }) {
   const language = useLanguage();
+  const modules = useModules();
   const [pins, setPins] = useNavPins(stored);
-  return <NavPins items={navItemsFor(language)} pins={pins} onChange={setPins} />;
+  return <NavPins items={navItemsFor(language, modules)} pins={pins} onChange={setPins} />;
 }

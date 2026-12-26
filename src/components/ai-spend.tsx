@@ -96,6 +96,8 @@ const FEATURE_NAME = {
   cook_steps: AI_TIMES.save,
   pantry_sort: AI_TIMES.pantrySort,
   aisle_sort: AI_TIMES.aisleSort,
+  knit_read: AI_TIMES.knitRead,
+  yarn_label: AI_TIMES.yarnLabel,
 } as const;
 
 /** Seconds to one decimal, with the decimal mark the household's own language writes. */

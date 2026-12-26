@@ -66,6 +66,11 @@ export const APP = {
       EN: { one: "{count} task due", other: "{count} tasks due" },
       DA: { one: "{count} opgave forfalder", other: "{count} opgaver forfalder" },
     },
+    /** Recipes another home has shared; the body names them. */
+    recipesShared: {
+      EN: { one: "{home} shared {count} recipe with you", other: "{home} shared {count} recipes with you" },
+      DA: { one: "{home} har delt {count} opskrift med jer", other: "{home} har delt {count} opskrifter med jer" },
+    },
     testBody: { EN: "Notifications are working.", DA: "Notifikationerne virker." },
     /** A cook-mode timer run out on a phone whose page was not running; the title is the
      *  recipe's own. */

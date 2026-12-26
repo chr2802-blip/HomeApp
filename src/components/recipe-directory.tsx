@@ -20,6 +20,7 @@ import { RecipeAddToListSheet } from "@/components/recipe-times";
 import { addRecipeIngredients } from "@/app/actions/lists";
 import { RecipeSelectionBar } from "@/components/recipe-selection-bar";
 import { MenuItem } from "@/components/context-menu";
+import { useModules } from "@/components/modules-provider";
 import type { ListChoice } from "@/components/add-to-list-menu";
 import { RecipeShareSheet } from "@/components/recipe-share-sheet";
 import { sharedRecipeMenu, SharedRecipeFields } from "@/components/shared-recipe";
@@ -122,6 +123,7 @@ export function RecipeDirectory({
   const closeSheet = () => setSheet((current) => current && { ...current, open: false });
   const language = useLanguage();
   const say = sayIn(language);
+  const listsOn = useModules().includes("lists");
 
   const needle = query.trim().toLowerCase();
 
@@ -273,6 +275,9 @@ export function RecipeDirectory({
         </div>
       </div>
 
+      {/* A home with no headings of its own has only what was shared with it, so "All" and
+          "Shared with us" would be two names for the same page. */}
+      {categories.length > 0 && (
       <div
         role="group"
         aria-label={say(RECIPES.filterByCategory)}
@@ -296,6 +301,7 @@ export function RecipeDirectory({
           />
         ))}
       </div>
+      )}
 
       {hasTimedRecipe && (
         <div
@@ -404,6 +410,22 @@ export function RecipeDirectory({
                         {face(recipe)}
                       </HoldableLink>
                     )}
+                    {/* Shared with at least one other home, and by whom it is seen to a
+                        screen reader. Not while choosing: that corner holds the tick. */}
+                    {!chosen && recipe.sharedWith.length > 0 && (
+                      <span
+                        role="img"
+                        aria-label={say(RECIPES.sharedWith, {
+                          homes: homes.filter((home) => recipe.sharedWith.includes(home.id)).map((home) => home.name).join(", "),
+                        })}
+                        data-shared
+                        className="pointer-events-none absolute top-2 left-2 grid h-7 w-7 place-items-center rounded-full bg-white/80 text-slate-700 backdrop-blur-sm"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                          <path d="M12 15V4M8 7.5L12 3.5l4 4M6 11.5v8h12v-8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                    )}
                     {/* Over the card rather than in it: the card is one link, and a
                         button inside a link is neither valid nor pressable without
                         following it. The backdrop keeps the dots legible on a photo. */}
@@ -430,7 +452,7 @@ export function RecipeDirectory({
                             <MenuItem icon="heart" onSelect={() => openSheet("rate", recipe)}>
                               {say(RECIPES.ratingHeading)}
                             </MenuItem>
-                            {recipe.ingredients.trim() !== "" && (
+                            {listsOn && recipe.ingredients.trim() !== "" && (
                               <MenuItem icon="cart" onSelect={() => openSheet("add", recipe)}>
                                 {say(APP.addToList.label)}
                               </MenuItem>

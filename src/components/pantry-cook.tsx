@@ -1,16 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Modal, ModalBody } from "@/components/modal";
 import { Input, Label } from "@/components/ui";
 import { PhotoThumb } from "@/components/photo";
+import { useModules } from "@/components/modules-provider";
 import { useLanguage } from "@/components/language-provider";
 import { pantryCookCandidates } from "@/app/actions/pantry";
 import { namesInWords, pantryKey } from "@/lib/pantry";
 import { rankByPantry, type CookCandidate } from "@/lib/pantry-cook";
 import { sayIn } from "@/lib/copy/say";
 import { PANTRY_COOK } from "@/lib/copy/pantry";
+
+/** On the pantry's address, opens the sheet on arrival (the dashboard's tile), once. */
+export const COOK_PARAM = "cook";
 
 type Loaded = { candidates: CookCandidate[]; stocked: string[] };
 
@@ -41,6 +45,16 @@ export function PantryCook() {
     pantryCookCandidates().then(setLoaded, () => setFailed(true));
   }
 
+  const recipesOn = useModules().includes("food");
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!recipesOn || !url.searchParams.has(COOK_PARAM)) return;
+    // Taken off the address before the sheet pushes its own entry, as `CreateFab` does.
+    url.searchParams.delete(COOK_PARAM);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    show();
+  }, [recipesOn]);
+
   function addExtra() {
     const name = draft.trim();
     setDraft("");
@@ -57,6 +71,8 @@ export function PantryCook() {
       })
     : [];
 
+  // Nothing to cook from where the home has switched its recipes off.
+  if (!recipesOn) return null;
   return (
     <>
       {/* An icon, like the cart that takes its place under "Only run out": a label

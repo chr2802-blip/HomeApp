@@ -11,8 +11,11 @@ import { RecipeMenu } from "@/components/add-to-meal-plan";
 import { recipeSaveOverlay, RecipeFields } from "@/components/recipe-fields";
 import { PhotoBanner } from "@/components/photo";
 import { safeExternalHref } from "@/lib/embed";
-import { ingredientLines, instructionLines, readTimes, TIMES_PARAM, timeLabel } from "@/lib/recipes";
+import { ingredientLines, instructionLines, RANDOM_PARAM, readTimes, TIMES_PARAM, timeLabel } from "@/lib/recipes";
 import { CookLink, RecipeAddToList, ScaledIngredients, TimesButton, TimesProvider } from "@/components/recipe-times";
+import { RandomAgain } from "@/components/random-again";
+import { OtherHome } from "@/components/other-home";
+import { HOME_PARAM, otherHome } from "@/lib/other-home";
 import { sayIn } from "@/lib/copy/say";
 import { RECIPES } from "@/lib/copy/recipes";
 import { isInFormat } from "@/lib/cook";
@@ -34,7 +37,9 @@ export default async function RecipePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const asked = (await searchParams)[TIMES_PARAM];
+  const query = await searchParams;
+  const asked = query[TIMES_PARAM];
+  const drawn = query[RANDOM_PARAM] !== undefined;
   const user = await requireHomeUser();
   const say = sayIn(user.homeLanguage);
 
@@ -75,7 +80,11 @@ export default async function RecipePage({
       select: { id: true, title: true, _count: { select: { items: { where: { done: false } } } } },
     }),
   ]);
-  if (!recipe) notFound();
+  if (!recipe) {
+    const elsewhere = otherHome(user, query[HOME_PARAM]);
+    if (elsewhere) return <OtherHome home={elsewhere} to={`/recipes/${id}`} language={user.homeLanguage} />;
+    notFound();
+  }
 
   const ingredients = ingredientLines(recipe.ingredients);
   const instructions = instructionLines(recipe.instructions);
@@ -164,7 +173,7 @@ export default async function RecipePage({
           only a link has no steps to turn. Go to link, beside it rather than instead of
           it, for the source itself: a video-only recipe still needs a way to reach it now
           that it is no longer embedded on this page. */}
-      {(instructions.length > 0 || videoHref) && (
+      {(instructions.length > 0 || videoHref || drawn) && (
         <div className="mb-6 flex flex-wrap gap-2">
           {instructions.length > 0 && (
             <CookLink recipeId={recipe.id}>{say(RECIPES.startCooking)}</CookLink>
@@ -180,6 +189,7 @@ export default async function RecipePage({
               {say(RECIPES.goToLink)}
             </ButtonLink>
           )}
+          {drawn && <RandomAgain recipeId={recipe.id} />}
         </div>
       )}
 

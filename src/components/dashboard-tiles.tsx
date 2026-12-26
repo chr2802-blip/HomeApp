@@ -4,6 +4,7 @@ import { startTransition, useEffect, useOptimistic, useRef, useState, type React
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { HomeLanguage } from "@prisma/client";
+import { useModules } from "./modules-provider";
 import { useLanguage } from "./language-provider";
 import { Card } from "./ui";
 import { Modal, ModalBody, ModalFooter } from "./modal";
@@ -21,10 +22,14 @@ import { setKnitCount } from "@/app/actions/knitting";
 import { useFollow } from "./use-follow";
 import { CREATE_PARAM } from "./create-button";
 import { BABY } from "@/lib/copy/baby";
+import { COOK_PARAM } from "./pantry-cook";
+import { RANDOM_RECIPE_PATH } from "@/lib/recipes";
 import { APP } from "@/lib/copy/app";
 import {
   listTile,
   setTile,
+  TILE_KINDS,
+  tileIsOn,
   TILE_FIELD,
   tileListId,
   type TileChoice,
@@ -66,6 +71,11 @@ export type TileView =
       resumable: { id: string; endedAt: string; fed: number } | null;
     }
   | { kind: "recipe" }
+  | { kind: "random" }
+  | { kind: "cook" }
+  | { kind: "task" }
+  /** How many of the next `days` days hold a plan. */
+  | { kind: "plan"; planned: number; days: number }
   | {
       kind: "knit";
       /** The project knitted on last, of those not finished, or null with none on the needles. */
@@ -136,9 +146,9 @@ function Detail({ children }: { children: ReactNode }) {
   return <p className="truncate text-[11px] text-slate-500">{children}</p>;
 }
 
-function LinkTile({ href, children }: { href: string; children: ReactNode }) {
+function LinkTile({ href, prefetch, children }: { href: string; prefetch?: boolean; children: ReactNode }) {
   return (
-    <Link href={href} className="press-card relative block h-full rounded-2xl">
+    <Link href={href} prefetch={prefetch} className="press-card relative block h-full rounded-2xl">
       {children}
     </Link>
   );
@@ -621,14 +631,39 @@ function KnitTile({ view, say }: { view: Extract<TileView, { kind: "knit" }>; sa
   );
 }
 
+/** A tile that only leads somewhere: the word to press, and a few saying what it does. */
+function GoTile({ href, prefetch, glyph, label, go, hint }: { href: string; prefetch?: boolean; glyph: string; label: string; go: string; hint: string }) {
+  return (
+    <LinkTile href={href} prefetch={prefetch}>
+      <Frame glyph={glyph} label={label}>
+        <p className="truncate text-base leading-tight font-semibold text-[var(--accent-text)]">{go}</p>
+        <Detail>{hint}</Detail>
+      </Frame>
+    </LinkTile>
+  );
+}
+
 function Tile({ view, say, language }: { view: TileView; say: Say; language: HomeLanguage }) {
   switch (view.kind) {
     case "recipe":
       return (
-        <LinkTile href={`/recipes?${CREATE_PARAM}`}>
-          <Frame glyph="🍲" label={say(TILES.newRecipe)}>
-            <p className="truncate text-base leading-tight font-semibold text-[var(--accent-text)]">{say(TILES.create)}</p>
-            <Detail>{say(TILES.newRecipeHint)}</Detail>
+        <GoTile href={`/recipes?${CREATE_PARAM}`} glyph="🍲" label={say(TILES.newRecipe)} go={say(TILES.create)} hint={say(TILES.newRecipeHint)} />
+      );
+    case "random":
+      // Never fetched ahead: every request draws a recipe, and it is the press that should.
+      return (
+        <GoTile href={RANDOM_RECIPE_PATH} prefetch={false} glyph="🎲" label={say(TILES.randomLabel)} go={say(TILES.randomGo)} hint={say(TILES.randomHint)} />
+      );
+    case "cook":
+      return <GoTile href={`/pantry?${COOK_PARAM}`} glyph="🥘" label={say(TILES.cookLabel)} go={say(TILES.cookGo)} hint={say(TILES.cookHint)} />;
+    case "task":
+      return <GoTile href={`/tasks?${CREATE_PARAM}`} glyph="🧹" label={say(TILES.taskLabel)} go={say(TILES.create)} hint={say(TILES.taskHint)} />;
+    case "plan":
+      return (
+        <LinkTile href="/meals">
+          <Frame glyph="🗓️" label={say(TILES.planLabel)}>
+            <Value>{say(TILES.planOf, { planned: view.planned, days: view.days })}</Value>
+            <Detail>{say(TILES.planHint)}</Detail>
           </Frame>
         </LinkTile>
       );
@@ -647,10 +682,13 @@ const KIND_NAMES: Record<TileKind, Phrase> = {
   sleep: TILES.kindSleep,
   feed: TILES.kindFeed,
   recipe: TILES.kindRecipe,
+  random: TILES.kindRandom,
+  cook: TILES.kindCook,
+  plan: TILES.kindPlan,
+  task: TILES.kindTask,
   knit: TILES.kindKnit,
 };
-const KIND_GLYPHS: Record<TileKind, string> = { sleep: "💤", feed: "🍼", recipe: "🍲", knit: "🧶" };
-const SHORTCUTS: readonly TileKind[] = ["sleep", "feed", "recipe", "knit"];
+const KIND_GLYPHS: Record<TileKind, string> = { sleep: "💤", feed: "🍼", recipe: "🍲", random: "🎲", cook: "🥘", plan: "🗓️", task: "🧹", knit: "🧶" };
 
 /**
  * A place nobody has filled, and the only place the dashboard explains how to fill one —
@@ -713,6 +751,8 @@ export function TileChooser({
   onClose: () => void;
 }) {
   const say = sayIn(useLanguage());
+  const modules = useModules();
+  const shortcuts = TILE_KINDS.filter((kind) => tileIsOn(kind, modules));
   const current = slot === null ? null : tiles[slot];
   const option = (choice: TileChoice) => {
     const { glyph, name } = choiceName(choice, lists, say);
@@ -746,10 +786,10 @@ export function TileChooser({
   return (
     <Modal open={slot !== null} onClose={onClose} size="drawer" title={say(TILES.chooseTitle, { n: (slot ?? 0) + 1 })}>
       <ModalBody>
-        {heading(say(TILES.shortcuts))}
-        <ul className="flex flex-col gap-2">{SHORTCUTS.map(option)}</ul>
-        {heading(say(TILES.lists))}
-        {lists.length === 0 ? (
+        {shortcuts.length > 0 && heading(say(TILES.shortcuts))}
+        <ul className="flex flex-col gap-2">{shortcuts.map(option)}</ul>
+        {modules.includes("lists") && heading(say(TILES.lists))}
+        {!modules.includes("lists") ? null : lists.length === 0 ? (
           <p className="text-sm text-slate-500">{say(TILES.noLists)}</p>
         ) : (
           <ul className="flex flex-col gap-2">{lists.map((list) => option(listTile(list.id)))}</ul>

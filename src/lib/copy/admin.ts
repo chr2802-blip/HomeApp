@@ -156,6 +156,8 @@ export const AI_TIMES = {
   import: { EN: "Import", DA: "Import" },
   save: { EN: "Save", DA: "Gem" },
   pantrySort: { EN: "Supply shelves", DA: "Forrådets hylder" },
+  knitRead: { EN: "Knitting pattern", DA: "Strikkeopskrift" },
+  yarnLabel: { EN: "Yarn band", DA: "Garnbanderole" },
   aisleSort: { EN: "Shop aisles", DA: "Butikkens afdelinger" },
   calls: {
     EN: { one: "{count} call", other: "{count} calls" },

@@ -208,6 +208,24 @@ its icon, its `APP.nav` label — and `PINNABLE_TABS` if it may go in the bar.
 - **A browser test that walks the phone's tab bar uses Food or Lists** — the defaults.
   Tasks is reached through the menu now.
 
+### A home switches off the parts of the app it does not use
+
+A module is a tab beside Home (`MODULES` in `src/lib/modules.ts`: food, lists with the
+pantry, tasks, baby, wardrobe, knitting), switched by the home's admins on `/settings`
+(`ModuleSwitches`, `setHomeModule`).
+
+- **What is stored is what is *off*** (`Home.hiddenModules`), so a home that never chose has
+  everything and a new tab arrives switched on. **Off hides and never deletes**, and it is
+  no permission — actions do not ask it.
+- **It is asked through `user.modules` on the server and `useModules()` in the client.**
+  The tabs, the pins (`readPins` takes what is available), the "+" drawer, the section
+  pill, the pantry in the side menu, the tiles (`tileIsOn`), the dashboard's blocks, "Add to
+  list", the reminder job and the share notification all do. **Something new that shows or
+  links to another module's things asks too.**
+- **Every path of a module has a `layout.tsx` made by `moduleLayout(key)`**, which says the
+  module is off where an old link lands; `tests/unit/modules.test.ts` fails on a tab's path
+  without one. Settings keeps showing everything.
+
 ### Administration is two different things, in two different places
 
 **Admin** is the super admin's alone, and it is the last place in the header's side menu
@@ -881,6 +899,15 @@ that crosses homes for it.
   the home it lives in: a recipe shared with you is not shared on. Nobody is asked at the
   other end; they press Remove. So the share sheet shows every home's name and colour, and
   nothing else about it. Which homes have a recipe is shown only to its own.
+- **The home shared with is told** (`tellHomesOfShares`, `src/lib/recipe-share-push.ts`, in
+  `after`): one push per home, in its language, to everybody in it but the sharer, and only
+  about recipes it did not already have. The link carries `?home=` (`HOME_PARAM`), because the home
+  open on the phone may be another: the page then offers the switch (`OtherHome`), and
+  **never switches by itself**.
+- **A card carries a share mark at its top left** where at least one other home has the
+  recipe — in its own home only, and not while choosing, when that corner is the tick's.
+- **A home with no categories draws no category chips**, "All" and "Shared with us"
+  included: only the time filter.
 - A shared recipe's picture is served to the homes it is shared with (`/api/photos/<id>`).
 
 ### A recipe's rating is every rating ever given, averaged
@@ -987,8 +1014,13 @@ Almost nobody scrolls a dashboard, so every block is spending the only screen th
   is due for somebody else (folded, count on the heading) as rows of one card — then the
   days ahead's dinners, then the lists.
 - **The three tiles are each person's own** (`User.dashboardTiles`, `readTiles` in
-  `src/lib/dashboard-tiles.ts`): start sleep, start breastfeed (V/H), create recipe, or
-  one of the home's lists (`list:<id>`). Every tile is the same `Frame`: glyph on the
+  `src/lib/dashboard-tiles.ts`): start sleep, start breastfeed (V/H), create recipe, a
+  random recipe, "what can we cook", the meal plan's next seven days, a new task, the
+  knitting counter, or one of the home's lists (`list:<id>`). A new kind is a key in
+  `TILE_KINDS` and `TILE_MODULE`, its name and glyph in `dashboard-tiles.tsx`, and a tone in
+  `globals.css`. The random one goes to `/recipes/random`, which redirects to a recipe with
+  `?random`, where "Find another" replaces it; its links are `prefetch={false}`, because
+  every request is a draw. Every tile is the same `Frame`: glyph on the
   home's tint and a label on top, the number, then the action pinned to the bottom. **Nothing is chosen for anybody**: a place never
   filled, or holding a list this home does not have, is empty, and an empty place is the
   one that says how to fill it ("press and hold"). Holding any tile opens the chooser;
@@ -1817,7 +1849,7 @@ from a link**. Three steps, all inside the one `Modal`.
   mixes of it. Never a spinner beside a field. `e2e/ai-wait.spec.ts` holds both halves.
 - **The wait is paced by `expectedSeconds`, the typical wait and not a ceiling**, and the
   stage lines divide it between them (the link import's is 8s, its measured median in
-  2026-11). **It is set from Admin → System → AI call times**,
+  2026-11; a save's 6s and a knitting pattern's 12s, from 2026-12). **It is set from Admin → System → AI call times**,
   and wants changing with the model: at Sonnet's 20s against Haiku's 7s the screen vanished
   at half a bar and the middle stage, which read as the loader being cut off. When the
   answer arrives the bar fills and the screen stays for `FINISH_MS` before it goes.

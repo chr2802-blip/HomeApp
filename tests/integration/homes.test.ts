@@ -53,6 +53,7 @@ describe("the homes somebody belongs to", () => {
 
     expect(await getCurrentUser()).toMatchObject({ homeId: first.id, homeRole: "USER" });
 
+    await expectRedirect(() => switchHome(formData({ homeId: second.id, to: "/recipes/abc" })), "/recipes/abc");
     await expectRedirect(() => switchHome(formData({ homeId: second.id })), "/dashboard");
 
     expect(await getCurrentUser()).toMatchObject({

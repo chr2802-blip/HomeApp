@@ -1,6 +1,7 @@
 import type { HomeLanguage } from "@prisma/client";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
+import { MODULES, isModule, type ModuleKey } from "@/lib/modules";
 import { TAB_KEYS, TAB_PATHS_BY_KEY, pathInTab, type TabKey } from "@/lib/nav-tabs";
 
 export type NavItem = {
@@ -102,10 +103,11 @@ export function MenuIcon({ className }: { className?: string }) {
  * than a household, so it is reached from the menu under the home's name, where Settings
  * and Profile already are (`HomeMenu`). Which of these sit in the phone's tab bar is the
  * person's own choice (`readPins`); the desktop header draws them all.
+ * `on` leaves out what the home has switched off (`useModules`).
  */
-export function navItemsFor(language: HomeLanguage): NavItem[] {
+export function navItemsFor(language: HomeLanguage, on: readonly ModuleKey[] = MODULES): NavItem[] {
   const say = sayIn(language);
-  return TAB_KEYS.map((key) => ({ key, ...TAB_PATHS_BY_KEY[key], ...NAV_ICONS[key], label: say(APP.nav[key]) }));
+  return TAB_KEYS.filter((key) => !isModule(key) || on.includes(key)).map((key) => ({ key, ...TAB_PATHS_BY_KEY[key], ...NAV_ICONS[key], label: say(APP.nav[key]) }));
 }
 
 /** Whether `pathname` is inside this tab — its own page or any of its segments. */

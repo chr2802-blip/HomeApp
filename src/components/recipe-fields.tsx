@@ -58,9 +58,9 @@ export function recipeSaveOverlay(language: HomeLanguage, recipe?: RecipeValues)
       RECIPES.savingStage4,
       RECIPES.savingStage5,
     ].map(say),
-    // A guess for Sonnet 5.5 at low effort; set it from Admin → System → AI call times
-    // once a few real saves have been timed.
-    expectedSeconds: 15,
+    // Sonnet 5.5 at low effort: Admin → System → AI call times read a 6.1s median and a
+    // 7.2s slowest over six saves in production (2026-12-26).
+    expectedSeconds: 6,
   };
 }
 

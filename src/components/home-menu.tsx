@@ -9,6 +9,7 @@ import { PhotoAvatar } from "./photo";
 import { HomeDot } from "./home-dot";
 import { LogoutButton } from "./logout-button";
 import { holdHistoryEntry } from "./modal";
+import { useModules } from "./modules-provider";
 import { useLanguage } from "./language-provider";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
@@ -77,6 +78,7 @@ export function HomeMenu({
   const [mounted, setMounted] = useState(false);
   const [ready, setReady] = useState(false);
   const say = sayIn(useLanguage());
+  const modules = useModules();
 
   // Hydration leaves no mark of its own, so this is the mark: the trigger says when it
   // can really open, and the browser tests wait on it instead of guessing.
@@ -169,9 +171,11 @@ export function HomeMenu({
                   {/* First, and drawn for everybody: the pantry is this household's
                       cupboard rather than its configuration, and the person who finds the
                       rice jar empty is not necessarily the person who runs the house. */}
-                  <Link href="/pantry" role="menuitem" onClick={close} className={entry}>
-                    {say(APP.homeMenu.pantry)}
-                  </Link>
+                  {modules.includes("lists") && (
+                    <Link href="/pantry" role="menuitem" onClick={close} className={entry}>
+                      {say(APP.homeMenu.pantry)}
+                    </Link>
+                  )}
                   {canAdminister && (
                     <Link href="/settings" role="menuitem" onClick={close} className={entry}>
                       {say(APP.homeMenu.settings)}

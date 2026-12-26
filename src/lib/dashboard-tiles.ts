@@ -10,9 +10,29 @@
  * rather than drawing a tile that leads nowhere.
  */
 
+import type { ModuleKey } from "./modules";
+
 /** The kinds of tile that are not a particular list, in the order the chooser offers them. */
-export const TILE_KINDS = ["sleep", "feed", "recipe", "knit"] as const;
+export const TILE_KINDS = ["sleep", "feed", "recipe", "random", "cook", "plan", "task", "knit"] as const;
 export type TileKind = (typeof TILE_KINDS)[number];
+
+/** The module each kind belongs to: switched off, the tile is not offered and its place is empty. */
+export const TILE_MODULE: Record<TileKind, ModuleKey> = {
+  sleep: "baby",
+  feed: "baby",
+  recipe: "food",
+  random: "food",
+  // The sheet it opens stands on the pantry's page.
+  cook: "lists",
+  plan: "food",
+  task: "tasks",
+  knit: "knitting",
+};
+
+/** Whether the home on screen can draw a kind. "What can we cook" needs the recipes as well. */
+export function tileIsOn(kind: TileKind, on: readonly ModuleKey[]): boolean {
+  return on.includes(TILE_MODULE[kind]) && (kind !== "cook" || on.includes("food"));
+}
 
 /** A tile choice: a fixed kind, or one list. */
 export type TileChoice = TileKind | `list:${string}`;
@@ -55,11 +75,13 @@ function isTileChoice(value: unknown): value is TileChoice {
  * dashboard draws an empty place as one saying how to fill it. Places keep their
  * positions, so emptying the first does not move the other two along. Without `listIds`
  * every well-formed list is kept — which is what the action stores, since the home it is
- * read in may be a different one next time.
+ * read in may be a different one next time. `on` empties the places of kinds the home has
+ * switched off, the same way.
  */
 export function readTiles(
   stored: readonly unknown[] | null | undefined,
   listIds?: ReadonlySet<string>,
+  on?: readonly ModuleKey[],
 ): TileSlot[] {
   const tiles: TileSlot[] = [];
   for (let slot = 0; slot < TILE_SLOTS; slot++) {
@@ -69,7 +91,8 @@ export function readTiles(
       continue;
     }
     const list = tileListId(value);
-    tiles.push(list && listIds && !listIds.has(list) ? null : value);
+    const hidden = list ? listIds && !listIds.has(list) : on && !tileIsOn(value as TileKind, on);
+    tiles.push(hidden ? null : value);
   }
   return tiles;
 }

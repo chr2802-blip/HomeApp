@@ -5,6 +5,8 @@ import { createRecipe } from "@/app/actions/recipes";
 import { PageHeader } from "@/components/ui";
 import { NewRecipeDialog } from "@/components/new-recipe-dialog";
 import { RecipeDirectory, type RecipeSummary } from "@/components/recipe-directory";
+import { OtherHome } from "@/components/other-home";
+import { HOME_PARAM, otherHome } from "@/lib/other-home";
 import { sayIn } from "@/lib/copy/say";
 import { RECIPES } from "@/lib/copy/recipes";
 import { isInFormat } from "@/lib/cook";
@@ -23,8 +25,14 @@ import { canAdministerCurrentHome } from "@/lib/access";
  */
 export const maxDuration = 60;
 
-export default async function RecipesPage() {
+export default async function RecipesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireHomeUser();
+  const elsewhere = otherHome(user, (await searchParams)[HOME_PARAM]);
+  if (elsewhere) return <OtherHome home={elsewhere} to="/recipes" language={user.homeLanguage} />;
   const say = sayIn(user.homeLanguage);
   const db = homeDb(user.homeId);
 

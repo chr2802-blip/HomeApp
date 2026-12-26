@@ -58,6 +58,16 @@ describe("authorisation", () => {
 });
 
 describe("choosing which tasks to notify about", () => {
+  it("says nothing to a home that has switched its tasks off", async () => {
+    const { home, member } = await createHomeWithMembers();
+    await createTask({ homeId: home.id, createdById: member.id, nextDueAt: daysAgo(1) });
+    await prisma.home.update({ where: { id: home.id }, data: { hiddenModules: ["tasks"] } });
+    expect(await (await GET(request(CRON_SECRET))).json()).toMatchObject({ tasksDue: 0 });
+
+    await prisma.home.update({ where: { id: home.id }, data: { hiddenModules: ["lists"] } });
+    expect(await (await GET(request(CRON_SECRET))).json()).toMatchObject({ tasksDue: 1 });
+  });
+
   /** A home on holiday hears nothing until the day it is home again (`Home.homeAgainOn`). */
   it("says nothing to a home on holiday, and resumes on the day it is home again", async () => {
     const { todayInZone, shiftDay } = await import("@/lib/time");

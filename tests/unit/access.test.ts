@@ -1,3 +1,4 @@
+import { MODULES } from "@/lib/modules";
 import { describe, expect, it } from "vitest";
 import type { MemberRole } from "@prisma/client";
 import {
@@ -34,7 +35,8 @@ function user(
       photoId: null,
       theme: "SLATE" as const,
       seasonal: false,
-      language: "EN" as const,
+      language: "EN",
+      hiddenModules: [] as const,
       role: home.role,
     })),
     homeId: active,
@@ -42,6 +44,7 @@ function user(
     homePhotoId: null,
     photoId: null,
     homeTheme: "SLATE",
+    modules: [...MODULES],
     homeLanguage: "EN",
     homeSeasonal: false,
     navPins: ["food", "lists"],

@@ -266,7 +266,10 @@ h1,
   --tile-bg: #e3eef7;
   --tile-edge: #d0e0ee;
 }
-[data-tone="recipe"] {
+[data-tone="recipe"],
+[data-tone="random"],
+[data-tone="cook"],
+[data-tone="plan"] {
   --tile-bg: #f9e6dc;
   --tile-edge: #f0d5c6;
 }
