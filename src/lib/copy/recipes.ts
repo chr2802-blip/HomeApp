@@ -267,6 +267,65 @@ export const RECIPES = {
     EN: { one: "Delete {count} recipe? It cannot be brought back.", other: "Delete {count} recipes? They cannot be brought back." },
     DA: { one: "Slet {count} opskrift? Den kan ikke hentes tilbage.", other: "Slet {count} opskrifter? De kan ikke hentes tilbage." },
   },
+  bulkDeleteSharedToo: {
+    EN: "Shared recipes also disappear from the homes you share them with.",
+    DA: "Delte opskrifter forsvinder også hos de hjem, I deler dem med.",
+  },
+  bulkRemoveShared: {
+    EN: {
+      one: "Remove {count} recipe shared with you? It stays with the home that shared it.",
+      other: "Remove {count} recipes shared with you? They stay with the homes that shared them.",
+    },
+    DA: {
+      one: "Fjern {count} opskrift, der er delt med jer? Den bliver hos det hjem, der delte den.",
+      other: "Fjern {count} opskrifter, der er delt med jer? De bliver hos de hjem, der delte dem.",
+    },
+  },
+
+  // Sharing recipes with other homes — recipe-share-sheet.tsx, shared-recipe.tsx
+  share: { EN: "Share", DA: "Del" },
+  shareTitle: {
+    EN: { one: "Share {count} recipe", other: "Share {count} recipes" },
+    DA: { one: "Del {count} opskrift", other: "Del {count} opskrifter" },
+  },
+  shareHint: {
+    EN: "The recipe stays yours. When you change it, it changes in the homes you share it with, and ratings count together.",
+    DA: "Opskriften bliver hos jer. Når I retter den, bliver den også rettet i de hjem, I deler med, og bedømmelser tæller sammen.",
+  },
+  shareNotOurs: {
+    EN: {
+      one: "{count} of the chosen recipes belongs to another home and is not shared on.",
+      other: "{count} of the chosen recipes belong to other homes and are not shared on.",
+    },
+    DA: {
+      one: "{count} af de valgte opskrifter hører til et andet hjem og bliver ikke delt videre.",
+      other: "{count} af de valgte opskrifter hører til andre hjem og bliver ikke delt videre.",
+    },
+  },
+  shareHomes: { EN: "Share with", DA: "Del med" },
+  shareAll: { EN: "Choose all", DA: "Vælg alle" },
+  shareNone: { EN: "Choose none", DA: "Fravælg alle" },
+  shareSome: { EN: "Has {some} of {total} already", DA: "Har allerede {some} af {total}" },
+  shareSave: { EN: "Save", DA: "Gem" },
+  shareSaved: { EN: "Sharing saved", DA: "Delingen er gemt" },
+  shareNoHomes: { EN: "There are no other homes to share with.", DA: "Der er ingen andre hjem at dele med." },
+  shareChooseHome: { EN: "Choose at least one home.", DA: "Vælg mindst ét hjem." },
+  shareHomeGone: {
+    EN: "One of the chosen homes is no longer there. Choose again.",
+    DA: "Et af de valgte hjem findes ikke længere. Vælg igen.",
+  },
+  sharedWithUs: { EN: "Shared with us", DA: "Delt med os" },
+  sharedFrom: { EN: "From {home}", DA: "Fra {home}" },
+  sharedWith: { EN: "Shared with {homes}", DA: "Delt med {homes}" },
+  sharedRemove: { EN: "Remove", DA: "Fjern" },
+  sharedRemoveMessage: {
+    EN: "Remove “{title}” from this home? It stays with {home}, but leaves your meal plan.",
+    DA: "Fjern “{title}” fra jeres hjem? Den bliver hos {home}, men ryger ud af jeres madplan.",
+  },
+  sharedEditedBy: {
+    EN: "The recipe itself is edited by {home}. Here you choose where it stands in your home.",
+    DA: "Selve opskriften rettes af {home}. Her vælger I, hvor den skal stå hos jer.",
+  },
   bulkSheetTitle: { EN: "Add categories", DA: "Tilføj kategorier" },
   bulkSheetHint: {
     EN: "The recipes keep the categories they already have.",

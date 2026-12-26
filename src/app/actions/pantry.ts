@@ -7,6 +7,7 @@ import { Prisma, type HomeLanguage, type PantryCategory } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireHomeUser } from "@/lib/auth";
 import { homeDb } from "@/lib/home-db";
+import { recipeReach } from "@/lib/recipe-sharing";
 import { homeScoped } from "@/lib/scoped";
 import { readForm, requiredText } from "@/lib/form";
 import { addItem } from "@/lib/list-writes";
@@ -437,7 +438,7 @@ export async function pantryCookCandidates(): Promise<{
 }> {
   const user = await requireHomeUser();
   const [recipes, stocked] = await Promise.all([
-    homeDb(user.homeId).recipe.findMany({
+    recipeReach(user.homeId).findMany({
       select: { id: true, title: true, photoId: true, ingredients: true },
     }),
     stockedKeys(user.homeId),

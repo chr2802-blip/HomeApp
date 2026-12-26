@@ -576,6 +576,13 @@ export async function seedDemo(prisma: PrismaClient) {
     }
   }
 
+  // Each lived-in home shares one recipe with the other, so "Shared with us" and a shared
+  // recipe of one's own are both on screen.
+  for (const [from, to] of [["flat", "da"], ["da", "flat"]] as const) {
+    const recipe = await prisma.recipe.findFirstOrThrow({ where: { homeId: homes[from] }, orderBy: { createdAt: "asc" } });
+    await prisma.recipeShare.create({ data: { recipeId: recipe.id, homeId: homes[to] } });
+  }
+
   await prisma.user.updateMany({ where: { id: { in: [alex.id, sam.id] } }, data: { activeHomeId: homes.flat } });
 
   // A wardrobe is a person's own and follows them into every home, so it is seeded once,

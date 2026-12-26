@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
-import { homeDb } from "@/lib/home-db";
+import { recipeReach } from "@/lib/recipe-sharing";
 import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
 import {
   cancelTimerPush,
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   if (!timer) return NextResponse.json({ error: "Not a timer" }, { status: 400 });
 
   // The recipe is being cooked in the home on screen; another home's id finds nothing.
-  const recipe = await homeDb(user.homeId).recipe.findUnique({
+  const recipe = await recipeReach(user.homeId).findUnique({
     where: { id: timer.recipeId },
     select: { id: true },
   });

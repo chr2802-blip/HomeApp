@@ -9,6 +9,7 @@ import { requireHomeUser } from "@/lib/auth";
 import { checkRateLimit, recordFailedAttempt, type RateLimitResult } from "@/lib/rate-limit";
 import { homeDb } from "@/lib/home-db";
 import { homeScoped } from "@/lib/scoped";
+import { endShares, readableRecipe, recipeReach } from "@/lib/recipe-sharing";
 import { assertHomeAdmin } from "@/lib/access";
 import { bodyText, optionalText, readForm, requiredText } from "@/lib/form";
 import { safeExternalHref } from "@/lib/embed";
@@ -303,12 +304,15 @@ export async function updateRecipe(_prev: ActionResult, formData: FormData): Pro
     ? {}
     : await readForSaving(form.fields, recipe.homeId, user.id, await languageOf(recipe.homeId, user));
 
+  // Only this home's own headings: a home it is shared with keeps the ones it chose.
   // The old pairings go before the new ones are written, in one transaction: a heading
   // that was ticked before and still is would otherwise be written twice, and a recipe
   // must not be left half-filed if the second statement fails.
   // A batch transaction takes only the base client's queries, so the home is spelled out.
   await prisma.$transaction([
-    prisma.recipeCategoryLink.deleteMany({ where: { recipeId: recipe.id } }),
+    prisma.recipeCategoryLink.deleteMany({
+      where: { recipeId: recipe.id, category: { homeId: recipe.homeId } },
+    }),
     // eslint-disable-next-line no-restricted-syntax -- batch transaction; home spelled out in the where
     prisma.recipe.update({
       where: { id: recipe.id, homeId: recipe.homeId },
@@ -425,8 +429,8 @@ export async function editCookStep(_prev: ActionResult, formData: FormData): Pro
  *
  * It only ever adds: a recipe keeps every heading it already had, so no recipe can be
  * left under none (the one thing a recipe's categories must never be). A pairing already
- * there is skipped rather than refused. Every recipe and every heading is checked through
- * `homeDb`, and a single one that is not this home's refuses the whole press — a stale
+ * there is skipped rather than refused. Every heading is checked through `homeDb`
+ * and every recipe through `recipeReach` — one shared with this home is filed like its own — and a single one that is not this home's refuses the whole press — a stale
  * page, or a submission that did not come from the list.
  */
 export async function addRecipesToCategories(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -439,7 +443,7 @@ export async function addRecipesToCategories(_prev: ActionResult, formData: Form
   const categoryIds = await chosenCategories(user.homeId, formData);
   if (!categoryIds) return fail(say(RECIPES.chooseCategory));
 
-  const known = await homeDb(user.homeId).recipe.count({ where: { id: { in: recipeIds } } });
+  const known = await recipeReach(user.homeId).count({ where: { id: { in: recipeIds } } });
   if (known !== recipeIds.length) return fail(say(RECIPES.bulkRecipesGone));
 
   await prisma.recipeCategoryLink.createMany({
@@ -463,7 +467,8 @@ export async function deleteRecipe(formData: FormData) {
 }
 
 /**
- * Deletes several recipes chosen on the recipe list, after the sheet asked. Each is found
+ * Deletes several recipes chosen on the recipe list, after the sheet asked. One that
+ * another home shared is only taken out of this one (`endShares`). Each of the rest is found
  * through `homeDb`, so an id from another home is simply not there; each picture goes
  * with its recipe, as `deleteRecipe` does it, in one `deleteMany` each. Stays on the list rather than redirecting —
  * that is where the household is.
@@ -478,6 +483,7 @@ export async function deleteRecipes(formData: FormData) {
   const photoIds = recipes.flatMap((recipe) => (recipe.photoId ? [recipe.photoId] : []));
   await db.recipe.deleteMany({ where: { id: { in: recipes.map((recipe) => recipe.id) } } });
   if (photoIds.length) await db.photo.deleteMany({ where: { id: { in: photoIds } } });
+  await endShares(ids, user.homeId);
 
   revalidatePath("/recipes");
   revalidatePath("/meals");
@@ -485,7 +491,8 @@ export async function deleteRecipes(formData: FormData) {
 }
 
 /**
- * Adds one rating to a recipe, from whoever pressed the hearts.
+ * Adds one rating to a recipe, from whoever pressed the hearts — in any home that has it.
+ * One recipe has one set of ratings, so a shared one's average is everybody's together.
  *
  * Always a new row, never an update of the person's last one: the same person rates the
  * same dish again after cooking it again, and the average is meant to move with them.
@@ -495,7 +502,7 @@ export async function deleteRecipes(formData: FormData) {
  */
 export async function rateRecipe(formData: FormData) {
   const user = await requireHomeUser();
-  const recipe = await recipeInScope(String(formData.get("recipeId")));
+  const recipe = await readableRecipe(user, String(formData.get("recipeId")));
   const hearts = readHearts(formData.get("hearts"));
   if (hearts === null) return;
 
