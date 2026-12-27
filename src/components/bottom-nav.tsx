@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MenuIcon, navItemsFor, type NavItem } from "./nav-items";
@@ -11,7 +11,7 @@ import { useLanguage } from "./language-provider";
 import { useLeaveHome } from "./home-banner";
 import { PageLeaving, motionBetween } from "./page-transition";
 import { CreateMenu } from "./create-button";
-import { Modal, ModalBody } from "./modal";
+import { HomePanel, type HomeMenuInfo } from "./home-menu";
 import { sayIn } from "@/lib/copy/say";
 import { NAV } from "@/lib/copy/nav";
 import { litPlace, PIN_SLOTS, type PinnableTab } from "@/lib/nav-tabs";
@@ -24,21 +24,24 @@ type Pill = { x: number; y: number; moved: boolean };
  * desktop every tab is `NavLinks` in the header instead.
  *
  * Home and the "+" are always there. The two places between are the person's own
- * (`User.navPins`), and Menu opens a drawer of every tab, pinned or not, where the pins
- * are chosen. A page whose tab is not in the bar — or which is in no tab at all — lights
+ * (`User.navPins`), and Menu opens the side menu (`HomePanel`): every tab, pinned or not,
+ * where the pins are chosen, and under them this home's own pages, your homes and Log out. A page whose tab is not in the bar — or which is in no tab at all — lights
  * Menu, because that is where it is reached from (`litPlace`).
  *
  * A place lights up the moment it is tapped, not when its page has arrived
  * (`usePendingHref`). One light glides between them; until it has been measured, the lit
  * place draws its own, so the first paint is right.
  */
-export function BottomNav({ pins: stored }: { pins: PinnableTab[] }) {
+export function BottomNav({ pins: stored, home }: { pins: PinnableTab[]; home: HomeMenuInfo }) {
   const pathname = usePathname();
   const language = useLanguage();
   const say = sayIn(language);
   const all = navItemsFor(language, useModules());
   const [pins, setPins] = useNavPins(stored);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Hydration leaves no mark of its own; the browser tests wait on this one.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const { pending, pressed } = usePendingHref();
   const leaveHome = useLeaveHome(pathname);
 
@@ -160,27 +163,26 @@ export function BottomNav({ pins: stored }: { pins: PinnableTab[] }) {
             aria-label={say(NAV.menu)}
             aria-haspopup="dialog"
             aria-expanded={menuOpen}
+            data-ready={ready ? "true" : undefined}
             className="press-icon group flex w-full flex-col items-center gap-1 px-0.5 pt-2.5 pb-2"
           >
             {face(links.length, MenuIcon, say(NAV.menu))}
           </button>
         </li>
       </ul>
-      <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={say(NAV.allTabs)} size="drawer">
-        <ModalBody>
-          <p className="-mt-1 mb-3 text-sm text-slate-500">{say(NAV.hint)}</p>
-          <NavPins
-            items={all}
-            pins={pins}
-            onChange={setPins}
-            pathname={pathname}
-            onOpen={(href) => {
-              pressed(href);
-              setMenuOpen(false);
-            }}
-          />
-        </ModalBody>
-      </Modal>
+      <HomePanel info={home} open={menuOpen} onClose={() => setMenuOpen(false)}>
+        <p className="mb-3 text-sm text-slate-500">{say(NAV.hint)}</p>
+        <NavPins
+          items={all}
+          pins={pins}
+          onChange={setPins}
+          pathname={pathname}
+          onOpen={(href) => {
+            pressed(href);
+            setMenuOpen(false);
+          }}
+        />
+      </HomePanel>
     </nav>
   );
 }

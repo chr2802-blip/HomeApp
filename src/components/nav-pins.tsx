@@ -54,8 +54,8 @@ const underFinger: CollisionDetection = (args) => {
 };
 
 /**
- * Every tab, with the two in the tab bar first, and the controls that choose them: the
- * menu's drawer draws it with each name a way to its page, `/profile` without.
+ * Every tab but Home, which is always in the bar, with the two in the tab bar first, and the controls that choose them: the
+ * side menu draws it with each name a way to its page, `/profile` without.
  *
  * Choosing is dragging. Every tab that may sit in the bar has a handle; dropped on one of
  * the two places it takes that place, and the tab that was there drops down among the
@@ -81,8 +81,8 @@ export function NavPins({
 }) {
   const say = sayIn(useLanguage());
   const [dragging, setDragging] = useState<PinnableTab | null>(null);
-  // The drawer animates in with a `transform`, which would make the fixed overlay fixed
-  // to the drawer rather than the screen — so it is drawn in `<body>`, once there is one.
+  // The side menu animates in with a `transform`, which would make the fixed overlay fixed
+  // to the panel rather than the screen — so it is drawn in `<body>`, once there is one.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const sensors = useSensors(
@@ -94,7 +94,6 @@ export function NavPins({
   const others = items.filter(
     (item) => item.key !== "dashboard" && !(pins as string[]).includes(item.key),
   );
-  const home = byKey.get("dashboard");
 
   const parts = (item: NavItem) => {
     const section = SECTIONS.find((s) => s.some((seg) => seg.href === item.href));
@@ -173,12 +172,6 @@ export function NavPins({
     >
       {/* `data-ready` once hydrated: a drag before then is a finger on a picture of a handle. */}
       <div className="flex flex-col gap-3" data-pins-ready={mounted ? "true" : undefined}>
-        {home && onOpen && (
-          <ul>
-            <li className="flex min-h-14 items-center gap-3 py-1.5">{body(home)}</li>
-          </ul>
-        )}
-
         <section>
           <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{say(NAV.inBar)}</h3>
           <ul className="mt-1 flex flex-col gap-1.5">

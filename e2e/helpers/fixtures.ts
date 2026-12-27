@@ -142,11 +142,12 @@ export async function openMenu(page: Page, options: { within?: Locator; label?: 
 }
 
 /**
- * Opens the header's home menu — the side menu behind the button at the right of the
- * header, which holds this home's settings, your profile, your other homes and logging out.
+ * Opens the side menu, which holds this home's settings, your profile, your other homes and
+ * logging out — from the tab bar's Menu on a phone and the header's button on a desktop,
+ * only one of which is ever drawn.
  */
 export async function openHomeMenu(page: Page) {
-  const trigger = page.getByRole("button", { name: /— home menu$/ });
+  const trigger = page.getByRole("button", { name: /^Menu$|— home menu$/ });
   // Hydration has no signal of its own; the trigger grows one when it is ready.
   await expect(trigger).toHaveAttribute("data-ready", "true");
   await trigger.click();

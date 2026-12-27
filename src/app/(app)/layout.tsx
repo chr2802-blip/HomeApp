@@ -6,7 +6,7 @@ import { SectionTabs } from "@/components/section-tabs";
 import { PageTransition } from "@/components/page-transition";
 import { BackButton } from "@/components/back-button";
 import { ScrollBars } from "@/components/scroll-bars";
-import { HomeLink, HomeMenu } from "@/components/home-menu";
+import { HomeLink, HomeMenu, ProfileLink, type HomeMenuInfo } from "@/components/home-menu";
 import { OfflineSupport } from "@/components/offline-support";
 import { ResumeCooking } from "@/components/resume-cooking";
 import { KitchenProvider, KitchenTimers } from "@/components/kitchen";
@@ -20,9 +20,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   // Admin is the installation, not a household: the list of every home and how the
   // deployment itself is doing. Running a home is administered from that home's own
-  // Settings, behind its name in the header, and so is Admin — offered there only to the
+  // Settings, in the side menu, and so is Admin — offered there only to the
   // one person the whole installation is for.
   const showAdmin = user.role === "SUPER_ADMIN";
+
+  // One side menu, opened from the tab bar on a phone and from the header on a desktop.
+  const menu: HomeMenuInfo = {
+    homes: user.homes,
+    currentId: user.homeId,
+    label: user.homeName ?? "HomeHub",
+    userName: user.name,
+    canAdminister: canAdministerCurrentHome(user),
+    showAdmin,
+  };
 
   return (
     <LanguageProvider language={user.homeLanguage}>
@@ -50,7 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                   {/* The household's own picture and name, not the product's: everyone here
                       knows what the app is, and somebody between homes is told which one they
                       are in. Pressing it goes to the dashboard, as a logo does; everything
-                      else about this home and you is behind the menu at the other end. */}
+                      else about this home is in the side menu. */}
                   <HomeLink label={user.homeName ?? "HomeHub"} photoId={user.homePhotoId} />
                   {/* Outside the link so its accessible name stays the home's own, and only
                       where the household switched the season on. */}
@@ -64,14 +74,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <div className="ml-auto flex items-center gap-3 text-sm">
                   {/* Just the person: the home is named at the other end of the bar. */}
                   <span className="hidden text-slate-500 sm:inline">{user.name}</span>
-                  <HomeMenu
-                    homes={user.homes}
-                    currentId={user.homeId}
-                    label={user.homeName ?? "HomeHub"}
-                    userName={user.name}
-                    canAdminister={canAdministerCurrentHome(user)}
-                    showAdmin={showAdmin}
-                  />
+                  <ProfileLink photoId={user.photoId} />
+                  <HomeMenu info={menu} />
                 </div>
               </div>
             </header>
@@ -85,7 +89,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </main>
 
             <KitchenTimers />
-            <BottomNav pins={user.navPins} />
+            <BottomNav pins={user.navPins} home={menu} />
             <ScrollBars />
           </div>
         </KitchenProvider>

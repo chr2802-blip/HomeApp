@@ -994,7 +994,7 @@ h1,
   animation-duration: var(--dur-sheet-out);
 }
 
-/* The header's side menu: in from the right edge, where its button is, at every width —
+/* The side menu: in from the right edge, where its button is, at every width —
    it is a column of places to go, not a sheet over the page. */
 @keyframes side-in {
   from {
