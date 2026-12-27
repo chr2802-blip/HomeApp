@@ -92,7 +92,7 @@ test.describe("the baby log", () => {
 
   test("can be pinned to the tab bar", async ({ page }) => {
     await page.locator("nav.app-bottombar").getByRole("button", { name: "Menu" }).click();
-    const drawer = page.getByRole("dialog", { name: "All tabs" });
+    const drawer = page.getByRole("dialog", { name: "This home and you" });
     await expect(drawer.locator("[data-pins-ready]")).toBeVisible();
     // Dragged by its grip onto the second place, the way the drawer chooses.
     const grip = drawer.getByRole("button", { name: "Move Baby", exact: true });

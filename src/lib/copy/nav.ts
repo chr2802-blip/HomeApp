@@ -2,12 +2,11 @@ import type { Phrase } from "./say";
 
 /**
  * The tab bar's menu, and the two places in the bar a person chooses for themselves —
- * both in the drawer behind the menu and on `/profile`.
+ * both in the side menu and on `/profile`.
  */
 export const NAV = {
   menu: { EN: "Menu", DA: "Menu" },
   closeMenu: { EN: "Close menu", DA: "Luk menu" },
-  allTabs: { EN: "All tabs", DA: "Alle faner" },
   hint: {
     EN: "Drag a tab up onto one of the two places in the tab bar. Home and + are always there.",
     DA: "Træk en fane op på en af de to pladser i bundbaren. Hjem og + er der altid.",

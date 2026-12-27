@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { ACCOUNTS, expect, test } from "./helpers/fixtures";
+import { ACCOUNTS, expect, openHomeMenu, test } from "./helpers/fixtures";
 
 /**
  * Drags tab `name` by its grip and lets go over the row of tab `onto`, or — for null — on
@@ -60,7 +60,7 @@ test.describe("the tab bar", () => {
   test("takes a place when a tab is dragged onto it, and the old one drops down", async ({ page }) => {
     await page.goto("/tasks");
     await bar(page).getByRole("button", { name: "Menu" }).click();
-    const drawer = page.getByRole("dialog", { name: "All tabs" });
+    const drawer = page.getByRole("dialog", { name: "This home and you" });
     await drag(drawer, "Tasks", "lists");
 
     // Under the thumb, and the page it is on is now in the bar — lit there once the
@@ -77,14 +77,14 @@ test.describe("the tab bar", () => {
   test("swaps the two places when one is dragged onto the other", async ({ page }) => {
     await page.goto("/dashboard");
     await bar(page).getByRole("button", { name: "Menu" }).click();
-    await drag(page.getByRole("dialog", { name: "All tabs" }), "Lists", "food");
+    await drag(page.getByRole("dialog", { name: "This home and you" }), "Lists", "food");
     await expect(bar(page).getByRole("link")).toHaveText(["Home", "Lists", "Food"]);
   });
 
   test("lets go of nothing when dropped outside a row", async ({ page }) => {
     await page.goto("/dashboard");
     await bar(page).getByRole("button", { name: "Menu" }).click();
-    const drawer = page.getByRole("dialog", { name: "All tabs" });
+    const drawer = page.getByRole("dialog", { name: "This home and you" });
     await drag(drawer, "Tasks", null);
     await expect(bar(page).getByRole("link")).toHaveText(["Home", "Food", "Lists"]);
   });
@@ -92,10 +92,35 @@ test.describe("the tab bar", () => {
   test("goes to a tab that is not in the bar", async ({ page }) => {
     await page.goto("/dashboard");
     await bar(page).getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("dialog", { name: "All tabs" }).getByRole("link", { name: /^Tasks/ }).click();
+    await page.getByRole("dialog", { name: "This home and you" }).getByRole("link", { name: /^Tasks/ }).click();
     await page.waitForURL(/\/tasks$/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(lit(page, "Menu")).toHaveCSS("scale", "1.1");
+  });
+
+  test("opens one menu, with the tabs above this home's own pages", async ({ page }) => {
+    await page.goto("/dashboard");
+    await openHomeMenu(page);
+    const menu = page.getByRole("dialog", { name: "This home and you" });
+    const tabs = (await menu.getByText("In the tab bar", { exact: true }).boundingBox())!;
+    const supplies = (await menu.getByRole("menuitem", { name: "Supplies" }).boundingBox())!;
+    expect(tabs.y).toBeLessThan(supplies.y);
+    await expect(menu.getByRole("button", { name: "Log out" })).toBeVisible();
+    // The header has no second way into it on a phone, only the way to your own page.
+    await expect(page.locator("header").getByRole("button", { name: /home menu$/ })).toBeHidden();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.locator("header").getByRole("link", { name: "Profile" }).click();
+    await page.waitForURL(/\/profile$/);
+  });
+
+  test("leaves the choice of tabs out of the desktop's menu", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/dashboard");
+    await openHomeMenu(page);
+    const menu = page.getByRole("dialog", { name: "This home and you" });
+    await expect(menu.getByRole("menuitem", { name: "Profile" })).toBeVisible();
+    await expect(menu.getByText("In the tab bar", { exact: true })).toHaveCount(0);
   });
 
   test("is chosen on the profile too", async ({ page }) => {

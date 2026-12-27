@@ -184,8 +184,9 @@ anything to tell them.
 ### The tab bar is Home, two pins, the "+" and Menu
 
 A phone's bar has five places: **Home · pin · "+" · pin · Menu**. Home and the "+" are
-always there; the two pins are the person's own, and Menu opens a drawer of every tab,
-pinned or not, where the pins are chosen (`NavPins`, also on `/profile`). The tabs, where
+always there; the two pins are the person's own, and Menu opens the side menu
+(`HomePanel`), whose top is every other tab, pinned or not, where the pins are chosen
+(`NavPins`, also on `/profile`). The tabs, where
 each lives and the rules are `src/lib/nav-tabs.ts` (plain data, unit-tested); the icons
 are `nav-items.tsx`. A new tab is a key in `TAB_KEYS`, its paths in `TAB_PATHS_BY_KEY`,
 its icon, its `APP.nav` label — and `PINNABLE_TABS` if it may go in the bar.
@@ -195,7 +196,7 @@ its icon, its `APP.nav` label — and `PINNABLE_TABS` if it may go in the bar.
   `DEFAULT_PINS`, so empty means "the defaults" and the bar always has exactly two.
 - **Which place is lit is `litPlace`**: Home, a pinned tab on any of its pages, and
   otherwise **Menu** — a tab not in the bar and every page outside the tabs (Settings,
-  Profile) are reached from there. While the drawer is open, Menu is lit.
+  Profile) are reached from there. While the side menu is open, Menu is lit.
 - **Pins are chosen by dragging** (`dropPin`, dnd-kit in `nav-pins.tsx`): a tab dropped
   on a place takes it and the one there drops down among the others; the two places
   dropped on each other swap. The place is the one under the finger (`pointerWithin`), so
@@ -235,13 +236,13 @@ they are), switched by the home's admins on `/settings/modules`
 
 ### Administration is two different things, in two different places
 
-**Admin** is the super admin's alone, and it is the last place in the header's side menu
-(`HomeMenu`'s `showAdmin`), not a tab: `/admin` holds the installation — **System**
+**Admin** is the super admin's alone, and it is the last place in the side menu
+(`HomeMenuInfo`'s `showAdmin`), not a tab: `/admin` holds the installation — **System**
 (how the deployment itself is doing) and **Homes** (create, switch into, delete). The tab
 bar is the household's pages, and a fifth tab for one person crowded the "+" out of its
 middle. `requireSuperAdmin` guards all three pages.
 
-Running one household is not that. It is `/settings`, reached from the header's side menu, and it follows the home on screen rather than the person:
+Running one household is not that. It is `/settings`, reached from the side menu, and it follows the home on screen rather than the person:
 `canAdministerCurrentHome`. Somebody who runs the flat and merely lives in the summer
 house is offered Settings in one and not the other, and a tab would have been a tab
 leading to a page they cannot open half the time.
@@ -271,19 +272,24 @@ of six. Every tab's back arrow leads out of Settings (`backHref`), not to the fi
 
 `/profile` is the third thing, and it belongs to nobody's home: a person's name,
 password, picture and notifications, one page however many households they are in. It is
-in the same menu because that menu is "this home, and me in it".
+the picture (or a person's outline) at the right of the header, `ProfileLink`, and in the
+side menu too, because that menu is "this home, and me in it".
 
 **The home's picture and name at the left of the header go to the dashboard** (`HomeLink`),
 as a logo goes to a site's front page, by the household's choice (2026-12-08). **Everything
-else about this home and you is the side menu behind ☰ at the right** (`HomeMenu`, both in
-`src/components/home-menu.tsx`), for everybody: the Pantry, Settings, Profile, (for the
+else about this home and you is one side menu, `HomePanel`** (`src/components/home-menu.tsx`),
+opened on a phone from the tab bar's **Menu**, with the tabs and the pins above the rest,
+and on a desktop, which has no tab bar, from ☰ in the header (`HomeMenu`), without them.
+There were two menus on a phone until 2026-12-27, both drawn as ☰; never add a second. It
+holds, for everybody: the Pantry, Settings, Profile, (for the
 super admin) Admin, the other homes, and **Log out** at the foot — the header carries no
-Log out of its own, so a browser test opens the menu first (`openHomeMenu`). The pantry is
+Log out of its own, so a browser test opens the menu first (`openHomeMenu`, which presses
+whichever of the two buttons is drawn). The pantry is
 in it and is not administration: it is above Settings and drawn for every member, because
 what the household has in the cupboard is everyday business rather than a setting (see
 *The household has a cupboard*). The panel slides in from the right (`side-in`/`side-out`),
 holds a history entry and the scroll lock like a sheet, and is portalled to `<body>`
-because the header moves with the scroll. The list of other homes appears inside it only
+because the header and the tab bar move with the scroll. The list of other homes appears inside it only
 when there is more than one, because a chooser with a single choice is furniture.
 
 ### Somebody joins a home through a link, never an addressed code
@@ -1314,7 +1320,7 @@ a refusal rather than a cheerful "Added to Shopping", because nothing was added.
 the add box puts salt on the list, pantry or no pantry: that is somebody asking on
 purpose, and second-guessing it would be an app arguing with its own add button.
 
-**`/pantry` is reached from the header's side menu, above Settings, and it is
+**`/pantry` is reached from the side menu, above Settings, and it is
 everybody's.** The actions take the home from the session and go through `homeDb`, and
 they make **no admin check at all** — unlike the recipe-category ones beside them.
 Which household ran out of rice on a Tuesday is not a question about who runs the

@@ -46,7 +46,7 @@ test("every button and link on the household's pages presses in and is at least 
   const task = await db.task.findFirstOrThrow({ where: { homeId: homes.flat } });
 
   await loginAs(alex);
-  // What a press opens: the dashboard's "+", the home menu, a list's three dots.
+  // What a press opens: the dashboard's "+", the side menu with its pin handles, a list's three dots.
   // Before the pages: action mode, once opened, is where a fresh load is sent back to
   // (`ResumeCooking`), so the dashboard would not stay put after it.
   const problems = [
@@ -56,11 +56,6 @@ test("every button and link on the household's pages presses in and is at least 
     })),
     ...(await auditOpened(page, "/dashboard", () => openHomeMenu(page))),
     ...(await auditOpened(page, "/lists", () => openMenu(page))),
-    // The tab bar's menu of every tab, with its pin buttons.
-    ...(await auditOpened(page, "/tasks", async () => {
-      await page.locator("nav.app-bottombar").getByRole("button", { name: "Menu" }).click();
-      await expect(page.getByRole("dialog")).toBeVisible();
-    })),
   ];
   problems.push(...(await audit(page, [
     "/dashboard",

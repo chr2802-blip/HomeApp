@@ -100,8 +100,8 @@ export function MenuIcon({ className }: { className?: string }) {
 
 /**
  * Every tab, in `TAB_KEYS`' order. Admin is not among them: it is the installation rather
- * than a household, so it is reached from the menu under the home's name, where Settings
- * and Profile already are (`HomeMenu`). Which of these sit in the phone's tab bar is the
+ * than a household, so it is reached from the side menu, where Settings and Profile
+ * already are (`HomePanel`). Which of these sit in the phone's tab bar is the
  * person's own choice (`readPins`); the desktop header draws them all.
  * `on` leaves out what the home has switched off (`useModules`).
  */

@@ -22,7 +22,8 @@ import { readTiles } from "@/lib/dashboard-tiles";
  *
  * It is one page for somebody in three households, because none of this is a household's
  * business — a name changed here is the name every home sees. That is also why it sits
- * in the header's menu beside Settings rather than inside them: settings belong to a
+ * behind the picture in the header, and in the side menu beside Settings, rather than
+ * inside them: settings belong to a
  * home, and a person does not.
  */
 export default async function ProfilePage() {
