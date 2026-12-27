@@ -32,6 +32,11 @@ below show without scrolling → specs, docs.
 The 2026-12-08 session asked whether two ☰ on one screen was right and left it open. The
 answer was this session: a duplicate icon was a duplicate menu.
 
+The first push failed on `modules.spec.ts`, unrelated to this change: Playwright's click on a
+row of a page still sliding in scrolls it (121px here), the tab bar can go out with that
+scroll, and the next press on the bar waits 30s for it. The spec now scrolls back to the
+top before pressing the bar; another spec that presses it after a row wants the same.
+
 ## What CLAUDE.md did not say
 
 That a phone has one side menu. It says so now, under *Administration is two different

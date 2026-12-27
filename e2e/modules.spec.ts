@@ -51,6 +51,9 @@ test("without the pantry, a home's only list is what the Lists tab opens", async
   await expect(page.getByRole("switch", { name: "Supplies" })).toHaveAttribute("aria-checked", "false");
   await expect.poll(async () => (await db.home.findUniqueOrThrow({ where: { id: home.id } })).hiddenModules).toEqual(["pantry"]);
 
+  // Pressing the switch while the page is still arriving scrolls it, and the tab bar goes out
+  // with the scroll (`ScrollBars`): back at the top it always shows.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator("nav.app-bottombar").getByRole("link", { name: "Lists" }).click();
   await expect(page.getByRole("heading", { name: "Groceries", level: 1 })).toBeVisible();
 
