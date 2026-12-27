@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { ACCOUNTS, clickAndConfirm, expect, openDialog, openMenu, test } from "./helpers/fixtures";
+import { ACCOUNTS, clickAndConfirm, expect, openDialog, openMenu, sheetsClosed, test } from "./helpers/fixtures";
 import { prisma } from "./helpers/database";
 
 test.beforeEach(async ({ loginAs, page }) => {
@@ -123,6 +123,7 @@ test("every tick comes off at once, and the rows stay where they were", async ({
   await expect(page.getByRole("button", { name: "Mark as done" })).toHaveCount(3);
 
   // Kept, and in the order the list was written in rather than the order it came back.
+  await sheetsClosed(page);
   await page.reload();
   await expect(page.getByRole("button", { name: "Mark as done" })).toHaveCount(3);
   await expect(page.getByRole("button", { name: /Completed/ })).toHaveCount(0);

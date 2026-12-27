@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { ACCOUNTS, expect, openHomeMenu, test } from "./helpers/fixtures";
+import { ACCOUNTS, expect, openHomeMenu, sheetsClosed, test } from "./helpers/fixtures";
 
 /**
  * Drags tab `name` by its grip and lets go over the row of tab `onto`, or — for null — on
@@ -70,6 +70,7 @@ test.describe("the tab bar", () => {
     await drawer.getByRole("button", { name: "Close" }).click();
     await expect(lit(page, "Tasks")).toHaveCSS("scale", "1.1");
 
+    await sheetsClosed(page);
     await page.reload();
     await expect(bar(page).getByRole("link")).toHaveText(["Home", "Food", "Tasks"]);
   });
