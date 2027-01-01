@@ -46,11 +46,6 @@ export function TimesProvider({
   return <TimesContext value={{ servings, times, setTimes }}>{children}</TimesContext>;
 }
 
-/** The multiplier being shown, for something on the page that acts on it ("Add to list"). */
-export function useTimes(): number {
-  return useContext(TimesContext).times;
-}
-
 /** The − 2× + control, with the people that feeds under it where the recipe knows. */
 export function TimesStepper() {
   const { servings, times, setTimes } = useContext(TimesContext);

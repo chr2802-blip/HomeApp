@@ -8,7 +8,7 @@ import { canAdministerCurrentHome } from "@/lib/access";
 import { homeDb } from "@/lib/home-db";
 import { readForm, requiredText, MAX_NAME } from "@/lib/form";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
-import { checkRateLimit, recordFailedAttempt, takePasswordAttempt } from "@/lib/rate-limit";
+import { takeAttempt, takePasswordAttempt } from "@/lib/rate-limit";
 import { canSealSecrets, openSecret, sealSecret } from "@/lib/secret-box";
 import { NemligError, NemligSession, type NemligFailure, type NemligProduct } from "@/lib/nemlig";
 import { fillBasket, proposeAll, type BasketChoice, type BasketLine, type Proposal, type Remembered } from "@/lib/nemlig-basket";
@@ -54,9 +54,8 @@ async function adminUser() {
 
 /** A press counted against `scope`, or the sentence saying to wait. */
 async function spend(scope: string, userId: string, say: Say): Promise<string | null> {
-  const limit = await checkRateLimit(scope, userId);
+  const limit = await takeAttempt(scope, userId);
   if (!limit.allowed) return say(NEMLIG.busy, { minutes: limit.retryAfterMinutes });
-  await recordFailedAttempt(scope, userId);
   return null;
 }
 

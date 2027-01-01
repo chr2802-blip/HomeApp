@@ -1,7 +1,7 @@
 "use server";
 
 import { requireHomeUser } from "@/lib/auth";
-import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import { fetchRecipeFromUrl, type ImportOutcome } from "@/lib/recipe-import";
 import { sayIn } from "@/lib/copy/say";
 import { RECIPES } from "@/lib/copy/recipes";
@@ -10,20 +10,14 @@ import type { HomeLanguage } from "@prisma/client";
 /**
  * An import costs this app an outbound fetch and a model call, and both of those are spent
  * on somebody else's say-so: the link is whatever was pasted, and the reading is billed.
- * So the same limiter the login form uses is pointed at it — eight in a quarter of an hour,
- * per person per address, which no cook filing away recipes will ever notice and which
+ * So it is limited — eight in a quarter of an hour, per person, which no cook filing away recipes will ever notice and which
  * bounds what a stolen session can run up.
  *
- * `recordFailedAttempt` is recording an attempt here rather than a failure; the name is the
- * login form's and is left alone rather than churning `auth.ts` for it. Every import counts,
- * successful or not, because it is the spending that is being limited and not the mistakes.
+ * Every import counts, successful or not, because it is the spending that is being limited and not the mistakes.
  */
 async function overLimit(userId: string, language: HomeLanguage) {
-  const limit = await checkRateLimit("import", userId);
-  if (limit.allowed) {
-    await recordFailedAttempt("import", userId);
-    return null;
-  }
+  const limit = await takeAttempt("import", userId);
+  if (limit.allowed) return null;
   return {
     ok: false as const,
     error: sayIn(language)(RECIPES.rateLimited, { minutes: limit.retryAfterMinutes }),

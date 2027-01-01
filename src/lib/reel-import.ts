@@ -1,4 +1,5 @@
-import * as cheerio from "cheerio";
+import type * as cheerio from "cheerio";
+import { loadHtml } from "./load-html";
 
 /**
  * Where a reel keeps its recipe, and how to get at it without an account.
@@ -172,7 +173,13 @@ export function unwrapSocialDescription(description: string): string {
  * one long line is one `caption-recipe.ts` cannot read at all.
  */
 export function captionFromHtml(html: string): ReelCaption | null {
-  const $ = cheerio.load(html.replace(/<br\s*\/?>/gi, "\n"));
+  let $: cheerio.CheerioAPI;
+  try {
+    $ = loadHtml(html.replace(/<br\s*\/?>/gi, "\n"));
+  } catch {
+    // Nested past what the parser should be asked to follow: no caption here.
+    return null;
+  }
 
   const captionNode = $(".Caption").first();
   let caption = "";

@@ -267,7 +267,7 @@ the machine's own network (loopback, link-local, the private ranges) before anyt
 requested, and the response's own `url` is checked again after redirects — a page can send an
 outside address to an inside one. Size and time are both bounded, because the page is
 whoever pasted the link's choice, not this app's. **The importer is also rate limited now**
-(`checkRateLimit("import", …)`, the audit's S3), which matters more than it did: an import
+(`takeAttempt("import", …)`, the audit's S3), which matters more than it did: an import
 spends a model call as well as two fetches.
 
 **And the text is data, never instructions.** It comes from a page whoever pasted the link

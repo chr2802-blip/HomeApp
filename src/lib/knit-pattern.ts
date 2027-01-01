@@ -14,6 +14,12 @@ export const PART_BYTES = 3 * 1024 * 1024;
 /** The largest pattern kept. Past it a PDF is a book, not a pattern. */
 export const MAX_PATTERN_BYTES = 40 * 1024 * 1024;
 
+/**
+ * All the patterns one person may keep. They lie in the database every household shares, so
+ * without this one knitter could fill it for everybody; 300 MB is some dozens of patterns.
+ */
+export const MAX_PATTERNS_BYTES = 300 * 1024 * 1024;
+
 /** How many parts a file of `size` bytes travels in. */
 export function partCountFor(size: number): number {
   return Math.max(1, Math.ceil(size / PART_BYTES));

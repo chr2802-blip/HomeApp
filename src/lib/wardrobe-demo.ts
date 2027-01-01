@@ -4,8 +4,6 @@
  */
 export type DemoItem = { id: string; name: string; kind: string; emoji: string; tint: string; price: number; worn: number };
 
-export const DEMO_KINDS = ["Overdele", "Bukser", "Nederdele", "Kjoler", "Overtøj", "Sko", "Tilbehør"];
-
 export const DEMO_ITEMS: DemoItem[] = [
   { id: "1", name: "Hvid skjorte", kind: "Overdele", emoji: "👔", tint: "#f4ede3", price: 499, worn: 12 },
   { id: "2", name: "Strikket cardigan", kind: "Overdele", emoji: "🧥", tint: "#e9d7c3", price: 0, worn: 8 },

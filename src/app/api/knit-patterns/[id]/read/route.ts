@@ -3,8 +3,8 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { ownDb } from "@/lib/own-db";
-import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
-import { readKnitPattern } from "@/lib/knit-read";
+import { takeAttempt } from "@/lib/rate-limit";
+import { MAX_READ_BYTES, readKnitPattern } from "@/lib/knit-read";
 import { fillProjectNeedles } from "@/lib/knit-pattern-needles";
 
 export const dynamic = "force-dynamic";
@@ -37,17 +37,23 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   const db = ownDb(user.id);
   const pattern = await db.knitPattern.findUnique({
     where: { id },
-    select: { id: true, complete: true, parts: { select: { data: true }, orderBy: { index: "asc" } } },
+    select: { id: true, complete: true, size: true },
   });
   if (!pattern || !pattern.complete) return new NextResponse(null, { status: 404 });
 
-  const limit = await checkRateLimit("knit-read", user.id);
+  // Everything that can refuse is asked before the PDF is: it is up to 40 MB out of the database.
+  if (pattern.size > MAX_READ_BYTES) return NextResponse.json<KnitReadResponse>({ ok: false, reason: "too-big" });
+  const limit = await takeAttempt("knit-read", user.id);
   if (!limit.allowed) {
     return NextResponse.json<KnitReadResponse>({ ok: false, reason: "too-many", minutes: limit.retryAfterMinutes });
   }
-  await recordFailedAttempt("knit-read", user.id);
 
-  const pdf = Buffer.concat(pattern.parts.map((part) => Buffer.from(part.data)));
+  const parts = await db.knitPatternPart.findMany({
+    where: { patternId: pattern.id },
+    orderBy: { index: "asc" },
+    select: { data: true },
+  });
+  const pdf = Buffer.concat(parts.map((part) => Buffer.from(part.data)));
   const outcome = await readKnitPattern(pdf, user.homeId);
   if (!outcome.ok) return NextResponse.json<KnitReadResponse>({ ok: false, reason: outcome.reason });
 

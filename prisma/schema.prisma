@@ -1298,6 +1298,7 @@ model WardrobeItem {
   owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   photo Photo? @relation(fields: [photoId], references: [id], onDelete: SetNull)
 
+  @@index([photoId])
   @@index([ownerId, kind])
 }
 
@@ -1368,6 +1369,8 @@ model KnitProject {
   needles  KnitNeedle[]
   stepNotes KnitStepNote[]
 
+  @@index([photoId])
+  @@index([patternId])
   @@index([ownerId])
 }
 

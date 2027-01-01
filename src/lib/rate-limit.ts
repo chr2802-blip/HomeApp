@@ -41,6 +41,10 @@ const WINDOW_MS = 15 * 60 * 1000;
  *
  * `test-push` counts presses of "Send test notification", which posts to a push service
  * on every press; the default eight is plenty for somebody checking their phone works.
+ *
+ * `recipe-share` counts the times one person's sharing is told to one other home. Sharing
+ * is never refused, but past three in a quarter of an hour that home hears no more of it:
+ * nobody there asked, and sharing, unsharing and sharing again was a push each time.
  */
 const MAX_ATTEMPTS: Record<string, number> = {
   prepare: 30,
@@ -52,6 +56,7 @@ const MAX_ATTEMPTS: Record<string, number> = {
   "nemlig-search": 80,
   "nemlig-send": 20,
   "join-link": 20,
+  "recipe-share": 3,
 };
 const DEFAULT_MAX_ATTEMPTS = 8;
 
@@ -80,7 +85,7 @@ async function attemptKey(scope: string, identifier: string) {
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterMinutes: number };
 
 /** Whether `key` has had more than `allowed` attempts in the last `windowMs`. */
-async function verdict(key: string, windowMs: number, allowed: number, inclusive: boolean): Promise<RateLimitResult> {
+async function verdict(key: string, windowMs: number, allowed: number): Promise<RateLimitResult> {
   const since = new Date(Date.now() - windowMs);
   const attempts = await prisma.loginAttempt.findMany({
     where: { key, createdAt: { gte: since } },
@@ -88,15 +93,11 @@ async function verdict(key: string, windowMs: number, allowed: number, inclusive
     select: { createdAt: true },
   });
 
-  if (inclusive ? attempts.length <= allowed : attempts.length < allowed) return { allowed: true };
+  if (attempts.length <= allowed) return { allowed: true };
 
   const oldest = attempts[0]!.createdAt.getTime();
   const retryAfterMs = Math.max(0, oldest + windowMs - Date.now());
   return { allowed: false, retryAfterMinutes: Math.max(1, Math.ceil(retryAfterMs / 60000)) };
-}
-
-export async function checkRateLimit(scope: string, identifier: string): Promise<RateLimitResult> {
-  return verdict(await attemptKey(scope, identifier), WINDOW_MS, attemptsAllowed(scope), false);
 }
 
 /** How long a row is kept: the longest window anything here counts over. */
@@ -109,10 +110,40 @@ async function sweep() {
     .catch(() => {});
 }
 
-export async function recordFailedAttempt(scope: string, identifier: string) {
-  const key = await attemptKey(scope, identifier);
-  await prisma.loginAttempt.create({ data: { key } });
+/**
+ * Scopes counted per client address. Only what a stranger does is: somebody signed in, or
+ * one invitation link, is counted wherever the requests come from, or changing network
+ * would be a fresh allowance.
+ */
+const PER_CLIENT = new Set(["signup"]);
+
+export type Attempt =
+  | {
+      allowed: true;
+      /** It came to nothing: this try does not count. */
+      release: () => Promise<void>;
+    }
+  | { allowed: false; retryAfterMinutes: number };
+
+/**
+ * One of something limited — a paid model call, an upload, a push — counted **before** it
+ * is allowed, for the reason `takePasswordAttempt` is: a burst sent at once otherwise all
+ * reads the same count and passes. One refused takes its row back out. Passwords go
+ * through `takePasswordAttempt`, which counts per client *and* per account.
+ */
+export async function takeAttempt(scope: string, identifier: string): Promise<Attempt> {
+  const key = PER_CLIENT.has(scope)
+    ? await attemptKey(scope, identifier)
+    : createHash("sha256").update(`${scope}:anywhere:${identifier.trim().toLowerCase()}`).digest("hex");
+  const { id } = await prisma.loginAttempt.create({ data: { key }, select: { id: true } });
+  const release = () => prisma.loginAttempt.deleteMany({ where: { id } }).then(() => {});
+  const limit = await verdict(key, WINDOW_MS, attemptsAllowed(scope));
+  if (!limit.allowed) {
+    await release();
+    return limit;
+  }
   await sweep();
+  return { allowed: true, release };
 }
 
 /**
@@ -174,8 +205,8 @@ export async function takePasswordAttempt(scope: string, identifier: string): Pr
   const forget = () => prisma.loginAttempt.deleteMany({ where: { id: { in: ids } } }).then(() => {});
 
   const verdicts = await Promise.all([
-    verdict(clientKey, WINDOW_MS, attemptsAllowed(scope), true),
-    verdict(ownerKey, ACCOUNT_WINDOW_MS, ACCOUNT_MAX_ATTEMPTS, true),
+    verdict(clientKey, WINDOW_MS, attemptsAllowed(scope)),
+    verdict(ownerKey, ACCOUNT_WINDOW_MS, ACCOUNT_MAX_ATTEMPTS),
   ]);
   const refused = verdicts.filter((one) => !one.allowed);
   if (refused.length) {

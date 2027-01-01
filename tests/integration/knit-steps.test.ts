@@ -10,7 +10,7 @@ import { createHomeWithMembers, signIn, submit } from "../helpers/factories";
  * function — what it answers is `ai-readers.test.ts`'s; here it is what is kept.
  */
 const readKnitPattern = vi.fn();
-vi.mock("@/lib/knit-read", () => ({ readKnitPattern }));
+vi.mock("@/lib/knit-read", () => ({ readKnitPattern, MAX_READ_BYTES: 22 * 1024 * 1024 }));
 
 const { POST } = await import("@/app/api/knit-patterns/[id]/read/route");
 const { countKnitStep, saveKnitStepNote, setKnitProjectPattern, setKnitSize, setKnitStep } = await import(
@@ -96,6 +96,14 @@ describe("reading a pattern into steps", () => {
     await read(pattern.id);
     expect(await prisma.knitProject.findUniqueOrThrow({ where: { id: project.id } })).toMatchObject({ size: null, step: null });
     expect(await prisma.knitCounter.findUniqueOrThrow({ where: { id: counter.id } })).toMatchObject({ step: null, count: 4 });
+  });
+
+  it("refuses one too big to read without counting a try", async () => {
+    const pattern = await patternWith(null);
+    await prisma.knitPattern.update({ where: { id: pattern.id }, data: { size: 23 * 1024 * 1024 } });
+    expect(await (await read(pattern.id)).json()).toEqual({ ok: false, reason: "too-big" });
+    expect(readKnitPattern).not.toHaveBeenCalled();
+    expect(await prisma.loginAttempt.count()).toBe(0);
   });
 
   it("is nobody else's to read, nor an unfinished pattern", async () => {

@@ -190,6 +190,10 @@ export const KNIT_PATTERN = {
   save: { EN: "Save the pattern", DA: "Gem opskriften" },
   sending: { EN: "Saving {percent}%", DA: "Gemmer {percent} %" },
   notPdf: { EN: "That file is not a PDF.", DA: "Den fil er ikke en PDF." },
+  noRoom: {
+    EN: "You have no room for more patterns ({max} in all). Delete one you no longer use.",
+    DA: "Du har ikke plads til flere opskrifter ({max} i alt). Slet en, du ikke bruger længere.",
+  },
   tooBig: { EN: "That PDF is over {max}.", DA: "Den PDF er over {max}." },
   failed: {
     EN: "The pattern could not be saved. Try again.",

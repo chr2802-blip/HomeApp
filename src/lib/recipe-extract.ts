@@ -1,4 +1,5 @@
-import * as cheerio from "cheerio";
+import type * as cheerio from "cheerio";
+import { loadHtml } from "./load-html";
 
 /**
  * Stage one of an import: getting the text off the page, and nothing else.
@@ -304,7 +305,7 @@ function decodeEntities(text: string): string {
  * the reader is being asked to find a recipe, not to read a comment section.
  */
 function bodyText(html: string): string {
-  const $ = cheerio.load(html.replace(/<br\s*\/?>/gi, "\n"));
+  const $ = loadHtml(html.replace(/<br\s*\/?>/gi, "\n"));
   $("script, style, noscript, nav, header, footer, form, aside, iframe, svg").remove();
 
   const text = $("main").first().text() || $("body").text() || "";
@@ -334,7 +335,7 @@ function block(label: string, text: string): string {
  */
 export function extractFromHtml(html: string, sourceUrl: string): RawExtract | null {
   const jsonLd = findRecipeNode(jsonLdBlocks(html));
-  const $ = cheerio.load(html);
+  const $ = loadHtml(html);
   const microdata = microdataRecipeRoot($);
   const hasMicrodata = microdata.length > 0;
 

@@ -7,12 +7,12 @@ import { requireHomeUser } from "@/lib/auth";
 import { ownDb } from "@/lib/own-db";
 import { readForm, requiredText } from "@/lib/form";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
-import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import { sayIn } from "@/lib/copy/say";
 import { KNIT_PATTERN } from "@/lib/copy/knitting";
 import { clampIndex, readKnitReading, stepCount, type KnitReading } from "@/lib/knit-reading";
 import { fillProjectNeedles } from "@/lib/knit-pattern-needles";
-import { MAX_PATTERN_BYTES, formatBytes, partCountFor, readMark, readPatternYarns, type PatternYarn } from "@/lib/knit-pattern";
+import { MAX_PATTERNS_BYTES, MAX_PATTERN_BYTES, formatBytes, partCountFor, readMark, readPatternYarns, type PatternYarn } from "@/lib/knit-pattern";
 
 /**
  * A person's knitting patterns, kept as PDFs. The bytes arrive in parts through
@@ -53,13 +53,19 @@ export async function startKnitPattern(input: {
     return { ok: false, error: say(KNIT_PATTERN.tooBig, { max: formatBytes(MAX_PATTERN_BYTES, user.homeLanguage) }) };
   }
 
-  const limit = await checkRateLimit("knit-pattern", user.id);
+  const limit = await takeAttempt("knit-pattern", user.id);
   if (!limit.allowed) return { ok: false, error: say(KNIT_PATTERN.tooMany, { minutes: limit.retryAfterMinutes }) };
-  await recordFailedAttempt("knit-pattern", user.id);
 
   // A pattern somebody gave up on halfway (the phone put down, the signal lost) is
   // taken away with its parts the next time they start one.
   await db.knitPattern.deleteMany({ where: { complete: false, createdAt: { lt: new Date(Date.now() - UNFINISHED_MS) } } });
+
+  // By what each pattern says it will weigh, so one still on its way in is counted whole.
+  const kept = await db.knitPattern.aggregate({ _sum: { size: true } });
+  if ((kept._sum.size ?? 0) + size > MAX_PATTERNS_BYTES) {
+    await limit.release();
+    return { ok: false, error: say(KNIT_PATTERN.noRoom, { max: formatBytes(MAX_PATTERNS_BYTES, user.homeLanguage) }) };
+  }
 
   const pattern = await db.knitPattern.create({
     data: {
@@ -111,10 +117,13 @@ export async function finishKnitPattern(id: string, projectId?: string | null): 
 /** Replaces a pattern's yarn rows with these, in this order. */
 async function writeYarns(ownerId: string, patternId: string, yarns: PatternYarn[]) {
   const db = ownDb(ownerId);
-  await db.knitPatternYarn.deleteMany({ where: { patternId } });
-  for (const [position, yarn] of yarns.entries()) {
-    await db.knitPatternYarn.create({ data: { ownerId, patternId, name: yarn.name, amount: yarn.amount, position } });
-  }
+  // Together, so a write that fails halfway leaves the yarns that were there.
+  await db.$transaction([
+    db.knitPatternYarn.deleteMany({ where: { patternId } }),
+    db.knitPatternYarn.createMany({
+      data: yarns.map((yarn, position) => ({ ownerId, patternId, name: yarn.name, amount: yarn.amount, position })),
+    }),
+  ]);
 }
 
 /** A pattern's name and the yarns it calls for, from its edit sheet. */

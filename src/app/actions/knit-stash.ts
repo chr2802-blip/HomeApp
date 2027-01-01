@@ -72,20 +72,6 @@ export async function updateStashYarn(_prev: ActionResult, formData: FormData): 
   return ok();
 }
 
-/**
- * The skeins left, set to a number rather than moved by one, so a double tap or a retry
- * lands where the thumb meant — like the pantry's stepper. Zero is "used up", and kept.
- */
-export async function setStashSkeins(id: string, skeins: number): Promise<boolean> {
-  const user = await requireHomeUser();
-  const db = ownDb(user.id);
-  const yarn = await db.knitStashYarn.findUnique({ where: { id }, select: { id: true } });
-  if (!yarn || !Number.isInteger(skeins)) return false;
-  await db.knitStashYarn.update({ where: { id: yarn.id }, data: { skeins: Math.min(MAX_SKEINS, Math.max(0, skeins)) } });
-  refreshStash();
-  return true;
-}
-
 export async function deleteStashYarn(formData: FormData) {
   const user = await requireHomeUser();
   const db = ownDb(user.id);

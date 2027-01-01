@@ -283,6 +283,16 @@ describe("fetchRecipeFromUrl", () => {
     expect(normalizeRecipe).not.toHaveBeenCalled();
   });
 
+  it("says it found no recipe on a page nested too deep to parse, rather than failing", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(htmlResponse("<div>".repeat(50_000))));
+
+    expect(await fetchRecipeFromUrl("https://example.com/recipe", HOME_ID, "EN")).toMatchObject({ ok: false, notARecipe: true });
+    expect(normalizeRecipe).not.toHaveBeenCalled();
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining("recipe_extract_failed"));
+    warned.mockRestore();
+  });
+
   it("reports a network failure rather than throwing", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("boom")));
 

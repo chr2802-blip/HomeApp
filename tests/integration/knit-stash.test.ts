@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { ownDb } from "@/lib/own-db";
-import { addStashYarn, deleteStashYarn, setStashSkeins, updateStashYarn } from "@/app/actions/knit-stash";
+import { addStashYarn, deleteStashYarn, updateStashYarn } from "@/app/actions/knit-stash";
 import { addKnitAbbreviation, deleteKnitAbbreviation, updateKnitAbbreviation } from "@/app/actions/knit-abbreviations";
 import { createHomeWithMembers, formData, signIn, submit } from "../helpers/factories";
 
@@ -62,7 +62,6 @@ describe("the yarn stash", () => {
     const yarn = await prisma.knitStashYarn.findFirstOrThrow();
     await signIn(member);
     expect(await submit(updateStashYarn, { id: yarn.id, name: "Mine", skeins: "9" })).toMatchObject({ ok: false });
-    expect(await setStashSkeins(yarn.id, 9)).toBe(false);
     await deleteStashYarn(formData({ id: yarn.id }));
     expect(await prisma.knitStashYarn.findUniqueOrThrow({ where: { id: yarn.id } })).toMatchObject({ name: "Lima", skeins: 2 });
 

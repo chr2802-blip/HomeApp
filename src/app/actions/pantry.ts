@@ -23,7 +23,7 @@ import {
 } from "@/lib/pantry";
 import { lookupGood } from "@/lib/pantry-goods";
 import { MAX_GOODS_PER_SORT, sortPantryGoods } from "@/lib/pantry-sort";
-import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { sayIn, type Say } from "@/lib/copy/say";
 import { PANTRY } from "@/lib/copy/pantry";
@@ -325,11 +325,10 @@ export async function sortPantry(): Promise<ActionResult> {
 
   let outcome: ActionResult = ok();
   if (unknown.length > 0) {
-    const limit = await checkRateLimit("pantry-sort", user.id);
+    const limit = await takeAttempt("pantry-sort", user.id);
     if (!limit.allowed) {
       outcome = fail(say(PANTRY.sortTooSoon, { minutes: limit.retryAfterMinutes }));
     } else {
-      await recordFailedAttempt("pantry-sort", user.id);
       const asked = unknown.slice(0, MAX_GOODS_PER_SORT);
       const sorted = await sortPantryGoods(
         asked.map((item) => item.name),

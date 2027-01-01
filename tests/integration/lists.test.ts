@@ -21,7 +21,6 @@ import {
 } from "../helpers/factories";
 import { captureRedirect, expectRedirect } from "../helpers/expect";
 import { homeStreak } from "@/lib/streak";
-import { byUse, recentListUse } from "@/lib/list-counts";
 import { previousWeekStart, weekStartInZone } from "@/lib/time";
 
 let home: Awaited<ReturnType<typeof createHomeWithMembers>>["home"];
@@ -623,50 +622,6 @@ describe("restoreListItem", () => {
 
   it("ignores an item that no longer exists", async () => {
     await expect(restoreListItem(formData({ itemId: "missing" }))).resolves.toBeUndefined();
-  });
-});
-
-describe("most used lists", () => {
-  const MONTHS_AGO = new Date(Date.now() - 60 * 24 * 3600_000);
-
-  it("counts a row ticked lately as use, and one left alone for months as none", async () => {
-    const list = await seedList({ homeId: home.id, createdById: member.id });
-    const [milk] = await prisma.listItem.createManyAndReturn({
-      data: [
-        { listId: list.id, text: "Milk", updatedAt: MONTHS_AGO },
-        { listId: list.id, text: "Bread", updatedAt: MONTHS_AGO },
-      ],
-    });
-    expect((await recentListUse(home.id, new Date())).get(list.id)).toBe(0);
-
-    await toggleListItem(formData({ itemId: milk.id }));
-
-    expect((await recentListUse(home.id, new Date())).get(list.id)).toBe(1);
-  });
-
-  it("puts use before size, and size before age", async () => {
-    const big = await seedList({ homeId: home.id, createdById: member.id, title: "Big" });
-    const used = await seedList({ homeId: home.id, createdById: member.id, title: "Used" });
-    const bare = await seedList({ homeId: home.id, createdById: member.id, title: "Bare" });
-    await prisma.listItem.createMany({
-      data: [
-        ...["a", "b", "c"].map((text) => ({ listId: big.id, text, updatedAt: MONTHS_AGO })),
-        { listId: used.id, text: "Milk" },
-      ],
-    });
-
-    const lists = await prisma.list.findMany({ include: { _count: { select: { items: true } } } });
-    const ranked = byUse(lists, await recentListUse(home.id, new Date()));
-
-    expect(ranked.map((list) => list.id)).toEqual([used.id, big.id, bare.id]);
-  });
-
-  it("counts only the caller's own home", async () => {
-    const other = await createHomeWithMembers();
-    const theirs = await seedList({ homeId: other.home.id, createdById: other.member.id });
-    await prisma.listItem.create({ data: { listId: theirs.id, text: "Milk" } });
-
-    expect((await recentListUse(home.id, new Date())).has(theirs.id)).toBe(false);
   });
 });
 

@@ -6,7 +6,7 @@ import { Prisma, type HomeLanguage } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireHomeUser } from "@/lib/auth";
-import { checkRateLimit, recordFailedAttempt, type RateLimitResult } from "@/lib/rate-limit";
+import { takeAttempt, type Attempt } from "@/lib/rate-limit";
 import { homeDb } from "@/lib/home-db";
 import { homeScoped } from "@/lib/scoped";
 import { endShares, readableRecipe, recipeReach } from "@/lib/recipe-sharing";
@@ -234,10 +234,8 @@ async function readForCreating(
  * the reader is down, which is store the recipe and clear its breakdown. Nothing about a
  * limit on the model should stand between a cook and writing a recipe down.
  */
-async function takeReading(userId: string): Promise<RateLimitResult> {
-  const limit = await checkRateLimit("prepare", userId);
-  if (limit.allowed) await recordFailedAttempt("prepare", userId);
-  return limit;
+function takeReading(userId: string): Promise<Attempt> {
+  return takeAttempt("prepare", userId);
 }
 
 export async function createRecipe(_prev: ActionResult, formData: FormData): Promise<ActionResult> {

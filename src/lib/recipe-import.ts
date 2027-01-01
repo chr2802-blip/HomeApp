@@ -216,7 +216,21 @@ export async function fetchRecipeFromUrl(
     return { ok: false, error: generic, notARecipe: true };
   }
 
-  const raw = extractFromHtml(decodeHtml(bytes, contentType), response.url);
+  let raw: RawExtract | null;
+  try {
+    raw = extractFromHtml(decodeHtml(bytes, contentType), response.url);
+  } catch (error) {
+    // A page built to be unreadable (`loadHtml`), or one that trips the parser some other
+    // way, is a page with no recipe to show for it — never an error screen.
+    console.warn(
+      JSON.stringify({
+        level: "warn",
+        event: "recipe_extract_failed",
+        detail: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return { ok: false, error: generic, notARecipe: true };
+  }
   if (!raw) return { ok: false, error: generic, notARecipe: true };
 
   return finish(raw, homeId, language, { notARecipe: generic });

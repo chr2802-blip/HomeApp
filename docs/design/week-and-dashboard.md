@@ -104,23 +104,13 @@ knowing and not worth a card each. The "Done" button inside it stays, because na
 somebody decides who is reminded and not who is allowed to do the job, and the fold
 starts shut like every other `Collapsible`.
 
-**The lists stop at `DASHBOARD_LISTS` and offer the rest.** Four is two rows on a
-desktop and the last block on the page; a fifth and a sixth are below the fold either
-way, where the Lists tab reaches them in one press. What this stops is the home with a
-dozen lists pushing everything else off the screen.
-
-**The four are the household's most used, not anybody's favourites.** Favourite lists
-(a star per person) were removed in 2026-12 by the household's choice: a shortcut
-somebody had to remember to set was a shortcut the dashboard mostly went without, and the
-recent lists it fell back to were the newest, not the ones in use. Now every list is
-ranked by `byUse` (`src/lib/list-counts.ts`): how many of its rows were touched —
-added, ticked, unticked, renamed, `ListItem.updatedAt` — in the last `LIST_USE_DAYS`
-(30), then by how many rows it has, then the newest. It is counted, never stored: the
-rows' own timestamps already answer it. It is the household's ranking, the same on
-every phone.
+**There is no block of lists any more.** It went in 2026-12 (#233), by the household's
+choice: each person's three tiles hold the lists they want, and the Lists tab has the rest.
+Favourites went just before it — a shortcut somebody had to remember to set was one the
+dashboard mostly went without.
 
 `e2e/suggested-recipe.spec.ts` holds the result: the dinner section stays under 160px,
-and the week, the dinner, what is due and the lists are all on one 390×680 screen. The
+and the week, the dinner and what is due are all on one 390×680 screen. The
 number is loose on purpose — what it catches is a hero coming back, not a line of
 padding.
 

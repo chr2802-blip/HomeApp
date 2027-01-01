@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { homeDb } from "@/lib/home-db";
-import { PART_BYTES } from "@/lib/knit-pattern";
+import { MAX_PATTERNS_BYTES, PART_BYTES } from "@/lib/knit-pattern";
 import { GET, POST } from "@/app/api/knit-patterns/[id]/[part]/route";
 import {
   deleteKnitPattern,
@@ -81,6 +81,15 @@ describe("a pattern's upload", () => {
     expect(await startKnitPattern({ name: "Bog", fileName: "bog.pdf", size: 41 * 1024 * 1024 })).toMatchObject({ ok: false });
     expect(await startKnitPattern({ name: " ", fileName: "x.pdf", size: 10 })).toMatchObject({ ok: false });
     expect(await prisma.knitPattern.count()).toBe(0);
+  });
+
+  it("refuses a pattern there is no room for beside the person's others, and counts nobody else's", async () => {
+    const big = (ownerId: string) => ({ ownerId, name: "Bog", fileName: "bog.pdf", size: MAX_PATTERNS_BYTES / 10, partCount: 10, complete: true });
+    await prisma.knitPattern.createMany({ data: Array.from({ length: 10 }, () => big(member.id)) });
+    await prisma.knitPattern.createMany({ data: Array.from({ length: 9 }, () => big(admin.id)) });
+    expect(await startKnitPattern({ name: "Passer", fileName: "a.pdf", size: MAX_PATTERNS_BYTES / 10 })).toMatchObject({ ok: true });
+    expect(await startKnitPattern({ name: "Hue", fileName: "b.pdf", size: 1 })).toEqual({ ok: false, error: expect.stringContaining("300") });
+    expect(await prisma.knitPattern.count({ where: { ownerId: admin.id } })).toBe(10);
   });
 
   it("keeps the yarn the pattern calls for, in order, and none is fine", async () => {

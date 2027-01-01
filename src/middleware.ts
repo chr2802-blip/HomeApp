@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/join/"];
+// The share target answers a POST with a redirect of its own, whoever is asking.
+const PUBLIC_PATHS = ["/login", "/join/", "/patterns/share/receive"];
 
 /**
  * Cheap cookie-presence gate so unauthenticated requests never reach a page render.
@@ -29,6 +30,13 @@ export const config = {
     "/meals/:path*",
     "/pantry/:path*",
     "/bars/:path*",
+    "/baby/:path*",
+    "/wardrobe/:path*",
+    "/outfits/:path*",
+    "/outfit-plan/:path*",
+    "/knitting/:path*",
+    "/yarn/:path*",
+    "/patterns/:path*",
     "/recipes/:path*",
     "/admin/:path*",
     "/settings/:path*",

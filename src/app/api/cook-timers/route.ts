@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { recipeReach } from "@/lib/recipe-sharing";
-import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import {
   cancelTimerPush,
   readTimerRequest,
@@ -43,14 +43,16 @@ export async function POST(request: Request) {
   // Every message spends QStash's daily quota, shared by the whole installation. A cook
   // restarts a timer a handful of times a dinner; only a loop reaches this.
   const available = timerPushConfigured();
-  const limit = await checkRateLimit("cook-timer", user.id);
+  const limit = await takeAttempt("cook-timer", user.id);
   if (!limit.allowed) return NextResponse.json({ id: null, available });
 
   try {
     const id = await scheduleTimerPush({ userId: user.id, ...timer }, ringUrl(request.url));
-    if (id) await recordFailedAttempt("cook-timer", user.id);
+    // No message was spent (push not set up, or nobody to ring): the try does not count.
+    if (!id) await limit.release();
     return NextResponse.json({ id, available });
   } catch (error) {
+    await limit.release();
     // QStash down is a timer that rings in the page only, as it did before this existed.
     const message = error instanceof Error ? error.message : String(error);
     console.error(JSON.stringify({ level: "error", event: "cook_timer_schedule_failed", message }));

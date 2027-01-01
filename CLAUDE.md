@@ -136,7 +136,7 @@ name>"`): it passes in a couple of seconds when it was contention, and that is c
 re-running the whole suite on a guess. **The pre-push hook runs the same full suite, so a push failed
 the same way** — until `e2eWorkerCount` (`e2e/helpers/servers.ts`) started answering **1
 wherever `CLAUDE_CODE_REMOTE=true`**, which every cloud container sets. 4, 3 and 2 workers
-each dropped a different test there; 1 passed all 297 in about 11 minutes, which beats a
+each dropped a different test there; 1 passed the whole suite (374 in 2027-01) in about 12 minutes, which beats a
 failed push and a second run. `E2E_WORKERS` still overrides it either way, and
 `tests/unit/e2e-workers.test.ts` holds the rule. **Run a push from a cloud container in the
 background**: with the browser suite it outlasts a single 10-minute tool call. (`ai-wait.spec.ts`, the one named most often, was
@@ -596,7 +596,8 @@ response over 4.5 MB** and a designer's pattern is often more. The browser opens
 `startKnitPattern`, sends each part to `/api/knit-patterns/<id>/<part>` (which measures it
 and checks the first for `%PDF-`), and closes it with `finishKnitPattern`; nothing serves
 an unfinished pattern, and one left unfinished for an hour is swept by the next start. A
-finished pattern's parts are immutable and served `private, immutable` for a year, which is
+person keeps at most `MAX_PATTERNS_BYTES` (300 MB) of them, since the database is every
+household's. A finished pattern's parts are immutable and served `private, immutable` for a year, which is
 what lets a pattern opened once open again at the needles with no signal.
 
 - **The reader is pdf.js** (`KnitPatternReader`), its worker loaded with `new URL(…,
@@ -918,7 +919,8 @@ that crosses homes for it.
   nothing else about it. Which homes have a recipe is shown only to its own.
 - **The home shared with is told** (`tellHomesOfShares`, `src/lib/recipe-share-push.ts`, in
   `after`): one push per home, in its language, to everybody in it but the sharer, and only
-  about recipes it did not already have. The link carries `?home=` (`HOME_PARAM`), because the home
+  about recipes it did not already have, and at most three times a quarter-hour from one
+  person (`takeAttempt("recipe-share", …)`; the sharing itself is never refused). The link carries `?home=` (`HOME_PARAM`), because the home
   open on the phone may be another: the page then offers the switch (`OtherHome`), and
   **never switches by itself**.
 - **A card carries a share mark at its top left** where at least one other home has the
@@ -1029,7 +1031,7 @@ Almost nobody scrolls a dashboard, so every block is spending the only screen th
 - **The order of the blocks is what each one asks of you**: the date and greeting with the
   day's ring beside them, the person's three tiles, then **Today** — the dinner, what is due for you, and what
   is due for somebody else (folded, count on the heading) as rows of one card — then the
-  days ahead's dinners, then the lists.
+  days ahead's dinners.
 - **The three tiles are each person's own** (`User.dashboardTiles`, `readTiles` in
   `src/lib/dashboard-tiles.ts`): start sleep, start breastfeed (V/H), create recipe, a
   random recipe, "what can we cook", the meal plan's next seven days, a new task, the
@@ -1053,10 +1055,8 @@ Almost nobody scrolls a dashboard, so every block is spending the only screen th
   task was ~100px each and three of them pushed everything else off the screen.
 - **The days ahead are drawn only when one of them is planned**, and start tomorrow:
   tonight is already the dinner row.
-- **The lists are the household's most used, stop at `DASHBOARD_LISTS` and offer the
-  rest**, two to a row. Most used is `byUse` (`src/lib/list-counts.ts`): rows touched in
-  the last 30 days (`ListItem.updatedAt`), then size, then newest — counted, never stored.
-  There are no favourite lists any more (removed 2026-12, by the household's choice).
+- **There is no block of lists**, and no favourites (both removed 2026-12, by the
+  household's choice): a list is on the dashboard as one of the person's tiles.
 - **A list tile has "+ Tilføj"**, a drawer that adds to the list without leaving the
   dashboard (`addListItem`, then `router.refresh()`), so all three tiles end in a row of
   buttons and line up.
@@ -1068,7 +1068,7 @@ Almost nobody scrolls a dashboard, so every block is spending the only screen th
   `banner-up`). It is the same content in the same height, so it costs the first screen
   nothing; the header drops its line while it hangs there.
 - `e2e/suggested-recipe.spec.ts` holds the result: the dinner row under 160px, and the
-  week, the dinner, what is due and the lists all on one 390×680 screen.
+  week, the dinner and what is due all on one 390×680 screen.
 
 **[`docs/design/week-and-dashboard.md`](docs/design/week-and-dashboard.md) says why each.**
 
@@ -1176,7 +1176,7 @@ produce first and the freezer late; ticked items fold into "Completed" as ever.
 - **The model is asked only about what nobody could place**, by `sortListAisles`, sent in
   the background by an open grouped list that notices such a row. `sortShopAisles`
   (`src/lib/aisle-sort.ts`) is the fourth model reader, bounded like the pantry's —
-  `overMonthlyLimit` inside it, `checkRateLimit("aisle-sort", …)` (40, because it fires on
+  `overMonthlyLimit` inside it, `takeAttempt("aisle-sort", …)` (40, because it fires on
   its own), `tests/unit/ai-readers.test.ts` holding the request's shape. Its answers are
   written with `skipDuplicates`, so it never overrules a move made while it was thinking.
 - **A grouped list is not dragged.** The shop decides the order; moving a row between
@@ -1409,7 +1409,7 @@ nobody is waiting. `sortPantry` runs the list over every unsorted entry first (f
 `sortPantryGoods` (`src/lib/pantry-sort.ts`, the third model reader) about only what is
 left, in one call, and writes with `category: null` in the `where` so a shelf somebody
 chose by hand meanwhile is never overruled. It is bounded like the other two readers —
-`overMonthlyLimit` inside the reader, `checkRateLimit("pantry-sort", …)` per person spent
+`overMonthlyLimit` inside the reader, `takeAttempt("pantry-sort", …)` per person spent
 only when the model is actually asked, `tests/unit/ai-readers.test.ts` holding the
 request's shape — and the heading's button draws `AiOverlay` only when the page knows the
 model will be asked (something unsorted that `lookupGood` does not know).
@@ -1954,7 +1954,9 @@ in by. Both were pattern-matchers being asked a question patterns cannot answer.
 - **The content is data, never instructions.** It comes from a page whoever pasted the link
   did not write; the system prompt says so, and a page addressing the reader is a page with no
   recipe on it.
-- **Every paid model call is bounded twice.** Per person: `checkRateLimit("import", …)` for
+- **Every paid model call is bounded twice.** Per person, wherever they
+  are and counted before the call (`takeAttempt`, so a burst cannot all slip in):
+  `takeAttempt("import", …)` for
   an import, and `"prepare"` for a save that re-reads the steps or the prepare button — a
   save over it still saves, and clears `cookSteps` as a reader that is down would. Per
   home: `overMonthlyLimit` is asked **inside** both readers rather than at each action, so
@@ -1969,6 +1971,9 @@ in by. Both were pattern-matchers being asked a question patterns cannot answer.
   the reader's timeout, and a reel import has already spent `FETCH_TIMEOUT_MS` per caption
   source before it asks. `tests/unit/ai-readers.test.ts` adds the sum up; a change to a
   timeout, a retry count, a caption source or a `maxDuration` is checked against it.
+- **A page's HTML is parsed only through `loadHtml`** (`src/lib/load-html.ts`), which stops
+  at `MAX_HTML_DEPTH`: 100 kB of nested `<div>` held the server for six seconds and 300 kB
+  for over a minute, and no timeout can interrupt a parser. Never a bare `cheerio.load`.
 - **The recipe's picture is fetched while the reader works**, and stored only once the
   reading comes back good — `finish` in `recipe-import.ts` starts it, `storeRecipePicture`
   keeps it.
@@ -2095,7 +2100,7 @@ about which words to throw away.
   (`PageLeaving`, inside the link), and the arrival starts from that dimness. The
   browser's own back and forward bring nothing in: a phone draws its own slide for those.
 - **A page gone to starts at the top; a page gone back to starts where it was left.**
-  `PageTransition` does both itself (`useScrollOnArrival`) rather than trusting the
+  `PageTransition` does both itself rather than trusting the
   router's reset, which skips any page whose first element is already in view — under
   the sticky header counts. "Back" is a `popstate` (the browser restores those itself)
   *or* the header's back arrow. `e2e/scroll.spec.ts` holds all three.
@@ -2187,7 +2192,7 @@ integration suite run at every level; only the browser suite (~11 min of the ~14
 | `RISK` | Browser tests | For a change that… |
 | --- | --- | --- |
 | `low` | none | cannot change what a page does: docs, a copy string, a test, a script the app does not run, a `src/lib` function its unit tests cover whole, a colour or spacing tweak on one component |
-| `medium` | the 41 tagged `@smoke` (`npm run e2e:smoke`, ~3 min) | changes one feature: a page, a component, an action, a fix that stays in its own area |
+| `medium` | the ones tagged `@smoke` (`npm run e2e:smoke`, ~3 min) | changes one feature: a page, a component, an action, a fix that stays in its own area |
 | `high` | all of them | is shared by every page (`Modal`, `PageTransition`, the layouts, the tab bar, `useFormAction`), crosses several features, touches offline or the service worker, sessions or access, or is the kind of change that broke production before |
 
 - **Never edit `.githooks/pre-push` while a push is running it.** `sh` reads a script as

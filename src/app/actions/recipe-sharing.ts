@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireHomeUser } from "@/lib/auth";
 import { homeDb } from "@/lib/home-db";
 import { tellHomesOfShares } from "@/lib/recipe-share-push";
+import { takeAttempt } from "@/lib/rate-limit";
 import { endShares } from "@/lib/recipe-sharing";
 import { readCategoryChoice, RECIPE_IDS_FIELD, SHARE_HOMES_FIELD, SHARED_BEFORE_FIELD } from "@/lib/recipes";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
@@ -67,9 +68,14 @@ export async function shareRecipes(_prev: ActionResult, formData: FormData): Pro
   const fresh = ticked
     .map((homeId) => ({ homeId, recipeIds: recipeIds.filter((id) => !had.has(`${id}|${homeId}`)) }))
     .filter((home) => home.recipeIds.length > 0);
-  if (fresh.length > 0) {
+  // Shared either way; how often one home is told of it is limited (`recipe-share`).
+  const told: typeof fresh = [];
+  for (const home of fresh) {
+    if ((await takeAttempt("recipe-share", `${user.id}:${home.homeId}`)).allowed) told.push(home);
+  }
+  if (told.length > 0) {
     // After the answer, so whoever shares never waits for somebody else's phone.
-    after(() => tellHomesOfShares({ fromHomeId: user.homeId, byUserId: user.id, shares: fresh }));
+    after(() => tellHomesOfShares({ fromHomeId: user.homeId, byUserId: user.id, shares: told }));
   }
 
   refreshRecipeViews(recipeIds);

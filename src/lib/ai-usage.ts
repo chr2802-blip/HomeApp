@@ -4,12 +4,12 @@ import { homeDb } from "./home-db";
 import { monthStartInstant } from "./time";
 
 /**
- * What the app's two AI readers — the importer (`recipe-normalize.ts`) and the save's
- * reader (`cook-steps.ts`) — are costing each household, and how close that is to what
+ * What the app's AI readers — recipes imported and saved, the pantry's and the shop's
+ * sorters, knitting patterns and yarn bands — are costing each household, and how close that is to what
  * a home may spend in a month.
  *
  * A call is priced and stamped with its home the moment it happens
- * (`recordAiUsage`, called from both readers), so "how much has this home spent"
+ * (`recordAiUsage`, called from every reader), so "how much has this home spent"
  * is always a sum over rows rather than a number trusted to stay right on its own —
  * the same choice `storage.ts` makes about a home's bytes, for the same reason.
  */
@@ -77,8 +77,8 @@ export function costMicros(model: string, inputTokens: number, outputTokens: num
 }
 
 /**
- * What a home may spend on AI calls in a month. Both readers ask `overMonthlyLimit`
- * before every call and answer as they do when the reader is down, so this is a limit
+ * What a home may spend on AI calls in a month. Every reader asks `overMonthlyLimit`
+ * before every call and answers as it does when the reader is down, so this is a limit
  * rather than a number on Settings — though a home can land one call's worth past it,
  * since what a call will cost is only known once it has been made, and a few if several
  * are in flight at once, since each asks before any has been charged. Reserving a call's
@@ -160,7 +160,7 @@ export async function getHomeAiSpend(homeId: string, now: Date = new Date()): Pr
 }
 
 /**
- * Whether a home has spent its month's allowance, asked by both readers before they call
+ * Whether a home has spent its month's allowance, asked by every reader before it calls
  * the model — in the reader rather than at each action, so there is one place every paid
  * call passes and no way into the model that forgot to ask.
  */

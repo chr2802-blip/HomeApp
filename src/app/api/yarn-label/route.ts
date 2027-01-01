@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import { MAX_PHOTO_BYTES, readPhotoMeta } from "@/lib/photo-file";
 import { readYarnLabel, type YarnLabel } from "@/lib/yarn-label";
 
@@ -26,11 +26,10 @@ export async function POST(request: Request) {
   const meta = bytes.byteLength <= MAX_PHOTO_BYTES ? readPhotoMeta(bytes) : null;
   if (!meta) return NextResponse.json<YarnLabelResponse>({ ok: false, reason: "not-image" });
 
-  const limit = await checkRateLimit("yarn-label", user.id);
+  const limit = await takeAttempt("yarn-label", user.id);
   if (!limit.allowed) {
     return NextResponse.json<YarnLabelResponse>({ ok: false, reason: "too-many", minutes: limit.retryAfterMinutes });
   }
-  await recordFailedAttempt("yarn-label", user.id);
 
   const outcome = await readYarnLabel(bytes, meta.contentType, user.homeId);
   return NextResponse.json<YarnLabelResponse>(outcome.ok ? { ok: true, label: outcome.label } : { ok: false, reason: outcome.reason });

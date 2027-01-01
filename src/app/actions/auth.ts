@@ -13,7 +13,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { findInviteLink, linkProblem, redeemInviteLink, type Joiner, type LinkProblem } from "@/lib/invite-links";
-import { checkRateLimit, recordFailedAttempt, takePasswordAttempt } from "@/lib/rate-limit";
+import { takeAttempt, takePasswordAttempt } from "@/lib/rate-limit";
 import { currentLanguage } from "@/lib/auth";
 import { sayIn, type Say } from "@/lib/copy/say";
 import { AUTH } from "@/lib/copy/auth";
@@ -118,20 +118,18 @@ export async function joinWithLink(_prev: FormState, formData: FormData): Promis
     await taken.accepted();
     joiner = { userId: existing.id };
   } else {
+    // Counted before the account is made, so a burst of requests sees itself.
     for (const [scope, key] of [
       ["signup", ""],
       ["join-link", link.id],
     ] as const) {
-      const allowed = await checkRateLimit(scope, key);
+      const allowed = await takeAttempt(scope, key);
       if (!allowed.allowed) {
         return {
           error: say(AUTH.tooManyAccounts, { count: allowed.retryAfterMinutes, minutes: allowed.retryAfterMinutes }),
         };
       }
     }
-    // Counted before the account is made, so a burst of requests sees itself.
-    await recordFailedAttempt("signup", "");
-    await recordFailedAttempt("join-link", link.id);
     joiner = { newUser: { email, name: parsed.data.name, passwordHash: await hashPassword(parsed.data.password) } };
   }
 

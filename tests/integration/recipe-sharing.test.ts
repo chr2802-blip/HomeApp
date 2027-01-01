@@ -116,6 +116,21 @@ describe("telling the homes a recipe was shared with", () => {
     expect(await pushes()).toEqual([]);
   });
 
+  it("still shares, but stops telling a home, when the same person does it over and over", async () => {
+    const third = await createHomeWithMembers();
+    await signIn(ours.member);
+    for (let i = 0; i < 5; i++) {
+      await submit(shareRecipes, { recipeIds: [recipe.id], shareHomes: [theirs.home.id] });
+      await endShares([recipe.id], theirs.home.id);
+    }
+    expect(await pushes()).toHaveLength(3);
+
+    sendPushToUsers.mockClear();
+    await submit(shareRecipes, { recipeIds: [recipe.id], shareHomes: [theirs.home.id, third.home.id] });
+    expect(await shares()).toHaveLength(2);
+    expect((await pushes()).map((push) => push.to)).toEqual([everybody(third)]);
+  });
+
   it("does not tell whoever shared it, nor a home with its recipes switched off", async () => {
     const quiet = await createHomeWithMembers();
     await prisma.home.update({ where: { id: quiet.home.id }, data: { hiddenModules: ["food"] } });

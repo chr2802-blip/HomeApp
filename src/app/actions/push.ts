@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assertPublicUrl } from "@/lib/safe-fetch";
 import { isKnownPushService } from "@/lib/push-endpoint";
-import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import { sendPushToUsers } from "@/lib/push";
 import { sayIn } from "@/lib/copy/say";
 import { APP } from "@/lib/copy/app";
@@ -95,9 +95,8 @@ export async function removeSubscription(endpoint: string) {
  */
 export async function sendTestPush() {
   const user = await requireUser();
-  const limit = await checkRateLimit("test-push", user.id);
+  const limit = await takeAttempt("test-push", user.id);
   if (!limit.allowed) return -1;
-  await recordFailedAttempt("test-push", user.id);
   const delivered = await sendPushToUsers([user.id], {
     title: "HomeHub",
     body: sayIn(user.homeLanguage)(APP.push.testBody),

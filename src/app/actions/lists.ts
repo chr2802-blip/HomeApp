@@ -27,7 +27,7 @@ import {
 import { pantryStock } from "@/lib/pantry-stock";
 import { isShopAisle, lookupAisle } from "@/lib/shop-goods";
 import { MAX_ITEMS_PER_AISLE_SORT, sortShopAisles } from "@/lib/aisle-sort";
-import { checkRateLimit, recordFailedAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import { mealWeekStartInZone, mealWeekStartOn, weekDays } from "@/lib/time";
 import { discardPhoto, discardReplaced, readPhotoChoice } from "@/lib/photos";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
@@ -812,9 +812,8 @@ export async function sortListAisles(formData: FormData) {
   for (const { key } of known) keys.delete(key);
   if (keys.size === 0) return;
 
-  const limit = await checkRateLimit("aisle-sort", user.id);
+  const limit = await takeAttempt("aisle-sort", user.id);
   if (!limit.allowed) return;
-  await recordFailedAttempt("aisle-sort", user.id);
 
   const asked = [...keys].slice(0, MAX_ITEMS_PER_AISLE_SORT);
   const sorted = await sortShopAisles(
